@@ -1,0 +1,11 @@
+{
+ "node": "v24.24.0",
+ "deps": {
+  "remotion": "4.0.549",
+  "@remotion/cli": "4.0.549",
+  "react": "19.1.0",
+  "react-dom": "19.1.0"
+ },
+ "lockfile": "/home/zxn/carfilm-remotion/package-lock.json",
+ "lockSha256": "041066d3f95bd898c174e44f91d995e5c546b0c99f5f10b74c873317c00bc648"
+}

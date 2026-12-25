@@ -1,0 +1,9 @@
+{
+ "name": "fc-kit",
+ "version": "2.0.0",
+ "specVersion": 2,
+ "acceptance": {
+  "vertical": "/home/zxn/fc-accept-vertical",
+  "horizontal": "/home/zxn/fc-accept-horizontal"
+ }
+}

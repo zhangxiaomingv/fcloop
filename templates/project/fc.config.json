@@ -1,0 +1,7 @@
+{
+  "comp": "Main",
+  "coverComp": "Cover",
+  "slug": "fc-demo",
+  "concurrency": 4,
+  "crf": 20
+}
