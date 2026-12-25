@@ -1,0 +1,10 @@
+{
+  "name": "fc-assets",
+  "version": "2.1.0",
+  "type": "module",
+  "main": "manifest.json",
+  "exports": {
+    "./manifest.json": "./manifest.json",
+    "./assets/*": "./assets/*"
+  }
+}

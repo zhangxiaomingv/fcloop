@@ -1,0 +1,370 @@
+{
+  "name": "fc-scenes",
+  "manifestVersion": 1,
+  "themes": ["dark", "paper", "violet", "gold"],
+  "transitions": ["push-left", "push-right", "push-up", "zoom", "whip", "wipe", "fade"],
+  "defaultTransitions": ["push-left", "zoom", "whip", "fade"],
+  "scenes": [
+    {
+      "name": "HookText",
+      "orientation": "vertical",
+      "component": "HookText",
+      "summary": "竖屏钩子：大标题 + 标签/小词",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "pills": {"type": "array", "items": {"anyOf": [{"type": "string"}, {"type": "object"}]}},
+          "titleLines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {"text": {"type": "string"}, "t": {"type": "string"}, "hl": {"type": "string"}, "size": {"type": "number"}}
+            }
+          },
+          "sub": {"type": "string"},
+          "subKw": {"type": "string"},
+          "subAt": {"type": "number"},
+          "chips": {"type": "array", "items": {"type": "string"}},
+          "title": {"type": "string"},
+          "titleHl": {"type": "string"},
+          "titleSize": {"type": "number"},
+          "image": {"type": "string"},
+          "at": {"type": "number"},
+          "flash": {"type": "boolean"},
+          "flashAt": {"type": "number"},
+          "note": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "PointsImage",
+      "orientation": "vertical",
+      "component": "PointsImage",
+      "summary": "图文要点：每条要点配图 + 关键词对齐",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "heading": {"type": "string"},
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {"t": {"type": "string"}, "d": {"type": "string"}, "kw": {"type": "string"}, "img": {"type": "string"}, "pos": {"type": "string"}, "hl": {"type": "string"}, "at": {"type": "number"}}
+            }
+          },
+          "image": {"type": "string"},
+          "kw": {"type": "string"},
+          "note": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "Quote",
+      "orientation": "vertical",
+      "component": "Quote",
+      "summary": "金句页：大字引语 + 出处",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "eyebrow": {"type": "string"},
+          "size": {"type": "number"},
+          "lines": {"type": "array", "items": {"type": "string"}},
+          "source": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "Cta",
+      "orientation": "vertical",
+      "component": "Cta",
+      "summary": "行动号召：标题 + 要点 + 按钮",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "pill": {"type": "string"},
+          "title": {"type": "string"},
+          "titleHl": {"type": "string"},
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {"t": {"type": "string"}, "d": {"type": "string"}, "hl": {"type": "string"}, "kw": {"type": "string"}, "size": {"type": "number"}}
+            }
+          },
+          "button": {"type": "string"},
+          "buttonAt": {"type": "number"},
+          "flash": {"type": "boolean"},
+          "flashAt": {"type": "number"},
+          "sub": {"type": "string"},
+          "note": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "Checklist",
+      "orientation": "vertical",
+      "component": "Checklist",
+      "summary": "清单页：逐条打勾要点",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "heading": {"type": "string"},
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {"t": {"type": "string"}, "d": {"type": "string"}, "kw": {"type": "string"}, "hl": {"type": "string"}}
+            }
+          },
+          "note": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "StatNumber",
+      "orientation": "vertical",
+      "component": "StatNumber",
+      "summary": "大数字：数值 + 前后缀 + 说明",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "label": {"type": "string"},
+          "value": {"type": ["number", "string"]},
+          "prefix": {"type": "string"},
+          "suffix": {"type": "string"},
+          "decimals": {"type": "number"},
+          "count": {"type": "boolean"},
+          "size": {"type": "number"},
+          "holdMax": {"type": "number"},
+          "sub": {"type": "string"},
+          "subHl": {"type": "string"},
+          "desc": {"type": "string"},
+          "kw": {"type": "string"},
+          "source": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "Compare",
+      "orientation": "vertical",
+      "component": "Compare",
+      "summary": "左右对比：两栏对照 + VS",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "heading": {"type": "string"},
+          "left": {"type": "object"},
+          "right": {"type": "object"},
+          "vs": {"type": "boolean"},
+          "note": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "Recap",
+      "orientation": "vertical",
+      "component": "Recap",
+      "summary": "回顾页：网格卡片总结",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "heading": {"type": "string"},
+          "cols": {"type": "number"},
+          "grid": {"type": ["number", "boolean", "string"]},
+          "items": {"type": "array", "items": {"type": "object", "additionalProperties": true}},
+          "note": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "Chapter",
+      "orientation": "vertical",
+      "component": "Chapter",
+      "summary": "章节页：序号 + 标题 + 副标题",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {"num": {"type": ["number", "string"]}, "title": {"type": "string"}, "hl": {"type": "string"}, "sub": {"type": "string"}, "size": {"type": "number"}}
+      }
+    },
+    {
+      "name": "Broll",
+      "orientation": "vertical",
+      "component": "Broll",
+      "summary": "视频背景：b-roll 素材 + 标题",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {"video": {"type": "string"}, "broll": {"type": "string"}, "title": {"type": "string"}, "hl": {"type": "string"}, "sub": {"type": "string"}}
+      }
+    },
+    {
+      "name": "HTitle",
+      "orientation": "horizontal",
+      "component": "HTitle",
+      "summary": "横屏片头：序号 + 标签 + 两行大标题",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "index": {"type": "string"},
+          "tag": {"type": "string"},
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {"text": {"type": "string"}, "hl": {"type": "string"}, "size": {"type": "number"}}
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "HPoints",
+      "orientation": "horizontal",
+      "component": "HPoints",
+      "summary": "横屏要点：kicker + 标题 + 编号列表",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "kicker": {"type": "string"},
+          "title": {"type": "string"},
+          "hl": {"type": "string"},
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {"tag": {"type": "string"}, "title": {"type": "string"}, "desc": {"type": "string"}}
+            }
+          },
+          "note": {"type": "string"},
+          "sub": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "HCode",
+      "orientation": "horizontal",
+      "component": "HCode",
+      "summary": "横屏代码：文件名 + 代码行 + 高亮行",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "file": {"type": "string"},
+          "lang": {"type": "string"},
+          "highlight": {"type": "array", "items": {"type": "number"}},
+          "lines": {"type": "array", "items": {"type": "string"}},
+          "note": {"type": "string"},
+          "source": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "HChart",
+      "orientation": "horizontal",
+      "component": "HChart",
+      "summary": "横屏图表：横向条形指标对比",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "kicker": {"type": "string"},
+          "title": {"type": "string"},
+          "hl": {"type": "string"},
+          "max": {"type": "number"},
+          "bars": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "required": ["label", "value"],
+              "properties": {"label": {"type": "string"}, "value": {"type": "number"}, "hl": {"type": "string"}}
+            }
+          },
+          "source": {"type": "string"},
+          "date": {"type": "string"},
+          "note": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "HQuote",
+      "orientation": "horizontal",
+      "component": "HQuote",
+      "summary": "横屏金句：大字引语 + 署名",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "size": {"type": "number"},
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {"text": {"type": "string"}, "hl": {"type": "string"}, "size": {"type": "number"}}
+            }
+          },
+          "by": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "HCta",
+      "orientation": "horizontal",
+      "component": "HCta",
+      "summary": "横屏结尾：kicker + 大字 + 按钮",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "kicker": {"type": "string"},
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {"text": {"type": "string"}, "hl": {"type": "string"}, "size": {"type": "number"}}
+            }
+          },
+          "button": {"type": "string"},
+          "pill": {"type": "string"},
+          "sub": {"type": "string"},
+          "note": {"type": "string"}
+        }
+      }
+    }
+  ],
+  "autoInfer": [
+    {"scene": "Compare", "rule": "leftRight"},
+    {"scene": "StatNumber", "rule": "statValue"},
+    {"scene": "PointsImage", "rule": "itemsImage"},
+    {"scene": "Recap", "rule": "itemsRecap"},
+    {"scene": "Checklist", "rule": "items"},
+    {"scene": "Broll", "rule": "video"},
+    {"scene": "HookText", "rule": "hookFields"},
+    {"scene": "Cta", "rule": "linesCta"},
+    {"scene": "Quote", "rule": "lines"},
+    {"scene": "Cta", "rule": "ctaFields"},
+    {"scene": "Chapter", "rule": "numTitle"},
+    {"scene": "Chapter", "rule": "titleSub"},
+    {"scene": "HookText", "rule": "fallback"}
+  ],
+  "fallbackScene": "HookText"
+}

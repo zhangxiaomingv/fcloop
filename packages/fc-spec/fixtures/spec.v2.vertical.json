@@ -1,0 +1,98 @@
+{
+  "specVersion": 2,
+  "meta": {
+    "title": "验收竖屏样片：三分钟做完一件事",
+    "slug": "fc-accept-vertical",
+    "deliverName": "FC引擎_验收竖屏样片",
+    "category": "观点",
+    "tag": "验收样片",
+    "brand": {"name": "FC引擎", "tagline": "自动化内容生产引擎", "footer": "抖音搜索「FC引擎」· 看更多"},
+    "voice": "zh-CN-XiaoxiaoNeural",
+    "rate": "+8%",
+    "theme": "paper",
+    "disclosure": {"marketing": true, "ai": false},
+    "cover": {
+      "title": "三分钟做完一件事",
+      "lines": [
+        {"text": "三分钟", "size": 150},
+        {"text": "做完一件事", "hl": "做完", "size": 132}
+      ],
+      "footerA": "别等准备好 ——",
+      "footerB": "先让手动起来",
+      "footerSub": "抖音搜索「FC引擎」"
+    },
+    "deliver": {"dir": "out/deliver", "file": "fc-accept-vertical.mp4", "cover": "fc-accept-vertical_cover.png"}
+  },
+  "timing": {"fps": 30, "width": 1080, "height": 1920, "lead": 0.3, "gap": 0.12, "tail": 1.2, "maxUnits": 11, "maxChars": 13, "maxLines": 2, "holdMax": 3.2, "trFrames": 8},
+  "captions": {"emphasis": ["三分钟", "第一步", "开始"], "maxChars": 13, "maxLines": 2},
+  "audio": {
+    "bgm": {"file": "audio/bgm.m4a", "speak": 0.14, "idle": 0.28, "fadeIn": 1.0, "fadeOut": 2.2},
+    "sfxAuto": true,
+    "transitionSfx": "sfx/whoosh-short.mp3",
+    "transitionVol": 0.5
+  },
+  "assets": {"images": {
+    "v1": {"file": "public/img/src/p1b_journal.jpg", "focus": [0.45, 0.5], "license": "CC0", "credit": "Wikimedia Commons"},
+    "v2": {"file": "public/img/src/p2c_artist.jpg", "focus": [0.5, 0.45], "license": "CC0", "credit": "Wikimedia Commons"},
+    "v3": {"file": "public/img/src/p3c_hiker.jpg", "focus": [0.5, 0.5], "license": "CC0", "credit": "Wikimedia Commons"},
+    "v4": {"file": "public/img/src/p4_phone_man.jpg", "focus": [0.5, 0.5], "license": "CC0", "credit": "Wikimedia Commons"}
+  }},
+  "beats": [
+    {
+      "id": "hook", "scene": "HookText",
+      "text": "你有没有发现，计划写得越漂亮，动手反而越晚？今天不列计划，只做一件事，三分钟把它做完。",
+      "props": {
+        "pills": ["效率实验", "验收样片"],
+        "titleLines": [{"text": "计划越漂亮", "size": 124}, {"text": "动手越晚", "hl": "越晚", "size": 132}],
+        "sub": "今天只做一件事，三分钟做完",
+        "subKw": "三分钟",
+        "chips": ["不列计划", "只做一件", "三分钟"]
+      }
+    },
+    {
+      "id": "p1", "scene": "PointsImage",
+      "text": "先把任务拆到最小。拿起手机，打开备忘录，只写下第一步。别去想第二步，先让手开始动。",
+      "props": {
+        "heading": "先把任务拆小",
+        "items": [
+          {"t": "打开备忘录", "d": "不要在脑子里想，直接写下来", "kw": "打开备忘录", "img": "v1", "pos": "50% 45%"},
+          {"t": "只写第一步", "d": "小到不可能失败的那一步", "kw": "只写下第一步", "img": "v2", "pos": "50% 50%"}
+        ]
+      }
+    },
+    {
+      "id": "p2", "scene": "StatNumber",
+      "text": "有研究发现，八成拖延不是因为懒，而是目标太大。把目标砍到三分钟，开始率立刻上升。",
+      "props": {"label": "拖延原因", "value": 80, "suffix": "%", "size": 230, "sub": "不是懒，是目标太大", "subHl": "目标太大", "desc": "把目标砍到三分钟 · 验收演示数据", "kw": "八成拖延"}
+    },
+    {
+      "id": "p3", "scene": "Checklist",
+      "text": "记住三个动作：写下第一步，定一个三分钟闹钟，做完再想下一步。顺序别反。",
+      "props": {
+        "heading": "三分钟行动法",
+        "items": [
+          {"t": "写下第一步", "d": "打开备忘录，只写一个动作", "kw": "写下第一步"},
+          {"t": "定三分钟闹钟", "d": "时间一到就停，不追求完美", "kw": "三分钟闹钟"},
+          {"t": "做完再想下一步", "d": "先拿到结果，再调整方向", "kw": "做完再想下一步"}
+        ]
+      }
+    },
+    {
+      "id": "p4", "scene": "Quote",
+      "text": "不是准备好了才开始，是开始了才会准备好。",
+      "props": {"eyebrow": "一句话记住", "size": 88, "lines": ["不是准备好了才开始", "是开始了才会准备好"], "source": "— 先动手的人先看到结果"}
+    },
+    {
+      "id": "cta", "scene": "Cta",
+      "text": "现在就打开备忘录，写下你的第一步。关注我，下一期教你把三分钟变成习惯。",
+      "props": {
+        "pill": "效率实验 · 验收样片",
+        "title": "现在就写下第一步",
+        "titleHl": "第一步",
+        "lines": [{"t": "打开备忘录，只写一个动作", "hl": "一个动作", "kw": "打开备忘录", "size": 42}, {"t": "关注我，把三分钟变成习惯", "kw": "关注我", "size": 34}],
+        "button": "抖音搜索「FC引擎」",
+        "buttonAt": 16, "flash": true, "flashAt": 16
+      }
+    }
+  ]
+}

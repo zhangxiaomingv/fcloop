@@ -1,0 +1,16 @@
+{
+  "name": "fc-spec",
+  "version": "2.1.0",
+  "type": "module",
+  "main": "src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./planner": "./src/planner.mjs",
+    "./migrate": "./src/migrate.mjs",
+    "./schema": "./src/schema.mjs",
+    "./manifest": "./src/manifest.mjs",
+    "./schemas/*": "./schemas/*",
+    "./spec-meta.json": "./spec-meta.json",
+    "./package.json": "./package.json"
+  }
+}

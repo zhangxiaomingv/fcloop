@@ -1,0 +1,127 @@
+{
+  "name": "fc-assets",
+  "version": "2.1.0",
+  "note": "内置品牌与音频素材；brand=true 的 logo 资产禁止改色/替换（品牌资产）",
+  "assets": {
+    "audio/bgm.m4a": {
+      "type": "audio",
+      "brand": false,
+      "bytes": 3990941,
+      "sha256": "a409d7e335c08d8e2c1a114d68319f5cddc7b870cce603d0016b63a113a8b103",
+      "license": "bundled",
+      "source": "fc-kit-bundled"
+    },
+    "fc-logo-full.png": {
+      "type": "image",
+      "brand": true,
+      "bytes": 488063,
+      "sha256": "2d3db4a8edb59947d360acd7a620de83fd1403f213dcc816271adadabc97b6e7",
+      "license": "brand-asset (do not recolor/replace)",
+      "source": "fc-brand"
+    },
+    "fc-logo-original.png": {
+      "type": "image",
+      "brand": true,
+      "bytes": 486715,
+      "sha256": "c6f4e9e0ba772a3bb7275e7d0bb6253f44be855e5bf0befd98123268ccaa530d",
+      "license": "brand-asset (do not recolor/replace)",
+      "source": "fc-brand"
+    },
+    "fc-mark.png": {
+      "type": "image",
+      "brand": true,
+      "bytes": 286982,
+      "sha256": "74f8cd89625fc893b0a04b827f03d4d45612499ea3b8604c8091e86c1b625b62",
+      "license": "brand-asset (do not recolor/replace)",
+      "source": "fc-brand"
+    },
+    "sfx/error.mp3": {
+      "type": "sfx",
+      "brand": false,
+      "bytes": 51827,
+      "sha256": "b4882e3941ca496b5038e7c7d64318419da9f69d3da9540a1c693adc639cf121",
+      "license": "bundled",
+      "source": "fc-kit-bundled"
+    },
+    "sfx/impact-bass-1.mp3": {
+      "type": "sfx",
+      "brand": false,
+      "bytes": 67709,
+      "sha256": "634d5eda5eb7b501aca98393a64f3815eccf24157cd1d95df55aaec1b5000bd7",
+      "license": "bundled",
+      "source": "fc-kit-bundled"
+    },
+    "sfx/impact-bass-2.mp3": {
+      "type": "sfx",
+      "brand": false,
+      "bytes": 82944,
+      "sha256": "fb832995477784f44ba8533359d20caf706195b52117ecc2a33b3e63e3c1307b",
+      "license": "bundled",
+      "source": "fc-kit-bundled"
+    },
+    "sfx/impact.wav": {
+      "type": "sfx",
+      "brand": false,
+      "bytes": 22976,
+      "sha256": "4280b15898038952918082893a3e56f3dc50b2f0dd4f3d1eb7a572482d3af9ae",
+      "license": "bundled",
+      "source": "fc-kit-bundled"
+    },
+    "sfx/ping.mp3": {
+      "type": "sfx",
+      "brand": false,
+      "bytes": 26400,
+      "sha256": "c54d088fa2709e6b3c9ce87594a9187d0d5338d3a8c683271f9c4353a8ee8c91",
+      "license": "bundled",
+      "source": "fc-kit-bundled"
+    },
+    "sfx/pop.mp3": {
+      "type": "sfx",
+      "brand": false,
+      "bytes": 23040,
+      "sha256": "19ab7193f626ff57fdeef60b45543bac416fcbcec803cfb417abe4b271c1b352",
+      "license": "bundled",
+      "source": "fc-kit-bundled"
+    },
+    "sfx/riser.mp3": {
+      "type": "sfx",
+      "brand": false,
+      "bytes": 321024,
+      "sha256": "d2f29d49f27dee7d3b25af22ffe5bebc39390cc5d5fb3b3e1c433499c77f3d1d",
+      "license": "bundled",
+      "source": "fc-kit-bundled"
+    },
+    "sfx/sparkle.mp3": {
+      "type": "sfx",
+      "brand": false,
+      "bytes": 57678,
+      "sha256": "a66b2829a307bcb5b1f6551d7cdc72fe45bbe9a91abfb994d28db8d5e4e42ea8",
+      "license": "bundled",
+      "source": "fc-kit-bundled"
+    },
+    "sfx/whoosh-cinematic.mp3": {
+      "type": "sfx",
+      "brand": false,
+      "bytes": 177408,
+      "sha256": "0a0f3505856fdfa84ac6b86b3c55ccd0ef1eb4ff0907d7b6934002218a73404e",
+      "license": "bundled",
+      "source": "fc-kit-bundled"
+    },
+    "sfx/whoosh-short.mp3": {
+      "type": "sfx",
+      "brand": false,
+      "bytes": 18390,
+      "sha256": "c2efd9d902a59bf9ec5019035d7deadd17762136896b6e3cb6dd99ea50997a30",
+      "license": "bundled",
+      "source": "fc-kit-bundled"
+    },
+    "sfx/whoosh.mp3": {
+      "type": "sfx",
+      "brand": false,
+      "bytes": 18390,
+      "sha256": "c2efd9d902a59bf9ec5019035d7deadd17762136896b6e3cb6dd99ea50997a30",
+      "license": "bundled",
+      "source": "fc-kit-bundled"
+    }
+  }
+}

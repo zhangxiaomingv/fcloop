@@ -1,0 +1,13 @@
+{
+  "name": "fc-kit",
+  "version": "2.1.0",
+  "private": true,
+  "type": "module",
+  "description": "FC Pipeline v2：声明式 spec → 成片（fc-spec / fc-scenes / fc-templates / fc-core / fc-cli / fc-brain / fc-studio）",
+  "bin": {
+    "fc": "bin/fc.mjs"
+  },
+  "scripts": {
+    "test": "node --test packages/*/test/*.test.mjs"
+  }
+}

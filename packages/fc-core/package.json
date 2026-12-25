@@ -1,0 +1,12 @@
+{
+  "name": "fc-core",
+  "version": "2.1.0",
+  "type": "module",
+  "main": "src/api.mjs",
+  "exports": {
+    ".": "./src/api.mjs",
+    "./ops": "./src/ops.mjs",
+    "./projects": "./src/projects.mjs",
+    "./pipeline/*": "./pipeline/*"
+  }
+}

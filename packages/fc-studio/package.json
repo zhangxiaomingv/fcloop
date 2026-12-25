@@ -1,0 +1,12 @@
+{
+  "name": "fc-studio",
+  "version": "2.1.0",
+  "type": "module",
+  "main": "src/server.mjs",
+  "bin": {
+    "fc-studio": "bin/fc-studio.mjs"
+  },
+  "exports": {
+    ".": "./src/server.mjs"
+  }
+}

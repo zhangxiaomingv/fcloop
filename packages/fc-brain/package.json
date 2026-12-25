@@ -1,0 +1,12 @@
+{
+  "name": "fc-brain",
+  "version": "2.1.0",
+  "type": "module",
+  "main": "src/index.mjs",
+  "bin": {
+    "brain": "bin/fc-brain.mjs"
+  },
+  "exports": {
+    ".": "./src/index.mjs"
+  }
+}

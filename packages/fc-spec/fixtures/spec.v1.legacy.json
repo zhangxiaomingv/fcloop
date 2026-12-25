@@ -1,0 +1,281 @@
+{
+  "meta": {
+    "title": "AI剪的视频，为什么一眼就假？",
+    "slug": "fc-h-demo",
+    "deliverName": "FC引擎_横屏样片_黑金红",
+    "category": "观点",
+    "tag": "16:9 样片",
+    "brand": {
+      "name": "FC引擎",
+      "tagline": "自动化内容生产引擎",
+      "footer": "FC引擎 · 代码出画面"
+    },
+    "voice": "zh-CN-YunjianNeural",
+    "rate": "+20%",
+    "theme": "gold",
+    "disclosure": {
+      "marketing": true,
+      "ai": false
+    },
+    "cover": {
+      "title": "AI剪的视频，为什么一眼就假？",
+      "lines": [
+        {
+          "text": "AI剪的视频",
+          "size": 150
+        },
+        {
+          "text": "为什么一眼就假",
+          "hl": "一眼就假",
+          "size": 150
+        }
+      ],
+      "footerA": "横屏知识解说样片 ——",
+      "footerB": "黑金红 · 代码出画面",
+      "footerSub": "FC引擎 · 16:9 演示"
+    },
+    "deliver": {
+      "dir": "~/桌面/video",
+      "file": "FC引擎_横屏样片_黑金红_16x9.mp4",
+      "cover": "FC引擎_横屏样片_黑金红_16x9_封面.png"
+    }
+  },
+  "timing": {
+    "fps": 30,
+    "width": 1920,
+    "height": 1080,
+    "lead": 0.24,
+    "gap": 0.1,
+    "tail": 0.8,
+    "maxUnits": 17,
+    "maxChars": 20,
+    "maxLines": 1,
+    "holdMax": 2.8,
+    "trFrames": 8
+  },
+  "captions": {
+    "maxChars": 20,
+    "maxLines": 1,
+    "emphasis": [
+      "一眼就假",
+      "画面假",
+      "动画套",
+      "数据编",
+      "代码写画面",
+      "来源和日期",
+      "选题和判断"
+    ]
+  },
+  "audio": {
+    "bgm": {
+      "file": "audio/bgm.m4a",
+      "speak": 0.1,
+      "idle": 0.18,
+      "fadeIn": 1.0,
+      "fadeOut": 1.8
+    },
+    "sfxAuto": true,
+    "transitionSfx": "sfx/whoosh-short.mp3",
+    "transitionVol": 0.42
+  },
+  "assets": {
+    "images": {}
+  },
+  "beats": [
+    {
+      "id": "hook",
+      "scene": "HTitle",
+      "transition": "none",
+      "text": "AI 剪的视频，为什么一眼就假？",
+      "props": {
+        "index": "01",
+        "tag": "FC引擎 · 横屏样片",
+        "lines": [
+          {
+            "text": "AI剪的视频",
+            "size": 156
+          },
+          {
+            "text": "为什么一眼就假",
+            "hl": "一眼就假",
+            "size": 156
+          }
+        ]
+      },
+      "sfx": [
+        {
+          "at": 0.02,
+          "src": "impact-bass-1",
+          "vol": 0.26
+        }
+      ]
+    },
+    {
+      "id": "p1",
+      "scene": "HPoints",
+      "transition": "push-left",
+      "text": "原因有三个：画面假，动画套，数据编。",
+      "props": {
+        "kicker": "原因",
+        "title": "一眼假，假在哪",
+        "items": [
+          {
+            "tag": "01",
+            "title": "画面是假的",
+            "desc": "素材靠生成，没有真实出处"
+          },
+          {
+            "tag": "02",
+            "title": "动画是套的",
+            "desc": "一套模板，套所有内容"
+          },
+          {
+            "tag": "03",
+            "title": "数据是编的",
+            "desc": "没有来源，也没有日期"
+          }
+        ]
+      },
+      "sfx": [
+        {
+          "at": 0.02,
+          "src": "impact-bass-1",
+          "vol": 0.24
+        },
+        {
+          "kw": "画面假",
+          "offset": -0.07,
+          "src": "pop",
+          "vol": 0.66
+        },
+        {
+          "kw": "动画套",
+          "offset": -0.07,
+          "src": "pop",
+          "vol": 0.7
+        },
+        {
+          "kw": "数据编",
+          "offset": -0.07,
+          "src": "pop",
+          "vol": 0.76
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "scene": "HCode",
+      "transition": "push-left",
+      "text": "我们用代码写画面，数字准，字也不会糊。",
+      "props": {
+        "file": "scenes/Chart.tsx",
+        "lang": "TSX",
+        "highlight": [
+          7,
+          8
+        ],
+        "lines": [
+          "// 每一个数字，都直接写在代码里",
+          "const data = [",
+          "  {label: '收藏', value: 100},",
+          "  {label: '打开', value: 34},",
+          "  {label: '动手', value: 7},",
+          "];",
+          "// 来源和日期，也一起渲染",
+          "<Chart data={data}",
+          "  source=\"演示数据 · FC引擎\" date=\"2026-12-24\" />"
+        ]
+      },
+      "sfx": [
+        {
+          "at": 0.02,
+          "src": "impact-bass-1",
+          "vol": 0.24
+        },
+        {
+          "kw": "代码写画面",
+          "offset": -0.04,
+          "src": "sparkle",
+          "vol": 0.28
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "scene": "HChart",
+      "transition": "push-left",
+      "text": "每个数据，都标着来源和日期。",
+      "props": {
+        "kicker": "数据",
+        "title": "收藏 100 条，动手只有 7 次",
+        "hl": "只有 7 次",
+        "bars": [
+          {
+            "label": "收藏",
+            "value": 100
+          },
+          {
+            "label": "打开",
+            "value": 34
+          },
+          {
+            "label": "动手",
+            "value": 7
+          }
+        ],
+        "highlight": 2,
+        "source": "演示数据 · FC引擎（非真实统计）",
+        "date": "2026-12-24",
+        "note": "样片数据，仅演示图表样式"
+      },
+      "sfx": [
+        {
+          "at": 0.02,
+          "src": "impact-bass-1",
+          "vol": 0.24
+        },
+        {
+          "kw": "来源和日期",
+          "offset": -0.04,
+          "src": "ping",
+          "vol": 0.5
+        }
+      ]
+    },
+    {
+      "id": "cta",
+      "scene": "HCta",
+      "transition": "zoom",
+      "text": "AI 剪视频，拼的不是剪辑，是选题和判断。",
+      "props": {
+        "kicker": "最后一句",
+        "lines": [
+          {
+            "text": "AI剪视频，拼的不是剪辑",
+            "size": 104
+          },
+          {
+            "text": "是选题和判断",
+            "hl": "判断",
+            "size": 122
+          }
+        ],
+        "button": "关注 FC引擎",
+        "sub": "横屏知识解说 · 黑金红样片"
+      },
+      "sfx": [
+        {
+          "at": 0.02,
+          "src": "impact-bass-1",
+          "vol": 0.24
+        },
+        {
+          "kw": "选题和判断",
+          "offset": -0.02,
+          "src": "sparkle",
+          "vol": 0.3
+        }
+      ]
+    }
+  ]
+}

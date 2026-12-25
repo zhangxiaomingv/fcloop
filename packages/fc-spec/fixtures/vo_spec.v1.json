@@ -1,0 +1,44 @@
+[
+ {
+  "beat": "hook",
+  "voice": "multi_male_dayi_v3_uranus_bigtts",
+  "rate": "+18%",
+  "text": "这条视频，是我一边打斗地主，一边让电脑自己做出来的。"
+ },
+ {
+  "beat": "reveal",
+  "voice": "multi_male_dayi_v3_uranus_bigtts",
+  "rate": "+14%",
+  "text": "我手上在打牌，身后这台笔记本在跑 FC 引擎。没开剪辑软件，没拖时间轴，人都不用坐在电脑前。"
+ },
+ {
+  "beat": "howto",
+  "voice": "multi_male_dayi_v3_uranus_bigtts",
+  "rate": "+12%",
+  "text": "用起来就两步：给它一份口播稿，敲一行命令。剩下的全交给它。"
+ },
+ {
+  "beat": "doing",
+  "voice": "multi_male_dayi_v3_uranus_bigtts",
+  "rate": "+14%",
+  "text": "我出牌的时候，它在逐句配音；我抢地主，它在生成逐词字幕；我甩炸弹，它在排分镜、上标题、渲染画面；牌还没打完，它已经在统一响度、跑合规自检。"
+ },
+ {
+  "beat": "compare",
+  "voice": "multi_male_dayi_v3_uranus_bigtts",
+  "rate": "+12%",
+  "text": "以前做一条视频：写稿、找图、配音、剪辑、字幕、封面，一天就没了。现在同一份稿子，回来时成片和封面都出好了，点一下发布就行。"
+ },
+ {
+  "beat": "self",
+  "voice": "multi_male_dayi_v3_uranus_bigtts",
+  "rate": "+12%",
+  "text": "包括你现在看的这条。它的配音、字幕、分镜和封面，全是在我打那几手牌的时候，引擎自己跑出来的。"
+ },
+ {
+  "beat": "cta",
+  "voice": "multi_male_dayi_v3_uranus_bigtts",
+  "rate": "+12%",
+  "text": "这就是 FC 引擎，把做视频变成一行命令。关注我，下期教你把它装到自己电脑上。"
+ }
+]

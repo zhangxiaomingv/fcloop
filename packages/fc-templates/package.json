@@ -1,0 +1,10 @@
+{
+  "name": "fc-templates",
+  "version": "2.1.0",
+  "type": "module",
+  "main": "src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./package.json": "./package.json"
+  }
+}

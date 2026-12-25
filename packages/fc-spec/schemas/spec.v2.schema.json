@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fc-spec/spec.v2.schema.json",
+  "title": "FC spec v2",
+  "description": "FC 声明式出片 spec v2（scripts/spec.json）。字段语义校验（场景/主题/转场/转场名）由 fc-spec 的 validateSpec 在 manifest 基础上完成。",
+  "type": "object",
+  "required": ["specVersion", "meta", "timing", "captions", "audio", "assets", "beats"],
+  "additionalProperties": true,
+  "properties": {
+    "$schema": {"type": "string"},
+    "specVersion": {"const": 2},
+    "meta": {
+      "type": "object",
+      "required": ["title", "slug", "theme"],
+      "additionalProperties": true,
+      "properties": {
+        "title": {"type": "string", "minLength": 1},
+        "slug": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"},
+        "deliverName": {"type": "string"},
+        "category": {"type": "string"},
+        "tag": {"type": "string"},
+        "brand": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {"name": {"type": "string"}, "tagline": {"type": "string"}, "footer": {"type": "string"}}
+        },
+        "voice": {"type": "string"},
+        "rate": {"type": "string"},
+        "ttsProvider": {"type": "string", "enum": ["edge", "qwen", "doubao"]},
+        "theme": {"type": "string"},
+        "disclosure": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"marketing": {"type": "boolean"}, "ai": {"type": "boolean"}}
+        },
+        "cover": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "title": {"type": "string"},
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": true,
+                "required": ["text"],
+                "properties": {"text": {"type": "string"}, "hl": {"type": "string"}, "size": {"type": "number"}}
+              }
+            },
+            "footerA": {"type": "string"},
+            "footerB": {"type": "string"},
+            "footerSub": {"type": "string"}
+          }
+        },
+        "deliver": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {"dir": {"type": "string"}, "file": {"type": "string"}, "cover": {"type": "string"}}
+        },
+        "intent": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "audience": {"type": "string"},
+            "style": {"type": "string"},
+            "goal": {"type": "string"}
+          }
+        }
+      }
+    },
+    "timing": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "fps": {"type": "number", "exclusiveMinimum": 0},
+        "width": {"type": "integer", "minimum": 1},
+        "height": {"type": "integer", "minimum": 1},
+        "lead": {"type": "number", "minimum": 0},
+        "gap": {"type": "number", "minimum": 0},
+        "tail": {"type": "number", "minimum": 0},
+        "maxUnits": {"type": "number", "exclusiveMinimum": 4},
+        "maxChars": {"type": "number", "minimum": 1},
+        "maxLines": {"type": "number", "minimum": 1},
+        "holdMax": {"type": "number", "minimum": 0},
+        "trFrames": {"type": "integer", "minimum": 0}
+      }
+    },
+    "captions": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "emphasis": {"type": "array", "items": {"type": "string"}},
+        "maxChars": {"type": "number", "minimum": 1},
+        "maxLines": {"type": "number", "minimum": 1}
+      }
+    },
+    "audio": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "bgm": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "file": {"type": "string"},
+            "speak": {"type": "number"},
+            "idle": {"type": "number"},
+            "fadeIn": {"type": "number"},
+            "fadeOut": {"type": "number"}
+          }
+        },
+        "sfxAuto": {"type": "boolean"},
+        "transitionSfx": {"type": "string"},
+        "transitionVol": {"type": "number"}
+      }
+    },
+    "assets": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {"images": {"type": "object"}}
+    },
+    "beats": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["id", "scene", "text", "props"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "scene": {"type": "string", "minLength": 1},
+          "text": {"type": "string", "minLength": 1},
+          "props": {"type": "object"},
+          "transition": {"type": "string"},
+          "voice": {"type": "string"},
+          "rate": {"type": "string"},
+          "provider": {"type": "string", "enum": ["edge", "qwen", "doubao"]},
+          "tts": {"type": ["object", "null"]},
+          "lang": {"type": "string"},
+          "sfx": {"type": ["string", "object", "array", "null"]}
+        }
+      }
+    }
+  }
+}

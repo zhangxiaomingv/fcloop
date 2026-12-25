@@ -1,9 +1,20 @@
 {
- "name": "fc-kit",
- "version": "2.0.0",
- "specVersion": 2,
- "acceptance": {
-  "vertical": "/home/zxn/fc-accept-vertical",
-  "horizontal": "/home/zxn/fc-accept-horizontal"
- }
+  "name": "fc-kit",
+  "version": "2.1.0",
+  "specVersion": 2,
+  "artifactVersion": 1,
+  "packages": {
+    "fc-spec": "packages/fc-spec",
+    "fc-scenes": "packages/fc-scenes",
+    "fc-templates": "packages/fc-templates",
+    "fc-assets": "packages/fc-assets",
+    "fc-core": "packages/fc-core",
+    "fc-cli": "packages/fc-cli",
+    "fc-brain": "packages/fc-brain",
+    "fc-studio": "packages/fc-studio"
+  },
+  "acceptance": {
+    "vertical": "/home/zxn/fc-accept-vertical",
+    "horizontal": "/home/zxn/fc-accept-horizontal"
+  }
 }

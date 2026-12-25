@@ -1,0 +1,239 @@
+{
+  "id": "horizontal-deck",
+  "name": "横屏 · 黑金红演示",
+  "description": "16:9 gold 主题：标题 → 要点 → 金句 → 代码/图表 → 结尾（6 beat 完整样例）",
+  "orientation": "horizontal",
+  "theme": "gold",
+  "specVersion": 2,
+  "compatible": ">=2.0.0 <3.0.0",
+  "spec": {
+    "specVersion": 2,
+    "meta": {
+      "title": "横屏知识解说",
+      "slug": "fc-h-deck",
+      "deliverName": "FC引擎_横屏知识解说",
+      "category": "观点",
+      "tag": "16:9 验收样片",
+      "brand": {
+        "name": "FC引擎",
+        "tagline": "自动化内容生产引擎",
+        "footer": "FC引擎 · 验收样片"
+      },
+      "voice": "zh-CN-YunxiNeural",
+      "rate": "+15%",
+      "theme": "gold",
+      "disclosure": {
+        "marketing": true,
+        "ai": false
+      },
+      "cover": {
+        "title": "横屏知识解说",
+        "lines": [
+          {
+            "text": "一句需求",
+            "size": 150
+          },
+          {
+            "text": "如何变成成片",
+            "hl": "成片",
+            "size": 150
+          }
+        ],
+        "footerA": "横屏验收样片 ——",
+        "footerB": "声明式 spec · 可重复构建",
+        "footerSub": "FC引擎 · 16:9 验收"
+      },
+      "deliver": {
+        "dir": "out/deliver",
+        "file": "fc-accept-horizontal.mp4",
+        "cover": "fc-accept-horizontal_cover.png"
+      }
+    },
+    "timing": {
+      "fps": 30,
+      "width": 1920,
+      "height": 1080,
+      "lead": 0.24,
+      "gap": 0.1,
+      "tail": 0.8,
+      "maxUnits": 17,
+      "maxChars": 20,
+      "maxLines": 1,
+      "holdMax": 2.8,
+      "trFrames": 8
+    },
+    "captions": {
+      "maxChars": 20,
+      "maxLines": 1,
+      "emphasis": [
+        "一句需求",
+        "一条 spec",
+        "可重复",
+        "原子落盘",
+        "同一结果"
+      ]
+    },
+    "audio": {
+      "bgm": {
+        "file": "audio/bgm.m4a",
+        "speak": 0.1,
+        "idle": 0.2,
+        "fadeIn": 1,
+        "fadeOut": 1.8
+      },
+      "sfxAuto": true,
+      "transitionSfx": "sfx/whoosh-short.mp3",
+      "transitionVol": 0.42
+    },
+    "assets": {
+      "images": {}
+    },
+    "beats": [
+      {
+        "id": "hook",
+        "scene": "HTitle",
+        "text": "一句需求，怎么变成一条成片？答案是：先写清楚 spec，再让流水线执行。",
+        "props": {
+          "index": "01",
+          "tag": "FC引擎 · 横屏验收",
+          "lines": [
+            {
+              "text": "一句需求",
+              "size": 156
+            },
+            {
+              "text": "如何变成成片",
+              "hl": "成片",
+              "size": 156
+            }
+          ]
+        }
+      },
+      {
+        "id": "p1",
+        "scene": "HPoints",
+        "text": "流程分四层：素材、配音、时间轴、渲染。每一层都有输入指纹，没变就跳过，变了才重跑。",
+        "props": {
+          "kicker": "四层流程",
+          "title": "每层都有输入指纹",
+          "items": [
+            {
+              "tag": "01",
+              "title": "素材层",
+              "desc": "缓存下载与裁图，不重复拉取"
+            },
+            {
+              "tag": "02",
+              "title": "配音层",
+              "desc": "文本或音色变化才重新合成"
+            },
+            {
+              "tag": "03",
+              "title": "渲染层",
+              "desc": "原子落盘，中断后可续跑"
+            },
+            {
+              "tag": "04",
+              "title": "质检层",
+              "desc": "画面、字幕、音量、交付全检查"
+            }
+          ]
+        }
+      },
+      {
+        "id": "q1",
+        "scene": "HQuote",
+        "text": "可重复构建的意思是：同一份 spec，无论跑多少次，都得到同一条成片。",
+        "props": {
+          "size": 112,
+          "lines": [
+            {
+              "text": "同一份 spec",
+              "hl": "spec"
+            },
+            {
+              "text": "跑多少次都一样",
+              "hl": "一样"
+            }
+          ],
+          "by": "FC 引擎 · 可重复构建"
+        }
+      },
+      {
+        "id": "p2",
+        "scene": "HCode",
+        "text": "实现上并不复杂。每个阶段先算指纹，再写临时文件，成功之后原子改名。",
+        "props": {
+          "file": "pipeline/render.mjs",
+          "lang": "MJS",
+          "highlight": [
+            5,
+            6
+          ],
+          "lines": [
+            "// 先算输入指纹，再决定是否跳过",
+            "const fp = hashInputs({spec, assets, voice});",
+            "if (isStageFresh(root, 'render', fp)) return;",
+            "// 渲染到临时文件，成功后再改名",
+            "const tmp = tmpName(rawFile);",
+            "await renderTo(tmp);",
+            "fs.renameSync(tmp, rawFile);"
+          ]
+        }
+      },
+      {
+        "id": "p3",
+        "scene": "HChart",
+        "text": "验收数据也要可量化：重复执行零下载、零合成、零覆盖。",
+        "props": {
+          "kicker": "验收指标",
+          "title": "重复执行的额外成本",
+          "hl": "额外成本",
+          "bars": [
+            {
+              "label": "重复下载",
+              "value": 0
+            },
+            {
+              "label": "重复配音",
+              "value": 0
+            },
+            {
+              "label": "重复渲染",
+              "value": 0
+            },
+            {
+              "label": "被覆盖文件",
+              "value": 0
+            }
+          ],
+          "highlight": 3,
+          "source": "验收样例 · FC引擎（非真实统计）",
+          "date": "2026-12-25",
+          "note": "验收演示数据，仅演示图表样式"
+        }
+      },
+      {
+        "id": "cta",
+        "scene": "HCta",
+        "text": "把规范写进 spec，把质量交给流水线。关注 FC引擎，看更多可复现的出片案例。",
+        "props": {
+          "kicker": "最后一句",
+          "lines": [
+            {
+              "text": "把规范写进 spec",
+              "size": 104
+            },
+            {
+              "text": "把质量交给流水线",
+              "hl": "质量",
+              "size": 118
+            }
+          ],
+          "button": "关注 FC引擎",
+          "sub": "横屏知识解说 · 验收样片"
+        }
+      }
+    ]
+  }
+}

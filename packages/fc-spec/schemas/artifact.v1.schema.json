@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fc-spec/artifact.v1.schema.json",
+  "title": "FC build artifact v1",
+  "description": "build 阶段产物 data.generated.json 的协议版本 v1（时间轴计算后的可渲染数据）。",
+  "type": "object",
+  "required": ["artifactVersion", "fps", "width", "height", "totalSec", "totalFrames", "meta", "timing", "beats", "captions", "sfx", "bgm"],
+  "additionalProperties": true,
+  "properties": {
+    "artifactVersion": {"const": 1},
+    "fps": {"type": "number", "exclusiveMinimum": 0},
+    "width": {"type": "integer", "minimum": 1},
+    "height": {"type": "integer", "minimum": 1},
+    "totalSec": {"type": "number", "minimum": 0},
+    "totalFrames": {"type": "integer", "minimum": 1},
+    "meta": {"type": "object", "required": ["title", "slug", "theme"], "additionalProperties": true},
+    "timing": {"type": "object", "additionalProperties": true},
+    "beats": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "n", "start", "voStart", "voEnd", "end", "text", "dur", "scene", "props", "transition", "trFrames"],
+        "additionalProperties": true,
+        "properties": {
+          "id": {"type": "string"},
+          "n": {"type": "integer", "minimum": 0},
+          "start": {"type": "number", "minimum": 0},
+          "voStart": {"type": "number", "minimum": 0},
+          "voEnd": {"type": "number", "minimum": 0},
+          "end": {"type": "number", "minimum": 0},
+          "text": {"type": "string"},
+          "dur": {"type": "number", "minimum": 0},
+          "scene": {"type": "string"},
+          "props": {"type": "object"},
+          "transition": {"type": "string"},
+          "trFrames": {"type": "number", "minimum": 0}
+        }
+      }
+    },
+    "captions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["beat", "text", "start", "end", "chars"],
+        "additionalProperties": true,
+        "properties": {
+          "beat": {"type": "integer", "minimum": 0},
+          "text": {"type": "string"},
+          "start": {"type": "number", "minimum": 0},
+          "end": {"type": "number", "minimum": 0},
+          "chars": {"type": "array"}
+        }
+      }
+    },
+    "sfx": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["at", "src", "vol"],
+        "additionalProperties": true,
+        "properties": {"at": {"type": "number", "minimum": 0}, "src": {"type": "string"}, "vol": {"type": "number"}}
+      }
+    },
+    "bgm": {"type": "object", "additionalProperties": true}
+  }
+}

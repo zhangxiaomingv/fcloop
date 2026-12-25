@@ -1,0 +1,9 @@
+{
+  "name": "fc-cli",
+  "version": "2.1.0",
+  "type": "module",
+  "main": "src/main.mjs",
+  "bin": {
+    "fc": "src/main.mjs"
+  }
+}
