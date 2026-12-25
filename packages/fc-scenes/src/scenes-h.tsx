@@ -73,6 +73,7 @@ const HBadge: React.FC<{label: string}> = ({label}) => (
 
 export const HTopBar: React.FC<{meta: any}> = ({meta}) => {
   const brand = meta.brand || {};
+  const brandName = brand.name === undefined ? 'FC引擎' : brand.name;
   const d = meta.disclosure || {};
   const labels = [d.marketing && '含营销信息', d.ai && 'AI 生成'].filter(Boolean) as string[];
   return (
@@ -90,8 +91,12 @@ export const HTopBar: React.FC<{meta: any}> = ({meta}) => {
       }}
     >
       <div style={{display: 'flex', alignItems: 'center', gap: 12}}>
-        <img src={staticFile('fc-mark.png')} style={{width: 42, height: 42, borderRadius: 10, display: 'block'}} />
-        <span style={{fontFamily: TITLE_FONT, fontSize: 30, fontWeight: 900, color: C.ink, letterSpacing: '.02em'}}>{brand.name || 'FC引擎'}</span>
+        {brandName !== '' && (
+          <>
+            <img src={staticFile('fc-mark.png')} style={{width: 42, height: 42, borderRadius: 10, display: 'block'}} />
+            <span style={{fontFamily: TITLE_FONT, fontSize: 30, fontWeight: 900, color: C.ink, letterSpacing: '.02em'}}>{brandName}</span>
+          </>
+        )}
         {brand.tagline && (
           <>
             <span style={{width: 2, height: 20, background: C.divider, marginLeft: 6, marginRight: 4}} />

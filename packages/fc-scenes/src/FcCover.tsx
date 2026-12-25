@@ -9,6 +9,7 @@ export const FcCover: React.FC<{data?: any}> = ({data}) => {
   const {C, FONT, TITLE_FONT} = getTheme(meta.theme);
   const cover = meta.cover || {};
   const brand = meta.brand || {};
+  const brandName = brand.name === undefined ? 'FC引擎' : brand.name;
   const lines: any[] = cover.lines?.length ? cover.lines : [{text: cover.title || meta.title || '标题', size: 150}];
   const isH = (data?.width || 1080) > (data?.height || 1920);
   const pad = isH ? '118px 140px' : '275px 90px 275px';
@@ -17,8 +18,12 @@ export const FcCover: React.FC<{data?: any}> = ({data}) => {
       <AbsoluteFill style={{backgroundImage: C.glow}} />
       <AbsoluteFill style={{padding: pad, display: 'flex', flexDirection: 'column', boxSizing: 'border-box'}}>
         <div style={{display: 'flex', alignItems: 'center', gap: 20}}>
-          <img src={staticFile('fc-mark.png')} style={{width: 72, height: 72, borderRadius: 18, display: 'block'}} />
-          <span style={{fontFamily: TITLE_FONT, fontWeight: 900, fontSize: 50, color: C.ink, letterSpacing: '.01em'}}>{brand.name || 'FC引擎'}</span>
+          {brandName !== '' && (
+            <>
+              <img src={staticFile('fc-mark.png')} style={{width: 72, height: 72, borderRadius: 18, display: 'block'}} />
+              <span style={{fontFamily: TITLE_FONT, fontWeight: 900, fontSize: 50, color: C.ink, letterSpacing: '.01em'}}>{brandName}</span>
+            </>
+          )}
           <div style={{marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10}}>
             {[meta.disclosure?.marketing && '含营销信息', meta.disclosure?.ai && 'AI 生成'].filter(Boolean).map((l) => (
               <span

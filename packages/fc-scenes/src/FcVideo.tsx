@@ -64,6 +64,7 @@ export const DisclosureBadge: React.FC<{meta: any; style?: React.CSSProperties; 
 /* ============================ 顶部 / 底部品牌条 ============================ */
 const TopBar: React.FC<{meta: any}> = ({meta}) => {
   const brand = meta.brand || {};
+  const brandName = brand.name === undefined ? 'FC引擎' : brand.name;
   const red = meta.category || '观点';
   const mono = meta.tag || '';
   return (
@@ -86,8 +87,12 @@ const TopBar: React.FC<{meta: any}> = ({meta}) => {
       }}
     >
       <div style={{display: 'flex', alignItems: 'center', gap: 14, minWidth: 0}}>
-        <FCMarkImg size={68} radius={17} />
-        <span style={{fontFamily: TITLE_FONT, fontSize: 46, fontWeight: 900, color: C.yellow, letterSpacing: '.01em', whiteSpace: 'nowrap'}}>{brand.name || 'FC引擎'}</span>
+        {brandName !== '' && (
+          <>
+            <FCMarkImg size={68} radius={17} />
+            <span style={{fontFamily: TITLE_FONT, fontSize: 46, fontWeight: 900, color: C.yellow, letterSpacing: '.01em', whiteSpace: 'nowrap'}}>{brandName}</span>
+          </>
+        )}
         {brand.tagline && (
           <>
             <span style={{width: 3, height: 30, background: C.divider, borderRadius: 2, flex: 'none'}} />
