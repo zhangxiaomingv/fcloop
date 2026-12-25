@@ -181,7 +181,7 @@ export function validateArtifact(data) {
     for (let i = 0; i < data.captions.length; i++) {
       const c = data.captions[i];
       if (c.end < c.start) errs.push(`$.captions[${i}]: end(${c.end}) < start(${c.start})`);
-      if (c.beat !== undefined && !data.beats[c.beat]) errs.push(`$.captions[${i}]: beat ${c.beat} 超出 beats 范围`);
+      if (c.beat !== undefined && !data.beats.some((b) => b.id === c.beat)) errs.push(`$.captions[${i}]: beat ${c.beat} 不在 beats id 中`);
     }
   }
   return errs;

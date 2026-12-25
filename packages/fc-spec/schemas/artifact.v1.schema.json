@@ -45,7 +45,7 @@
         "required": ["beat", "text", "start", "end", "chars"],
         "additionalProperties": true,
         "properties": {
-          "beat": {"type": "integer", "minimum": 0},
+          "beat": {"type": "string", "minLength": 1},
           "text": {"type": "string"},
           "start": {"type": "number", "minimum": 0},
           "end": {"type": "number", "minimum": 0},

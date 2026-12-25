@@ -185,21 +185,21 @@ test('auto plan: scene=auto 按规则推断，stripInternal 去内部字段', ()
   assert.ok(stripped.beats.every((b) => b.autoPlanned === undefined));
 });
 
-test('artifact v1 校验：合法通过、版本/越界/序号错误被拒', () => {
+test('artifact v1 校验：合法通过、版本/越界/beat id 错误被拒', () => {
   const art = {
     artifactVersion: 1, fps: 30, width: 1080, height: 1920, totalSec: 1.2, totalFrames: 36,
     meta: {title: 't', slug: 's', theme: 'dark'},
     timing: {fps: 30},
     beats: [{id: 'b1', n: 0, start: 0, voStart: 0.1, voEnd: 1, end: 1.2, text: 'hi', dur: 1, scene: 'HookText', props: {}, transition: 'fade', trFrames: 0}],
-    captions: [{beat: 0, text: 'hi', start: 0.1, end: 1, chars: []}],
+    captions: [{beat: 'b1', text: 'hi', start: 0.1, end: 1, chars: []}],
     sfx: [{at: 0, src: 'x.wav', vol: 0.2}],
     bgm: {src: 'bgm.m4a', vol: 0.2},
   };
   assert.deepEqual(validateArtifact(art), []);
   assert.doesNotThrow(() => assertArtifact(art));
   assert.ok(validateArtifact({...art, artifactVersion: 2}).length > 0);
-  assert.ok(validateArtifact({...art, captions: [{beat: 0, text: 'hi', start: 2, end: 1, chars: []}]}).some((e) => e.includes('end')));
-  assert.ok(validateArtifact({...art, captions: [{beat: 5, text: 'hi', start: 0.1, end: 0.5, chars: []}]}).some((e) => e.includes('超出')));
+  assert.ok(validateArtifact({...art, captions: [{beat: 'b1', text: 'hi', start: 2, end: 1, chars: []}]}).some((e) => e.includes('end')));
+  assert.ok(validateArtifact({...art, captions: [{beat: 'nope', text: 'hi', start: 0.1, end: 0.5, chars: []}]}).some((e) => e.includes('不在 beats')));
   assert.ok(validateArtifact({...art, totalFrames: 0}).length > 0);
   assert.throws(() => assertArtifact({...art, fps: 0}), /artifact/);
   const {bgm, ...noBgm} = art;
