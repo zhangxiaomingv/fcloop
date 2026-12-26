@@ -36,7 +36,7 @@ export {
   topicToBrief,
 } from './topics.mjs';
 export {briefProject, briefFromTopic, parseBriefJson, briefHelp} from './brief.mjs';
-export {ARTICLE_DEFAULTS, extractJson, callArticleLLM, applyArticleDefaults, checkAccountBrief, articleToBrief, articleToProject, writeBriefFile, readArticleFile, derivePublish, normalizePublish, checkPublish} from './article.mjs';
+export {ARTICLE_DEFAULTS, extractJson, callArticleLLM, applyArticleDefaults, checkAccountBrief, checkArticleVerbatim, articleToBrief, articleToProject, writeBriefFile, readArticleFile, derivePublish, normalizePublish, checkPublish} from './article.mjs';
 export {createFromArticle, allocateProjectId} from './create.mjs';
 export {srtTime, captionsToSrt, buildScriptMd, buildPublishMd, publishFromSpec, resolveBundleDir, runBundle} from '../pipeline/bundle.mjs';
 export {briefToSpec, promptTemplate, STRUCTURE_NAMES, STRUCTURES} from '../../fc-brain/src/index.mjs';

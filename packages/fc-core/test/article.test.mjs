@@ -5,11 +5,15 @@ import {
   callArticleLLM,
   applyArticleDefaults,
   checkAccountBrief,
+  checkArticleVerbatim,
   articleToBrief,
   articleToProject,
   ARTICLE_DEFAULTS,
   briefToSpec,
 } from '../src/api.mjs';
+
+const articleV = '这是一篇讲清单法的文章。三分钟做完一件事，你信吗？先列清单，一张纸写完；再动手，只做一件。';
+const articleH = '三分钟做完一件事，你信吗？';
 
 const briefV = {
   title: '三分钟做完一件事',
@@ -116,13 +120,38 @@ test('callArticleLLM：缺凭据报明确错误；HTTP 失败带状态码', asyn
   }
 });
 
+test('callArticleLLM：默认关闭 thinking 防长 JSON 被截断；FC_ARTICLE_THINKING=1 可开', async () => {
+  const savedKey = process.env.FC_ARTICLE_API_KEY;
+  const savedThink = process.env.FC_ARTICLE_THINKING;
+  process.env.FC_ARTICLE_API_KEY = 'test-key';
+  delete process.env.FC_ARTICLE_THINKING;
+  const bodies = [];
+  const fetchImpl = async (url, init) => {
+    bodies.push(JSON.parse(init.body));
+    return mockRes('{"ok":1}');
+  };
+  try {
+    await callArticleLLM('hi', {fetchImpl, maxTokens: 16384});
+    assert.deepEqual(bodies[0].thinking, {type: 'disabled'});
+    assert.equal(bodies[0].max_tokens, 16384);
+    process.env.FC_ARTICLE_THINKING = '1';
+    await callArticleLLM('hi', {fetchImpl});
+    assert.equal(bodies[1].thinking, undefined);
+  } finally {
+    if (savedKey === undefined) delete process.env.FC_ARTICLE_API_KEY;
+    else process.env.FC_ARTICLE_API_KEY = savedKey;
+    if (savedThink === undefined) delete process.env.FC_ARTICLE_THINKING;
+    else process.env.FC_ARTICLE_THINKING = savedThink;
+  }
+});
+
 test('articleToBrief：成功返回校验通过的 brief；默认 vertical-doc 生成 meta.docreel；brand 为空', async () => {
   const calls = [];
   const fetchImpl = async (url, init) => {
     calls.push({url, init});
     return mockRes(JSON.stringify(briefV));
   };
-  const res = await articleToBrief('这是一篇讲清单法的文章', {source: '某文', fetchImpl, defaults: {series: {episode: 'S02E01'}}});
+  const res = await articleToBrief(articleV, {source: '某文', fetchImpl, defaults: {series: {episode: 'S02E01'}}});
   assert.equal(res.attempts, 1);
   assert.equal(res.model, 'mock-model');
   assert.equal(res.template, 'vertical-doc');
@@ -132,7 +161,7 @@ test('articleToBrief：成功返回校验通过的 brief；默认 vertical-doc �
   assert.equal(calls.length, 1);
   assert.match(calls[0].url, /\/v1\/messages$/);
   const body = JSON.parse(calls[0].init.body);
-  assert.ok(body.messages[0].content.includes('这是一篇讲清单法的文章'));
+  assert.ok(body.messages[0].content.includes(articleV));
   assert.ok(body.messages[0].content.includes('文章 → 分镜 brief'));
   assert.ok(body.messages[0].content.includes('【文档流 vertical-doc】'));
   assert.ok(body.messages[0].content.includes('"docreel"'));
@@ -162,7 +191,7 @@ test('articleToBrief：成功返回校验通过的 brief；默认 vertical-doc �
 test('articleToBrief：--title 强制覆盖 title 和 search.title', async () => {
   const raw = {...briefV, search: {title: '旧标题', subtitle: '副标题'}};
   const fetchImpl = async () => mockRes(JSON.stringify(raw));
-  const res = await articleToBrief('文章', {fetchImpl, title: '三分钟做完一件事：清单法'});
+  const res = await articleToBrief(articleV, {fetchImpl, title: '三分钟做完一件事：清单法'});
   assert.equal(res.brief.title, '三分钟做完一件事：清单法');
   assert.equal(res.brief.search.title, '三分钟做完一件事：清单法');
   assert.equal(res.brief.search.subtitle, '副标题');
@@ -179,7 +208,7 @@ test('articleToBrief：输出缺 Cta 时带错误原因重试，第二次通过'
     seen.push(body.messages[0].content);
     return mockRes(seen.length === 1 ? JSON.stringify(bad) : '```json\n' + JSON.stringify(briefV) + '\n```');
   };
-  const res = await articleToBrief('文章', {fetchImpl, maxAttempts: 3});
+  const res = await articleToBrief(articleV, {fetchImpl, maxAttempts: 3});
   assert.equal(res.attempts, 2);
   assert.equal(seen.length, 2);
   assert.match(seen[1], /上一次输出没有通过校验/);
@@ -189,14 +218,14 @@ test('articleToBrief：输出缺 Cta 时带错误原因重试，第二次通过'
 test('articleToBrief：多次不通过抛最后错误', async () => {
   const fetchImpl = async () => mockRes('{"title":"缺一堆字段"}');
   await assert.rejects(
-    () => articleToBrief('文章', {fetchImpl, maxAttempts: 2}),
+    () => articleToBrief(articleV, {fetchImpl, maxAttempts: 2}),
     (e) => /共试 2 次/.test(e.message) && /必须用 beats/.test(e.message),
   );
 });
 
 test('articleToProject：dry 产出合法 spec（不落盘，默认 vertical-doc + 空 brand）', async () => {
   const fetchImpl = async () => mockRes(JSON.stringify(briefV));
-  const res = await articleToProject(null, '文章', {fetchImpl, dry: true});
+  const res = await articleToProject(null, articleV, {fetchImpl, dry: true});
   assert.equal(res.project.ok, true);
   assert.equal(res.project.dry, true);
   assert.equal(res.template, 'vertical-doc');
@@ -220,7 +249,7 @@ test('articleToBrief：LLM 返回 docreel 时归一化（补默认、去品牌�
     },
   };
   const fetchImpl = async () => mockRes(JSON.stringify(raw));
-  const res = await articleToBrief('文章', {fetchImpl});
+  const res = await articleToBrief(articleV, {fetchImpl});
   assert.equal(res.attempts, 1);
   const spec = briefToSpec(res.brief, {orientation: 'vertical', template: res.template});
   const dr = spec.meta.docreel;
@@ -258,7 +287,7 @@ test('articleToBrief：docreel 用 docStage 或坏锚点时带错误重试，第
     if (seen.length === 2) return mockRes(JSON.stringify(badAnchor));
     return mockRes(JSON.stringify(briefV));
   };
-  const res = await articleToBrief('文章', {fetchImpl, maxAttempts: 3});
+  const res = await articleToBrief(articleV, {fetchImpl, maxAttempts: 3});
   assert.equal(res.attempts, 3);
   assert.match(seen[1], /上一次输出没有通过校验/);
   assert.match(seen[1], /不能用 docStage/);
@@ -285,10 +314,66 @@ test('articleToBrief：horizontal 默认不套 vertical-doc；显式 vertical-do
     ],
   };
   const fetchImpl = async () => mockRes(JSON.stringify(briefH));
-  const res = await articleToBrief('文章', {orientation: 'horizontal', fetchImpl});
+  const res = await articleToBrief(articleH, {orientation: 'horizontal', fetchImpl});
   assert.equal(res.template, '');
   const spec = briefToSpec(res.brief, {orientation: 'horizontal', template: res.template});
   assert.equal(spec.meta.docreel, undefined);
   assert.equal(spec.meta.brand.name, '');
   assert.equal(spec.timing.width, 1920);
+});
+
+
+test('checkArticleVerbatim：口播必须逐字摘自原文；结尾 Cta 豁免；引用类文案也要原文可查', () => {
+  assert.deepEqual(checkArticleVerbatim(briefV, articleV), []);
+  // 自动补的收藏终卡 SaveCard 豁免（文案来自 saveReason/searchKeyword，不是原文摘录）
+  const withSave = {...briefV, beats: [...briefV.beats, {id: 'save', scene: 'SaveCard', text: '先收藏这条。抖音搜索「三分钟做完一件事」，下期见。', props: {}}]};
+  assert.deepEqual(checkArticleVerbatim(withSave, articleV), []);
+  // 改写/概括/换词被拦
+  const rewritten = {...briefV, beats: briefV.beats.map((b, i) => (i === 1 ? {...b, text: '先列清单再动手，两步搞定。'} : b))};
+  assert.match(checkArticleVerbatim(rewritten, articleV).join('\n'), /必须逐字摘自原文/);
+  // 调换原文顺序被拦
+  const swapped = {...briefV, beats: [
+    {...briefV.beats[0], text: '再动手，只做一件；先列清单，一张纸写完。'},
+    briefV.beats[1], briefV.beats[2],
+  ]};
+  assert.match(checkArticleVerbatim(swapped, articleV).join('\n'), /顺序与原文不一致/);
+  // 原文写十个原因却被概括成4个坑
+  const ten = '第一，原因甲。第二，原因乙。第三，原因丙。第四，原因丁。第五，原因戊。第六，原因己。第七，原因庚。第八，原因辛。第九，原因壬。第十，原因癸。';
+  const tampered = {...briefV, beats: [
+    {...briefV.beats[0], text: '十个原因。'},
+    {...briefV.beats[1], text: '普通人容易踩的4个坑。'},
+    briefV.beats[2],
+  ]};
+  const errs = checkArticleVerbatim(tampered, ten);
+  assert.ok(errs.some((e) => e.includes('原文找不到')));
+  // docQuote / docTerminal lines 改写被拦
+  const quoteBad = {...briefV, docreel: {shots: [
+    {type: 'docTiles', props: {tiles: [{label: '清单'}]}},
+    {type: 'docQuote', props: {line1: '三分钟就能搞定一切', line2hl: '清单'}},
+    {type: 'docTerminal', props: {lines: [{text: '这是原文没有的话'}]}},
+  ]}};
+  const e2 = checkArticleVerbatim(quoteBad, articleV).join('\n');
+  assert.match(e2, /shots\[1\]\.line1/);
+  assert.match(e2, /shots\[2\]\.lines\[0\]/);
+  // 画面 kw 必须在本段口播原样出现、不含标点、≤11 字（否则字幕切不到会被 QC 打回）
+  const kwNotInText = {...briefV, beats: briefV.beats.map((b, i) => (i === 1 ? {...b, props: {...b.props, items: [{t: '生产门槛', kw: '生产门槛'}, {t: '再动手', kw: '再动手'}]}} : b))};
+  assert.match(checkArticleVerbatim(kwNotInText, articleV).join('\n'), /kw「生产门槛」必须原样出现在本段口播/);
+  const kwPunct = {...briefV, beats: briefV.beats.map((b, i) => (i === 1 ? {...b, props: {...b.props, items: [{t: '先列清单', kw: '先列清单，一张纸'}, {t: '再动手', kw: '再动手'}]}} : b))};
+  assert.match(checkArticleVerbatim(kwPunct, articleV).join('\n'), /kw「先列清单，一张纸」不能含标点/);
+  const kwLong = {...briefV, beats: briefV.beats.map((b, i) => (i === 1 ? {...b, props: {...b.props, items: [{t: '先列清单', kw: '先列清单一张纸写完再动手'}, {t: '再动手', kw: '再动手'}]}} : b))};
+  assert.match(checkArticleVerbatim(kwLong, articleV).join('\n'), /kw「先列清单一张纸写完再动手」太长/);
+});
+
+test('articleToBrief：口播篡改原文会被校验打回并重试', async () => {
+  const bad = {...briefV, beats: briefV.beats.map((b, i) => (i === 1 ? {...b, text: '两步搞定一切。'} : b))};
+  const seen = [];
+  const fetchImpl = async (url, init) => {
+    const body = JSON.parse(init.body);
+    seen.push(body.messages[0].content);
+    return mockRes(JSON.stringify(seen.length === 1 ? bad : briefV));
+  };
+  const res = await articleToBrief(articleV, {fetchImpl, maxAttempts: 2});
+  assert.equal(res.attempts, 2);
+  assert.match(seen[1], /必须逐字摘自原文/);
+  assert.ok(seen[1].includes('原文找不到'));
 });

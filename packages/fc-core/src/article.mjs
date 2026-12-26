@@ -59,7 +59,7 @@ export function extractJson(text) {
 }
 
 /** 调 Anthropic 兼容 Messages API（本机默认 DeepSeek: ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic） */
-export async function callArticleLLM(prompt, {model, maxTokens = 8192, timeoutMs = 180000, fetchImpl = fetch} = {}) {
+export async function callArticleLLM(prompt, {model, maxTokens = 16384, timeoutMs = 180000, fetchImpl = fetch} = {}) {
   const base = String(process.env.FC_ARTICLE_BASE_URL || process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com').replace(/\/+$/, '');
   const token = process.env.FC_ARTICLE_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_API_KEY || process.env.DEEPSEEK_API_KEY || '';
   const m = model || process.env.FC_ARTICLE_MODEL || process.env.ANTHROPIC_MODEL || 'claude-sonnet-5';
@@ -70,6 +70,8 @@ export async function callArticleLLM(prompt, {model, maxTokens = 8192, timeoutMs
     max_tokens: maxTokens,
     system: '你是严谨的短视频分镜编导。只输出一个 JSON 对象，不要 markdown 代码块，不要解释文字。',
     messages: [{role: 'user', content: prompt}],
+    // 长文逐条照抄原文时输出 JSON 很长，默认关思考避免 thinking 把 max_tokens 吃光
+    ...(String(process.env.FC_ARTICLE_THINKING || '') === '1' ? {} : {thinking: {type: 'disabled'}}),
   };
   let res;
   try {
@@ -194,6 +196,87 @@ export function applyArticleDefaults(raw, {orientation, defaults = {}, source = 
   return brief;
 }
 
+function verbatimNorm(s) {
+  return String(s || '')
+    .replace(/\[\[[a-z]+\|([^\]]+)\]\]/gi, '$1')
+    .replace(/[*_`#>]/g, '')
+    .replace(/\s+/g, '')
+    .replace(/[，,。.！!？?；;：:、（）()「」『』“”"'‘’《》【】—\-…·~～]/g, '');
+}
+
+/**
+ * 原文忠实度校验：除结尾 Cta 外，beats[].text 必须逐字摘自原文（可整句照抄/按原文顺序拼接/删整句，
+ * 不许改写、缩写、概括、换词、增删数字或序号）；docQuote 引文与 docTerminal lines 也要能在原文找到。
+ * 防止 LLM 把「十个原因」改写成「4个坑」之类的篡改。
+ */
+export function checkArticleVerbatim(brief, article) {
+  const art = verbatimNorm(article);
+  const errs = [];
+  if (!art) return errs;
+  const beats = Array.isArray(brief?.beats) ? brief.beats : [];
+  const ori = brief?.orientation || 'vertical';
+  const ctaScene = ori === 'horizontal' ? 'HCta' : 'Cta';
+  let cursor = 0;
+  const segsOf = (raw) => String(raw || '').split(/[。！!？?；;\n]+/).map(verbatimNorm).filter((s) => s.length >= 2);
+  beats.forEach((b, i) => {
+    // Cta 与自动补的收藏终卡 SaveCard/HSaveCard 不是原文摘录，豁免
+    if (!b || b.scene === ctaScene || b.scene === 'SaveCard' || b.scene === 'HSaveCard') return;
+    const where = `第 ${i + 1} 个 beat（${b.id || b.scene}）口播`;
+    for (const seg of segsOf(b.text)) {
+      ctx: {
+        const at = art.indexOf(seg, cursor);
+        if (at >= 0) {
+          cursor = at + seg.length;
+          break ctx;
+        }
+        const anywhere = art.indexOf(seg);
+        if (anywhere >= 0) {
+          errs.push(`${where}顺序与原文不一致：原文中「${seg.slice(0, 30)}」在更前面，不得调换顺序`);
+          cursor = anywhere + seg.length;
+        } else {
+          errs.push(`${where}必须逐字摘自原文，不得改写/缩写/概括/换词/增删数字序号：原文找不到「${seg.slice(0, 30)}」`);
+        }
+      }
+    }
+    // 画面按关键词切镜：kw 必须是本段口播里的原样连续词，且能单独落在一条字幕里（≤11 字、不含标点）
+    const p = b.props || {};
+    let kws = [];
+    if (['Checklist', 'PointsImage', 'Recap'].includes(b.scene)) kws = (Array.isArray(p.items) ? p.items : []).map((it) => it?.kw).filter(Boolean);
+    else if (b.scene === 'Compare') kws = [p.left?.kw, p.right?.kw].filter(Boolean);
+    else if (b.scene === 'StatNumber' && p.kw) kws = [p.kw];
+    const textNorm = verbatimNorm(b.text);
+    const kwUnits = (s) => [...String(s)].reduce((a, c) => a + (/[一-鿿]/.test(c) ? 1 : 0.55), 0);
+    for (const kw of kws) {
+      const k = String(kw).trim();
+      if (/[\s，,。.！!？?；;：:、（）()「」『』“”"'‘’《》【】—\-…·~～]/.test(k)) {
+        errs.push(`beat ${b.id || b.scene} 的 kw「${k}」不能含标点/空格（字幕会按标点切分，找不到这个词）`);
+      } else if (kwUnits(k) > 11) {
+        errs.push(`beat ${b.id || b.scene} 的 kw「${k}」太长（${kwUnits(k)} 字 > 11），字幕一行放不下会切不到`);
+      } else if (!textNorm.includes(verbatimNorm(k))) {
+        errs.push(`beat ${b.id || b.scene} 的 kw「${k}」必须原样出现在本段口播 text 里（画面按字幕里的词切换）`);
+      }
+    }
+  });
+  const shots = brief?.docreel?.shots;
+  if (Array.isArray(shots)) {
+    const checkFrag = (raw, where) => {
+      for (const seg of segsOf(raw)) {
+        if (!art.includes(seg)) errs.push(`${where}必须摘自原文原句/原词：原文找不到「${seg.slice(0, 30)}」`);
+      }
+    };
+    shots.forEach((sh, i) => {
+      if (!sh || typeof sh !== 'object') return;
+      if (sh.type === 'docQuote') {
+        checkFrag(sh.props?.line1, `docreel.shots[${i}].line1`);
+        checkFrag(sh.props?.line2hl, `docreel.shots[${i}].line2hl`);
+      } else if (sh.type === 'docTerminal') {
+        (Array.isArray(sh.props?.lines) ? sh.props.lines : []).forEach((l, j) => checkFrag(typeof l === 'string' ? l : l?.text, `docreel.shots[${i}].lines[${j}]`));
+      }
+    });
+  }
+  return errs;
+}
+
 /** 账号规则校验（比 briefToSpec 更严）：必写 beats、结尾 CTA 镜明示 AI + 关注、无素材不许用媒体场景 */
 export function checkAccountBrief(brief, {allowMedia = false} = {}) {
   const errs = [];
@@ -280,6 +363,7 @@ export async function articleToBrief(article, opts = {}) {
         brief.publish = normalizePublish(brief.publish, brief);
       }
       errs = checkAccountBrief(brief, {allowMedia});
+      if (!errs.length) errs = checkArticleVerbatim(brief, text);
       if (!errs.length) briefToSpec(brief, {orientation: ori, template});
     } catch (e) {
       errs = [e.message];
@@ -289,7 +373,7 @@ export async function articleToBrief(article, opts = {}) {
     }
     lastErr = new Error(`LLM 生成的 brief 未通过校验（共试 ${attempt} 次）:\n  - ${errs.join('\n  - ')}`);
     logFn(`第 ${attempt} 次未通过: ${errs.join(' | ')}`);
-    prompt = `${basePrompt}\n\n---\n上一次输出没有通过校验，请修正后重新只输出完整 JSON（不要代码块、不要解释）：\n- ${errs.join('\n- ')}`;
+    prompt = `${basePrompt}\n\n---\n上一次输出没有通过校验，请只修正上面列出的问题，其他已经通过的 beat 文本、顺序、props 原样保留，不要重写整份 brief，修正后重新只输出完整 JSON（不要代码块、不要解释）：\n- ${errs.join('\n- ')}`;
   }
   throw lastErr;
 }

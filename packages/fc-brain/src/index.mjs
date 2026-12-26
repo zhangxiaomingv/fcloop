@@ -919,7 +919,7 @@ export function briefToSpec(brief, {orientation, template} = {}) {
 /** 给 LLM / 人看的 brief 提示词模板 */
 const SCENE_GUIDE = {
   HookText: '开场钩子：{pills:["标签"], titleLines:[{text:"第一行",size:132},{text:"第二行",hl:"高亮词",size:150}], sub:"底部一句", subKw:"关键词"}（行内写 hl 高亮；默认字号 132/118，一行超 8 个汉字可降到 110-120）',
-  Checklist: '要点清单 2-4 条（超过 4 条自动变紧凑）：{heading:"标题", items:[{t:"要点标题", d:"一句解释", kw:"该条口播里出现的词"}]}',
+  Checklist: '要点清单 2-4 条（超过 4 条自动变紧凑）：{heading:"标题", items:[{t:"要点标题", d:"一句解释", kw:"该条口播里原样出现、不超过 11 字、不含标点的词"}]}',
   StatNumber: '单个大数字（占比/金额/倍数）：{label:"标签", value:20, suffix:"%", sub:"一句解读"}',
   Compare: '左右两栏对照：{heading:"你以为 vs 其实", left:{label:"你以为", t:"左标题", d:"解释"}, right:{label:"其实", t:"右标题", d:"解释"}}',
   Quote: '金句页（竖屏 lines 是字符串数组，第二行自动黄色）：{lines:["第一行","第二行"], source:"出处"}（默认 92px，行太长可给 size 降低）',
@@ -1020,13 +1020,15 @@ export function articlePromptTemplate({article, orientation = 'vertical', source
 ========================================
 下面是「文章 → 分镜 brief」任务，只输出一个 JSON 对象（不要 markdown 代码块，不要任何解释文字）：
 ${title ? `- 作品标题指定为: ${title}（引擎会强制采用，必须原样写进 title 和 search.title，也必须含 searchKeyword）\n` : ''}- orientation 固定为 "${ori}"，scene 必须从上面 orientation=${ori} 的场景目录里选。
-- 搜索词是搜索流量入口，QC 会按连续子串原样检查：① title 必须原样包含 searchKeyword，并带一个差异化角度/后缀（别只写「搜索词：主题」，例如「搜索词：主题凭什么赚钱」），避免与同题旧片重名；② 第一个 beat 的 text 口播（或 props 里的 title/sub/titleLines/lines 大字）必须原样、连续出现 searchKeyword，不能拆开或改写（比如 searchKeyword 是「A的B」就不能拆成「A」+「B」或写成「A的都是什么B」）；③ cover.lines 第一行必须原样包含 searchKeyword；④ captions.emphasis 必须包含 searchKeyword 或含它的词。
-- 文章里的事实/数字/观点只能来自原文，不要编；evidence 2-4 条（别超过 4 条，收藏终卡要排版），每条 {text, source}；text 每条 ≤ 50 字，source 要短（≤ 18 字，形如「作者 · 平台 · 日期」，不要带书名号/长标题/括号）；${source ? `source 优先用 "${source}"；` : ''}原文没写的来源不要编。
+- 搜索词是搜索流量入口，QC 会按连续子串原样检查：① title 必须原样包含 searchKeyword，并带一个差异化角度/后缀（优先直接使用文章原标题；后缀只能取原文词句，别只写「搜索词：主题」，也绝不能编造原文没有的数量/结论，例如原文写「十个原因」就不能改成「4个坑」）；② 第一个 beat 的 text 口播（或 props 里的 title/sub/titleLines/lines 大字）必须原样、连续出现 searchKeyword，不能拆开或改写（比如 searchKeyword 是「A的B」就不能拆成「A」+「B」或写成「A的都是什么B」）；③ cover.lines 第一行必须原样包含 searchKeyword；④ captions.emphasis 必须包含 searchKeyword 或含它的词。
+- **忠实原文（硬规则，引擎逐句校验）**：beats[].text 口播（最后一个 ${ctaScene} 除外）必须逐字摘自原文——只能整句照抄、按原文顺序拼接或删去整句；严禁改写、缩写、扩写、换词、概括、合并条目、调换顺序、改动数字/序号/结论。原文写「十个原因」就必须逐条保留十个原因，不能概括成「4个坑」或自造分类、标题、数量。整条 beats 按原文从头到尾的先后顺序摘取：hook 只摘原文开头句，不要提前使用后文句子；照抄时逐字复制（不要凭记忆重写、不要漏字如把「不是说」写成「不是」），除了删去整句不要改任何一个字。引擎会在原文中逐句查找，找不到或顺序不对会打回重试。
+- 文章里的事实/数字/观点只能来自原文，不要编；画面短标签 / cover / saveReason / publish 也只能用原文词句或原文关键词，不得添加原文没有的说法、结论、数字；evidence 2-4 条（别超过 4 条，收藏终卡要排版），每条 {text, source}；text 每条 ≤ 50 字，source 要短（≤ 18 字，形如「作者 · 平台 · 日期」，不要带书名号/长标题/括号）；${source ? `source 优先用 "${source}"；` : ''}原文没写的来源不要编。
 - saveReason：一句话 15-25 字（收藏理由，收藏终卡上排版空间有限，别写 30 字以上）。
 - 不要输出 hook / points / quote / stat / compare / chart / cta 等旧字段；只写 beats${isDocReel ? ' 和顶层 docreel' : ''}。
 - 不要输出 brand / voice / rate / disclosure / series / cover.footerA / cover.footerB / cover.footerSub（引擎固定合并）。
 - 不要用 Broll / PointsImage / HCode 场景（工程里没有素材）。
-- 总共 4-7 个 beats，每个口播 20-60 字，全片口播 180-260 字（约 40-60 秒，别写长）；口播稿口语化、一句一个意思；高亮词必须是 text 里出现过的词。
+- 总共 4-30 个 beats（原文条目多时按原文顺序逐条拆，如十个原因就十条，不得压缩成更少条目；尽量保留原文全部句子，每个原因的核心句、解释句、举例句都拆进对应 beat，不要只留标题句或把多段合并成一句）；每个口播照抄原文整句（20-160 字），全片口播长度随原文内容，不硬卡 40-60 秒；不要做口语化改写；高亮词必须是 text 里出现过的词。
+- Checklist / Compare / Recap / StatNumber 的 kw 必须是该 beat 的 text 里原样、连续出现的词，≤11 字且不含标点/空格（字幕会按标点切分，含标点或太长会找不到，QC 直接打回）；props 的 t / d / heading / label 也用原文词句，不要自造简称或概括。
 - 最后一个 beat 必须是 ${ctaScene}：text 必须明示「这条视频全程由 AI 生成」并引导「想学 AI 出片，关注我」；props 用 ${ctaProps}。
 ${isDocReel ? `- 【文档流 vertical-doc】必须在顶层输出 "docreel": {"chapters": {beatId: "01 / 章节名", ...}, "shots": [...]}，引擎把它渲染成画面（meta.docreel）；shots 缺失或形状不对会校验失败重试（chapters 可省，引擎自动补）。
   - 镜头类型只用 docTiles / docQuote / docStat / docTerminal / docSave（不要 docStage：文章没有截图素材）。
@@ -1039,9 +1041,10 @@ ${isDocReel ? `- 【文档流 vertical-doc】必须在顶层输出 "docreel": {"
   - docStat: {label:"DATA · 标签", value:45, suffix:"%", countAt:0.25, countDur:1, pulseAt:1.6, sub:"一句解读", barsAt:0.4, bars:[{label:"此前", display:"1×"}, {label:"现在", grow:true}], footnote:"数据来自原文"}；value 必须是原文数字，不编。
   - docTerminal: {title:"拆解要点", windowTitle:"article.md — 拆解", cmd:"$ fc create article.md", cmdAt:0.15, cmdDur:0.55, lines:[{at:0.75, text:"要点"}], stages:[{label:"读原文", at:0.15}, {label:"抓要点", at:1.0, hot:true}]}；stages 至少 1 项。
   - docSave: props 写 {"headline":"想学 [[g|AI]] 出片", "big":"[[g|关注我]]", "label":"这条视频的全部交付物 · 全程 AI 生成", "follow":"关注我", "saveBtn":"先收藏这一条", "brand":null}；files 可省（引擎补交付物清单），brand 必须 null。
+  - docQuote 的 line1 / line2hl 与 docTerminal 的 lines[].text 必须摘自原文原句/原词，不得改写。
   - 全部文案不要出现任何品牌名称或营销字样（只写通用引导：关注我 / 先收藏这一条）。` : ''}
 - cover.lines 三行：第一行大标题（size 104 左右，必须原样包含 searchKeyword）、第二行主打词（size 170 左右，带 hl）、第三行副行（size 58 左右）。
-- publish（发布文案，单独出 publish.md）：{"titles": [标题, 可再给 1-2 个备选，第一个必须与 title 完全相同], "description": "80-150 字发布文案，必须含 searchKeyword 并明示 AI 生成", "hashtags": ["#话题1", ... 4-8 个，每个 # 开头不含空格，必含 #搜索词 与 #AI出片], "pinnedComment": "置顶评论一句，引导收藏/关注"}。文案只能基于原文与 brief 事实，不要编数据；不要出现网址、微信/二维码/私信领、绝对化用语（最/第一/顶级/唯一/100%/稳赚等）。
+- publish（发布文案，单独出 publish.md）：{"titles": [标题, 可再给 1-2 个备选，第一个必须与 title 完全相同], "description": "80-150 字发布文案，必须含 searchKeyword 并明示 AI 生成", "hashtags": ["#话题1", ... 4-8 个，每个 # 开头不含空格，必含 #搜索词 与 #AI出片], "pinnedComment": "置顶评论一句，引导收藏/关注"}。文案只能基于原文与 brief 事实、优先引用原文原句/原词，不要编数据或改写原意；不要出现网址、微信/二维码/私信领、绝对化用语（最/第一/顶级/唯一/100%/稳赚等）。
 - 合规：不要出现「最/最优/最佳/顶级/绝对/100%/国家级」等绝对化用语，「第一/首个」也尽量避开。
 ${source ? `- 本文来源: ${source}\n` : ''}文章原文：
 <<<ARTICLE
