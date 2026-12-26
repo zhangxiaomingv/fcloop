@@ -164,7 +164,8 @@ test('articleToBrief：成功返回校验通过的 brief；默认 vertical-doc �
   assert.ok(body.messages[0].content.includes(articleV));
   assert.ok(body.messages[0].content.includes('文章 → 分镜 brief'));
   assert.ok(body.messages[0].content.includes('【文档流 vertical-doc】'));
-  assert.ok(body.messages[0].content.includes('"docreel"'));
+  assert.ok(body.messages[0].content.includes('meta.docreel.shots'));
+  assert.ok(body.messages[0].content.includes('不要输出 docreel'));
   assert.ok(!body.messages[0].content.includes('FC引擎'));
   assert.equal(calls[0].init.headers['x-api-key'], process.env.FC_ARTICLE_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
   const spec = briefToSpec(res.brief, {orientation: res.brief.orientation, template: res.template});
@@ -236,62 +237,36 @@ test('articleToProject：dry 产出合法 spec（不落盘，默认 vertical-doc
   assert.equal(res.project.spec.meta.docreel.shots.at(-1).props.brand, null);
 });
 
-test('articleToBrief：LLM 返回 docreel 时归一化（补默认、去品牌字眼、强制 brand null）', async () => {
+test('articleToBrief：忽略 LLM 给的 docreel，引擎按 beats 逐条生成镜头（不再因旧 docreel 重试）', async () => {
   const raw = {
     ...briefV,
-    docreel: {
-      chapters: {hook: '01 / 开场'},
-      shots: [
-        {type: 'docTiles', from: '@hook', to: '@points', props: {tiles: [{label: '清单'}, {label: '动手'}]}},
-        {type: 'docTerminal', from: '@points', to: '@cta', props: {title: '两步走 [[g|FC引擎]]', cmd: '$ fc create article.md', lines: [{text: '先列清单'}], stages: []}},
-        {type: 'docSave', props: {headline: '想学 AI 出片', big: '关注 FC引擎', brand: {name: 'FC引擎', tagline: '自动化内容生产引擎'}}},
-      ],
-    },
+    // LLM 旧式 docreel（跨整片的 docStage）一律丢弃，不参与校验
+    docreel: {chapters: {hook: '01 / 开场'}, shots: [{type: 'docStage', from: '@hook', to: '@cta', props: {img: 'img/x.png'}}]},
   };
-  const fetchImpl = async () => mockRes(JSON.stringify(raw));
+  let maxTokens = null;
+  const fetchImpl = async (url, init) => {
+    maxTokens = JSON.parse(init.body).max_tokens;
+    return mockRes(JSON.stringify(raw));
+  };
   const res = await articleToBrief(articleV, {fetchImpl});
   assert.equal(res.attempts, 1);
+  assert.equal(maxTokens, 16384);
+  assert.equal(res.brief.docreel, undefined);
   const spec = briefToSpec(res.brief, {orientation: 'vertical', template: res.template});
   const dr = spec.meta.docreel;
   assert.deepEqual(dr.shots.map((s) => s.type), ['docTiles', 'docTerminal', 'docSave']);
-  const tiles = dr.shots[0].props.tiles;
-  assert.equal(tiles.length, 2);
-  assert.ok(tiles.every((t) => Array.from(t.label).length <= 3));
-  assert.deepEqual([tiles[0].left, tiles[0].top, tiles[0].color], [60, 270, '#FEA5FE']);
-  assert.deepEqual([tiles[1].left, tiles[1].top, tiles[1].color], [560, 270, '#95AAFE']);
-  assert.equal(tiles[0].at, 0.3);
-  assert.equal(tiles[1].at, 0.75);
+  assert.deepEqual([dr.shots[0].from, dr.shots[0].to], ['@hook', '@points']);
+  assert.deepEqual([dr.shots[1].from, dr.shots[1].to], ['@points', '@cta']);
+  assert.equal(dr.shots[1].props.lines[0].text, '先列清单');
+  assert.ok(dr.shots[1].props.lines.at(-1).cursor);
   assert.ok(!/FC\s*引擎/.test(JSON.stringify(dr)));
-  assert.ok(dr.shots[1].props.stages.length >= 1);
-  const save = dr.shots[2];
+  const save = dr.shots.at(-1);
   assert.equal(save.from, '@cta');
   assert.equal(save.to, '@end+0.5');
   assert.equal(save.props.brand, null);
-  assert.ok(Array.isArray(save.props.files) && save.props.files.length >= 1);
   assert.equal(dr.chapters.hook, '01 / 开场');
   assert.equal(dr.chapters.points, '02 / 要点');
   assert.equal(dr.chapters.save, '04 / 收藏关注');
-});
-
-test('articleToBrief：docreel 用 docStage 或坏锚点时带错误重试，第二次通过', async () => {
-  const bad = {...briefV, docreel: {shots: [{type: 'docStage', from: '@hook', to: '@cta', props: {img: 'img/x.png'}}]}};
-  const badAnchor = {...briefV, docreel: {shots: [
-    {type: 'docTiles', from: '@hook', to: '@points', props: {tiles: [{label: '清单'}]}},
-    {type: 'docTerminal', from: '@nope', to: '@cta', props: {cmd: '$ fc create article.md', lines: [], stages: [{label: '拆', at: 0.1}]}},
-  ]}};
-  const seen = [];
-  const fetchImpl = async (url, init) => {
-    const body = JSON.parse(init.body);
-    seen.push(body.messages[0].content);
-    if (seen.length === 1) return mockRes(JSON.stringify(bad));
-    if (seen.length === 2) return mockRes(JSON.stringify(badAnchor));
-    return mockRes(JSON.stringify(briefV));
-  };
-  const res = await articleToBrief(articleV, {fetchImpl, maxAttempts: 3});
-  assert.equal(res.attempts, 3);
-  assert.match(seen[1], /上一次输出没有通过校验/);
-  assert.match(seen[1], /不能用 docStage/);
-  assert.match(seen[2], /锚点引用了不存在的 beat "nope"/);
 });
 
 test('articleToBrief：horizontal 默认不套 vertical-doc；显式 vertical-doc + horizontal 直接报错', async () => {

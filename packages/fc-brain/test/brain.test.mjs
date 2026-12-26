@@ -331,14 +331,47 @@ test('briefToSpec + vertical-doc：归一化 LLM docreel 并校验锚点/类型'
   ]}}, {orientation: 'vertical', template: 'vertical-doc'}), /ghost/);
 });
 
-test('articlePromptTemplate + vertical-doc：提示词要求 docreel 且无 FC引擎；默认 prompt 也无 FC引擎', () => {
+test('articlePromptTemplate + vertical-doc：提示词说明文档流镜头自动生成且无 FC引擎；默认 prompt 也无 FC引擎', () => {
   const p = articlePromptTemplate({article: '文章正文', template: 'vertical-doc'});
-  assert.ok(p.includes('【文档流 vertical-doc】') && p.includes('docreel'));
-  assert.ok(p.includes('docTiles') && p.includes('docTerminal') && p.includes('docSave'));
-  assert.ok(p.includes('只写 beats 和顶层 docreel'));
+  assert.ok(p.includes('【文档流 vertical-doc】') && p.includes('meta.docreel.shots'));
+  assert.ok(p.includes('按 beats 逐条自动生成') && p.includes('不要输出 docreel'));
+  assert.ok(p.includes('Checklist / Recap') && p.includes('Compare') && p.includes('Chapter'));
   assert.ok(!/FC\s*引擎/.test(p));
   assert.ok(!/FC\s*引擎/.test(promptTemplate()));
   const plain = articlePromptTemplate({article: '文章正文'});
   assert.ok(!plain.includes('【文档流 vertical-doc】'));
   assert.ok(!/FC\s*引擎/.test(plain));
+});
+
+test('briefToSpec + vertical-doc：逐 beat 自动镜头；Chapter 标题作章节、Compare 左右栏、Quote 保留原文', () => {
+  const brief = {
+    ...briefV,
+    beats: [
+      {id: 'hook', scene: 'HookText', text: '三分钟做完一件事，你信吗？', props: {}},
+      {id: 'ch1', scene: 'Chapter', text: '第一，门槛。', props: {title: '门槛'}},
+      {id: 'cmp', scene: 'Compare', text: '不是不稀缺，而是没人看。', props: {heading: '供给 vs 注意力', left: {label: '供给', t: '数量增长非常快', d: '很多人都在做'}, right: {label: '注意力', t: '获得播放的只是少数', d: '竞争的是注意力'}}},
+      {id: 'q', scene: 'Quote', text: '创业最怕的不是成本高，而是投入可控，收入不可控。', props: {lines: ['创业最怕的不是成本高', '而是投入可控，收入不可控'], source: '原文'}},
+      {id: 'cta', scene: 'Cta', text: '这条视频由 AI 生成。想学 AI 出片，关注我。', props: {pill: 'AI 出片', title: '想学 AI 出片，关注我', titleSize: 104, lines: [{t: '这条视频由 AI 生成', kw: 'AI 生成'}], button: '关注我', flash: true}},
+    ],
+  };
+  const spec = briefToSpec(brief, {orientation: 'vertical', template: 'vertical-doc'});
+  const dr = spec.meta.docreel;
+  assert.deepEqual(dr.shots.map((s) => s.type), ['docTiles', 'docTerminal', 'docTerminal', 'docQuote', 'docSave']);
+  assert.deepEqual([dr.shots[1].from, dr.shots[1].to], ['@ch1', '@cmp']);
+  assert.deepEqual([dr.shots[2].from, dr.shots[2].to], ['@cmp', '@q']);
+  assert.deepEqual(dr.shots[2].props.lines.map((l) => l.text), ['供给：数量增长非常快', '注意力：获得播放的只是少数']);
+  assert.deepEqual(dr.shots[2].props.stages.map((s) => s.label), ['供给', '注意力']);
+  assert.ok(dr.shots[2].props.lines.at(-1).cursor);
+  assert.equal(dr.shots[3].from, '@q');
+  assert.equal(dr.shots[3].to, '@cta');
+  assert.equal(dr.shots[3].props.line1, '创业最怕的不是成本高');
+  assert.equal(dr.shots[3].props.line2pre, '而是');
+  assert.equal(dr.shots[3].props.line2hl, '投入可控，收入不可控');
+  assert.equal(dr.chapters.hook, '开场');
+  assert.equal(dr.chapters.ch1, '01 / 门槛');
+  assert.equal(dr.chapters.cmp, '01 / 门槛');
+  assert.equal(dr.chapters.q, '01 / 门槛');
+  assert.equal(dr.chapters.cta, '行动');
+  assert.equal(dr.chapters.save, '收藏关注');
+  assert.doesNotThrow(() => validateSpec(spec));
 });

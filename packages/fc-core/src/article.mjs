@@ -328,7 +328,7 @@ export async function articleToBrief(article, opts = {}) {
     title = '',
     defaults = {},
     model,
-    maxTokens = 8192,
+    maxTokens = 16384,
     timeoutMs = 180000,
     maxAttempts = 3,
     allowMedia = false,
@@ -356,6 +356,9 @@ export async function articleToBrief(article, opts = {}) {
     try {
       const raw = extractJson(res.text);
       brief = applyArticleDefaults(raw, {orientation: ori, defaults, source});
+      // 文档流镜头由引擎按 beats 逐条生成（docreelFromBeats），不采用 LLM 给的 docreel：
+      // LLM 容易只写几个跨大段的总镜头，导致整片画面长时间静止；旧 brief 里的 docreel 一律丢弃
+      delete brief.docreel;
       if (title) {
         // --title 指定后强制采用（同名旧片去重 / 人工定标题）
         brief.title = title;

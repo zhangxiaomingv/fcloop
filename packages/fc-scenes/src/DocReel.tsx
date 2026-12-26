@@ -1177,7 +1177,27 @@ const ShotDocStat: React.FC<ShotProps> = ({p, t, R}) => {
 };
 
 /* ============================ 镜头 4：金句（docQuote） ============================ */
+const quoteTextW = (s: string, f: number, ls: number) => {
+  const chars = Array.from(String(s || ''));
+  let em = 0;
+  for (const ch of chars) {
+    const code = ch.codePointAt(0) || 0;
+    if (ch === ' ') em += 0.32;
+    else if (code < 0x2e80) em += 0.6;
+    else em += 1;
+  }
+  return em * f + chars.length * ls;
+};
+// 两行金句都按可用宽度自适应字号（最大 104），避免长句从右侧被裁掉
+const fitQuoteFont = (parts: {text: string; ls: number}[], maxW = 930, max = 104, min = 40) => {
+  for (let f = max; f >= min; f -= 2) {
+    if (parts.reduce((a, q) => a + quoteTextW(q.text, f, q.ls), 0) <= maxW) return f;
+  }
+  return min;
+};
 const ShotDocQuote: React.FC<ShotProps> = ({p, t, R}) => {
+  const f1 = fitQuoteFont([{text: String(p.line1 || ''), ls: 2}]);
+  const f2 = fitQuoteFont([{text: String(p.line2pre || ''), ls: 2}, {text: String(p.line2hl || ''), ls: 4}]);
   const p1 = easeOut(t, R(p.line1At), R(p.line1At) + (p.line1Dur ?? 0.45));
   const barAt = R(p.barAt ?? p.line1At);
   const line1Bar = easeOut(t, barAt, barAt + (p.barDur ?? 0.75));
@@ -1207,7 +1227,7 @@ const ShotDocQuote: React.FC<ShotProps> = ({p, t, R}) => {
         “
       </div>
       <div style={{position: 'absolute', left: 84, top: 500, opacity: p1, transform: `translateY(${(1 - p1) * 30}px)`}}>
-        <div style={{fontFamily: SERIF, fontWeight: 900, fontSize: 104, color: C.ink, letterSpacing: 2, whiteSpace: 'nowrap'}}>
+        <div style={{fontFamily: SERIF, fontWeight: 900, fontSize: f1, color: C.ink, letterSpacing: 2, whiteSpace: 'nowrap'}}>
           {p.line1}
         </div>
         <div
@@ -1233,7 +1253,7 @@ const ShotDocQuote: React.FC<ShotProps> = ({p, t, R}) => {
           whiteSpace: 'nowrap',
         }}
       >
-        <span style={{fontFamily: SERIF, fontWeight: 900, fontSize: 104, color: C.ink, letterSpacing: 2}}>{p.line2pre}</span>
+        <span style={{fontFamily: SERIF, fontWeight: 900, fontSize: f2, color: C.ink, letterSpacing: 2}}>{p.line2pre}</span>
         <span style={{position: 'relative', display: 'inline-block'}}>
           <span
             style={{
@@ -1249,7 +1269,7 @@ const ShotDocQuote: React.FC<ShotProps> = ({p, t, R}) => {
               opacity: markP > 0 ? 1 : 0,
             }}
           />
-          <span style={{position: 'relative', fontFamily: SERIF, fontWeight: 900, fontSize: 104, color: textCol, letterSpacing: 4}}>
+          <span style={{position: 'relative', fontFamily: SERIF, fontWeight: 900, fontSize: f2, color: textCol, letterSpacing: 4}}>
             {p.line2hl}
           </span>
         </span>
