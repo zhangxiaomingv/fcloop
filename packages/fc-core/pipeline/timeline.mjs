@@ -283,6 +283,16 @@ export function runBuild(root, spec, flags = {}) {
     });
   });
   const stageFp = hashInputs({spec: {meta: spec.meta, timing: spec.timing, captions: spec.captions, audio: spec.audio, assets: spec.assets, beats: spec.beats}, noTransitions: !!flags.noTransitions, vo: voStats});
+  // 文档流：docStage 截图必须存在于 public/ 下（路径相对 public/）
+  const docShots = spec.meta?.docreel?.shots || [];
+  docShots.forEach((s, i) => {
+    if (s?.type !== 'docStage') return;
+    const img = s.props?.img;
+    if (!img) return;
+    if (!exists(path.join(root, 'public', img))) {
+      throw new Error(`meta.docreel.shots[${i}](docStage) 缺少截图 public/${img} —— 把原图放到 public/${path.dirname(img)}/ 再 build`);
+    }
+  });
   const dataFile = path.join(root, 'src', 'data.generated.json');
   if (!flags.force && isStageFresh(root, 'build', stageFp, [dataFile])) {
     log(`build 已是最新（src/data.generated.json），跳过`);

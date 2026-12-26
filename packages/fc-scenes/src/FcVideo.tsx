@@ -4,6 +4,7 @@ import {THEME as T, activateTheme} from './themes/active';
 import {makeUI, pop} from './ui';
 import {SCENE_REGISTRY} from './scenes';
 import {H_SCENE_REGISTRY, HBackground, HTopBar, HCaptions, HCamera} from './scenes-h';
+import {DocReel} from './DocReel';
 
 const {C, FONT, TITLE_FONT, MONO} = T;
 const ui = makeUI(T);
@@ -244,8 +245,8 @@ const EnterTransition: React.FC<{kind: string; frames: number; children: React.R
   return <AbsoluteFill style={style}>{children}</AbsoluteFill>;
 };
 
-/* ============================ 主合成 ============================ */
-export const FcVideo: React.FC<{data?: any}> = ({data}) => {
+/* ============================ 主合成（卡片流） ============================ */
+export const FcCard: React.FC<{data?: any}> = ({data}) => {
   const frame = useCurrentFrame();
   const {fps, durationInFrames} = useVideoConfig();
   const D = data;
@@ -378,4 +379,10 @@ const BeatShell: React.FC<{dur: number; fadeOut: boolean; first: boolean; childr
   const fadeIn = first ? interpolate(f, [0, 4], [0, 1], clamp) : 1;
   const fadeOutOp = fadeOut ? interpolate(f, [dur - 4, dur], [1, 0], clamp) : 1;
   return <AbsoluteFill style={{opacity: Math.min(fadeIn, fadeOutOp)}}>{children}</AbsoluteFill>;
+};
+
+/* ============================ 主合成入口：meta.docreel.shots 存在 → 文档流 DocReel；否则卡片流 FcCard ============================ */
+export const FcVideo: React.FC<{data?: any}> = ({data}) => {
+  const shots = data?.meta?.docreel?.shots;
+  return Array.isArray(shots) && shots.length ? <DocReel data={data} /> : <FcCard data={data} />;
 };

@@ -189,6 +189,7 @@ export function validateSpec(spec, {schema = true} = {}) {
       if (meta.series.total !== undefined && !(meta.series.total > 0)) errs.push('meta.series.total 必须为正数');
     }
   }
+  if (meta.docreel !== undefined) errs.push(...validateDocReel(spec, meta.docreel, ids));
   if (meta.search !== undefined || meta.save !== undefined || meta.series !== undefined) {
     const last = spec.beats[spec.beats.length - 1];
     const want = meta.orientation === 'horizontal' || (spec.width || 0) > (spec.height || 0) ? 'HSaveCard' : 'SaveCard';
@@ -196,6 +197,106 @@ export function validateSpec(spec, {schema = true} = {}) {
     if (!hasSave) errs.push(`声明了 meta.search/save/series 时必须有 ${want} 收藏终卡 beat`);
     if (last && last.scene !== 'SaveCard' && last.scene !== 'HSaveCard') errs.push(`收藏终卡（${want}）必须放在最后一个 beat（实际最后是 ${last.scene}）`);
   }
+  return errs;
+}
+
+/** 文档流（doc-reel）分镜校验：meta.docreel = {chapters?, shots:[{type, from, to, fadeIn?, fadeOut?, props}]} */
+export const DOCREEL_SHOT_TYPES = ['docStage', 'docTiles', 'docStat', 'docQuote', 'docTerminal', 'docSave'];
+const DOCREEL_ANCHOR_RE = /^@([A-Za-z0-9_-]+)(\.end)?([+-]\d*\.?\d+)?$/;
+function validateDocReel(spec, dr, ids) {
+  const errs = [];
+  const P = 'meta.docreel';
+  const checkTime = (v, tag, {optional = false} = {}) => {
+    if (v === undefined || v === null) {
+      if (!optional) errs.push(`${tag} 缺失（秒数或锚点 "@beatId" / "@beatId.end" / "@end" ±偏移）`);
+      return;
+    }
+    if (typeof v === 'number') {
+      if (!Number.isFinite(v) || v < 0) errs.push(`${tag} 必须是非负秒数（实际 ${v}）`);
+      return;
+    }
+    const m = DOCREEL_ANCHOR_RE.exec(String(v).trim());
+    if (!m) {
+      errs.push(`${tag} 锚点格式非法 "${v}"（示例: 1.5 或 "@hook" / "@hook+2.1" / "@expert.end" / "@end"）`);
+      return;
+    }
+    if (m[1] !== 'end' && !ids.has(m[1])) errs.push(`${tag} 锚点引用了不存在的 beat "${m[1]}"`);
+  };
+  if (!dr || typeof dr !== 'object' || Array.isArray(dr)) return [`${P} 必须是对象 {chapters?, shots:[...]}`];
+  const isH = spec.meta?.orientation === 'horizontal' || (spec.width || 0) > (spec.height || 0);
+  if (isH) errs.push(`${P} 只支持竖屏（横屏请用 H* 场景）`);
+  if (dr.chapters !== undefined) {
+    if (!dr.chapters || typeof dr.chapters !== 'object' || Array.isArray(dr.chapters)) errs.push(`${P}.chapters 必须是 {beatId: 章节标签}`);
+    else for (const [k, v] of Object.entries(dr.chapters)) {
+      if (!ids.has(k)) errs.push(`${P}.chapters 的键 "${k}" 不是 beat id`);
+      if (typeof v !== 'string') errs.push(`${P}.chapters["${k}"] 必须是字符串`);
+    }
+  }
+  const shots = dr.shots;
+  if (!Array.isArray(shots) || !shots.length) {
+    errs.push(`${P}.shots 必须是非空数组`);
+    return errs;
+  }
+  shots.forEach((s, i) => {
+    const tag = `${P}.shots[${i}]`;
+    if (!s || typeof s !== 'object' || Array.isArray(s)) {
+      errs.push(`${tag} 必须是对象 {type, from, to, props}`);
+      return;
+    }
+    if (!DOCREEL_SHOT_TYPES.includes(s.type)) errs.push(`${tag} 未知镜头类型 "${s.type}"，可选: ${DOCREEL_SHOT_TYPES.join(', ')}`);
+    checkTime(s.from, `${tag}.from`);
+    checkTime(s.to, `${tag}.to`);
+    if (typeof s.from === 'number' && typeof s.to === 'number' && s.to <= s.from) errs.push(`${tag} to(${s.to}) 必须大于 from(${s.from})`);
+    for (const k of ['fadeIn', 'fadeOut']) {
+      if (s[k] !== undefined && (!(typeof s[k] === 'number') || s[k] < 0)) errs.push(`${tag}.${k} 必须是非负秒数`);
+    }
+    const p = s.props;
+    if (!p || typeof p !== 'object' || Array.isArray(p)) {
+      errs.push(`${tag}.props 必须是对象`);
+      return;
+    }
+    // 递归检查所有 at/from/to 之外的时间字段（at/from 等）：shot 内时间字段统一命名 *At / at / countAt / markAt / outAt / inAt / pulseAt
+    const walk = (obj, path) => {
+      if (!obj || typeof obj !== 'object') return;
+      if (Array.isArray(obj)) return obj.forEach((v, j) => walk(v, `${path}[${j}]`));
+      for (const [k, v] of Object.entries(obj)) {
+        if (k === 'at' || /At$/.test(k)) checkTime(v, `${path}.${k}`, {optional: true});
+        else if (v && typeof v === 'object') walk(v, `${path}.${k}`);
+      }
+    };
+    walk(p, `${tag}.props`);
+    if (s.type === 'docStage') {
+      if (!p.img || typeof p.img !== 'string') errs.push(`${tag}(docStage).props.img 必填（相对 public/ 的截图路径）`);
+      if (p.iw !== undefined && !(p.iw > 0)) errs.push(`${tag}(docStage).props.iw 必须为正数`);
+      if (p.ih !== undefined && !(p.ih > 0)) errs.push(`${tag}(docStage).props.ih 必须为正数`);
+      if (p.camera !== undefined && !Array.isArray(p.camera)) errs.push(`${tag}(docStage).props.camera 必须是数组 [{at,x,y,s}]`);
+    }
+    if (s.type === 'docTiles') {
+      if (!Array.isArray(p.tiles) || !p.tiles.length) errs.push(`${tag}(docTiles).props.tiles 必须是非空数组 [{num,label,at,left,top,color}]`);
+      else p.tiles.forEach((t, j) => {
+        if (typeof t?.at !== 'number' && typeof t?.at !== 'string') errs.push(`${tag}(docTiles).props.tiles[${j}].at 必填`);
+      });
+    }
+    if (s.type === 'docStat') {
+      if (typeof p.countAt !== 'number' && typeof p.countAt !== 'string') errs.push(`${tag}(docStat).props.countAt 必填`);
+      if (typeof p.barsAt !== 'number' && typeof p.barsAt !== 'string') errs.push(`${tag}(docStat).props.barsAt 必填`);
+      if (!Array.isArray(p.bars) || !p.bars.length) errs.push(`${tag}(docStat).props.bars 必须是非空数组（第一根固定基准，grow:true 的为成长柱）`);
+    }
+    if (s.type === 'docQuote') {
+      if (!p.line1 || !p.line2hl) errs.push(`${tag}(docQuote).props.line1 / line2hl 必填`);
+      if (p.line1At === undefined) errs.push(`${tag}(docQuote).props.line1At 必填`);
+      if (p.line2At === undefined) errs.push(`${tag}(docQuote).props.line2At 必填`);
+    }
+    if (s.type === 'docTerminal') {
+      if (!p.cmd || typeof p.cmd !== 'string') errs.push(`${tag}(docTerminal).props.cmd 必填`);
+      if (p.cmdAt === undefined) errs.push(`${tag}(docTerminal).props.cmdAt 必填`);
+      if (!Array.isArray(p.lines)) errs.push(`${tag}(docTerminal).props.lines 必须是数组 [{at,text}]`);
+      if (!Array.isArray(p.stages) || !p.stages.length) errs.push(`${tag}(docTerminal).props.stages 必须是非空数组 [{label,at,hot?}]`);
+    }
+    if (s.type === 'docSave') {
+      if (!p.headline || !p.big) errs.push(`${tag}(docSave).props.headline / big 必填`);
+    }
+  });
   return errs;
 }
 

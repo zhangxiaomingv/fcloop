@@ -9,11 +9,11 @@ import {materializeSpec, validateSpec, SPEC_VERSION} from '../../fc-spec/src/ind
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PKG = path.resolve(HERE, '..');
 
-test('listTemplates 返回 3 个数据模板且都可实例化为合法 spec', () => {
+test('listTemplates 返回 4 个数据模板且都可实例化为合法 spec', () => {
   const list = listTemplates();
-  assert.equal(list.length, 3);
+  assert.equal(list.length, 4);
   const ids = list.map((t) => t.id);
-  assert.deepEqual(ids, ['horizontal-deck', 'vertical-opinion', 'vertical-paper']);
+  assert.deepEqual(ids, ['horizontal-deck', 'vertical-doc', 'vertical-opinion', 'vertical-paper']);
   for (const meta of list) {
     assert.ok(meta.name && meta.description && meta.orientation && meta.theme);
     const tpl = getTemplate(meta.id);
