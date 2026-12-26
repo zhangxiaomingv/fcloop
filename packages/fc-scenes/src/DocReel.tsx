@@ -208,6 +208,8 @@ const Bg: React.FC = () => {
 const TopBar: React.FC<{meta: any}> = ({meta}) => {
   const frame = useCurrentFrame();
   const brand = meta?.brand || {};
+  // brand.name 显式为空串时不显示品牌（undefined 才回落 FC引擎）
+  const brandName = brand.name === undefined ? 'FC引擎' : brand.name;
   const d = meta?.disclosure || {};
   const labels: string[] = [];
   if (d.marketing) labels.push('含营销信息');
@@ -226,15 +228,17 @@ const TopBar: React.FC<{meta: any}> = ({meta}) => {
         justifyContent: 'space-between',
       }}
     >
-      <div style={{display: 'flex', alignItems: 'center', gap: 18}}>
-        <Img src={staticFile('fc-mark.png')} style={{width: 56, height: 56, borderRadius: 15, display: 'block'}} />
-        <div style={{display: 'flex', alignItems: 'baseline', gap: 14}}>
-          <span style={{fontFamily: FONT, fontWeight: 900, fontSize: 34, color: C.ink, letterSpacing: 1}}>
-            {brand.name || 'FC引擎'}
-          </span>
-          <span style={{fontFamily: FONT, fontWeight: 600, fontSize: 22, color: C.muted}}>{brand.tagline || ''}</span>
+      {brandName ? (
+        <div style={{display: 'flex', alignItems: 'center', gap: 18}}>
+          <Img src={staticFile('fc-mark.png')} style={{width: 56, height: 56, borderRadius: 15, display: 'block'}} />
+          <div style={{display: 'flex', alignItems: 'baseline', gap: 14}}>
+            <span style={{fontFamily: FONT, fontWeight: 900, fontSize: 34, color: C.ink, letterSpacing: 1}}>
+              {brandName}
+            </span>
+            <span style={{fontFamily: FONT, fontWeight: 600, fontSize: 22, color: C.muted}}>{brand.tagline || ''}</span>
+          </div>
         </div>
-      </div>
+      ) : null}
       <div style={{display: 'flex', alignItems: 'center', gap: 12}}>
         {labels.map((l) => (
           <span
@@ -1490,7 +1494,9 @@ const ShotDocSave: React.FC<ShotProps> = ({p, t, R}) => {
   const labelP = easeOut(t, labelAt, labelAt + (p.labelDur ?? 0.35));
   const filesAt = R(p.filesAt);
   const files: any[] = p.files || [];
-  const brand = p.brand || {name: 'FC引擎', tagline: '· 自动化内容生产引擎'};
+  // brand 显式传 null/false 或 name 为空串时不显示品牌行
+  const brandRaw = p.brand === undefined ? {name: 'FC引擎', tagline: '· 自动化内容生产引擎'} : p.brand;
+  const brand = brandRaw && brandRaw.name === '' ? null : brandRaw;
   return (
     <AbsoluteFill>
       <div
@@ -1620,6 +1626,7 @@ const ShotDocSave: React.FC<ShotProps> = ({p, t, R}) => {
           {p.saveBtn ?? p.save ?? '先收藏这一条'}
         </div>
       </div>
+      {brand ? (
       <div
         style={{
           position: 'absolute',
@@ -1638,6 +1645,7 @@ const ShotDocSave: React.FC<ShotProps> = ({p, t, R}) => {
         <span style={{fontFamily: FONT, fontWeight: 900, fontSize: 40, color: C.ink}}>{brand.name}</span>
         <span style={{fontFamily: FONT, fontWeight: 600, fontSize: 28, color: C.muted}}>{brand.tagline}</span>
       </div>
+      ) : null}
     </AbsoluteFill>
   );
 };

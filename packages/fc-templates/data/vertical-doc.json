@@ -11,10 +11,10 @@
     "meta": {
       "title": "文档流短片",
       "slug": "fc-doc",
-      "deliverName": "FC引擎_文档流短片",
+      "deliverName": "文档流短片",
       "category": "观点",
       "tag": "文档流",
-      "brand": {"name": "FC引擎", "tagline": "自动化内容生产引擎", "footer": "抖音搜索「FC引擎」· 看更多"},
+      "brand": {"name": "", "tagline": "", "footer": ""},
       "voice": "zh-CN-YunjianNeural",
       "rate": "+12%",
       "ttsProvider": "edge",
@@ -28,21 +28,21 @@
         ],
         "footerA": "AI 全流程出片 ——",
         "footerB": "想学 AI 出片，关注我",
-        "footerSub": "抖音搜索「FC引擎」"
+        "footerSub": ""
       },
       "structure": "sop",
       "save": {
         "reason": "文档流模板：截图 + 批注 + 大字的三件套写法",
         "sources": [
-          {"text": "选题要具体、开头给结论、一条只讲一件事", "source": "FC引擎 · 文档流模板"},
-          {"text": "截图放 public/img/src/，用框选/高亮/删除线指向重点", "source": "FC引擎 · 文档流模板"}
+          {"text": "选题要具体、开头给结论、一条只讲一件事", "source": "文档流模板"},
+          {"text": "截图放 public/img/src/，用框选/高亮/删除线指向重点", "source": "文档流模板"}
         ]
       },
-      "series": {"name": "文档流 · 模板演示", "episode": "S01E01", "next": "换上你的截图和文案", "collection": "FC引擎模板"},
+      "series": {"name": "文档流 · 模板演示", "episode": "S01E01", "next": "换上你的截图和文案", "collection": "模板演示"},
       "deliver": {
         "dir": "~/桌面/video",
-        "file": "FC引擎_文档流短片_竖屏.mp4",
-        "cover": "FC引擎_文档流短片_竖屏_封面.png"
+        "file": "文档流短片_竖屏.mp4",
+        "cover": "文档流短片_竖屏_封面.png"
       },
       "theme": "dark",
       "docreel": {
@@ -84,7 +84,7 @@
               "line2At": 1.3,
               "line2hl": "开头别铺垫",
               "markAt": 1.55,
-              "attr": "— FC引擎 · 文档流模板",
+              "attr": "— 文档流模板",
               "attrAt": 1.8
             }
           },
@@ -167,7 +167,7 @@
               "followAt": 1.53,
               "saveBtn": "先收藏这一条",
               "saveAt": 2.16,
-              "brand": {"name": "FC引擎", "tagline": "· 自动化内容生产引擎"},
+              "brand": null,
               "brandAt": 1.68
             }
           }
