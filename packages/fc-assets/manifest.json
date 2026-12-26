@@ -1,6 +1,6 @@
 {
   "name": "fc-assets",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "note": "内置品牌与音频素材；brand=true 的 logo 资产禁止改色/替换（品牌资产）",
   "assets": {
     "audio/bgm.m4a": {

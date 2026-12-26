@@ -38,10 +38,25 @@ function collectStrings(spec) {
   return out;
 }
 
-function compliance(spec, add) {
+/** 发布文案（scripts/publish.json）也要过合规：发布标题/正文/话题/置顶评论 */
+export function publishStrings(publish) {
+  const out = [];
+  const add = (label, s) => {
+    if (typeof s === 'string' && s.trim()) out.push({label, s});
+  };
+  if (!publish || typeof publish !== 'object') return out;
+  const p = Array.isArray(publish) ? publish[0] : publish;
+  for (const t of Array.isArray(p.titles) ? p.titles : []) add('publish.title', t);
+  add('publish.description', p.description);
+  for (const h of Array.isArray(p.hashtags) ? p.hashtags : []) add('publish.hashtags', h);
+  add('publish.pinnedComment', p.pinnedComment);
+  return out;
+}
+
+function compliance(spec, add, extra = []) {
   const allow = spec.qc?.allow || [];
   const allowRe = allow.map((a) => (a.startsWith('/') ? new RegExp(a.slice(1, -1)) : new RegExp(a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))));
-  const strings = collectStrings(spec);
+  const strings = [...collectStrings(spec), ...extra];
   const hits = [];
   for (const {label, s} of strings) {
     for (const r of RULES) {
@@ -69,26 +84,88 @@ function assetsCheck(root, spec, add) {
     if (b.scene === 'PointsImage') (b.props?.items || []).forEach((it) => it.img && groups.push({beat: b.id, img: it.img}));
     if (b.scene === 'HookText' && b.props?.image) groups.push({beat: b.id, img: b.props.image});
     if (b.scene === 'Compare') [b.props?.left, b.props?.right].forEach((s) => s?.img && groups.push({beat: b.id, img: s.img}));
-    if (b.scene === 'Broll' && b.props?.video) groups.push({beat: b.id, video: b.props.video});
+    if (b.scene === 'Broll' && b.props?.video && !b.props?.auto) groups.push({beat: b.id, video: b.props.video});
   }
+  const man = readJson(path.join(root, 'public', 'img', 'manifest.json'), {});
   let missing = 0;
+  let degraded = 0;
+  let semanticOk = 0;
   for (const g of groups) {
-    if (g.img) g.img = imgRef(spec, g.img);
+    if (g.img) {
+      const key = typeof g.img === 'string' ? g.img : null;
+      if (key && man[key]?.fallback === 'none') {
+        degraded++;
+        continue;
+      }
+      g.img = imgRef(spec, g.img, man);
+      if (!g.img) {
+        degraded++;
+        continue;
+      }
+    }
     const f = path.join(root, 'public', g.img || g.video);
     if (!exists(f) || fs.statSync(f).size < 8000) {
       missing++;
       add('block', `素材缺失/过小: ${g.img || g.video} (beat ${g.beat})`);
     }
   }
-  const man = readJson(path.join(root, 'public', 'img', 'manifest.json'), {});
   for (const [key, m] of Object.entries(man)) {
+    if (m.fallback === 'none') {
+      add('info', `素材 ${key} 语义未匹配（最高分 ${m.bestScore ?? '-'} < 阈值 ${m.threshold ?? '-'}）→ 不配图，走代码图形降级`);
+      continue;
+    }
+    if (m.intentScore !== undefined) semanticOk++;
     const cells = m.type === 'collage' ? m.cells : [m];
     cells.forEach((c, i) => {
       if (c.source === 'commons' && !/^(cc0|public domain|pd|cc-zero|pd-self|pd-user)/i.test(c.license || '')) add('block', `素材 ${key} 许可不合规: ${c.license}`);
+      if (c.source === 'pexels' && !/pexels/i.test(c.license || '')) add('block', `素材 ${key} 许可标注异常: ${c.license}`);
+      if (c.source === 'coverr' && !/coverr/i.test(c.license || '')) add('block', `素材 ${key} 许可标注异常: ${c.license}`);
+      if (c.source === 'mixkit' && !/mixkit/i.test(c.license || '')) add('block', `素材 ${key} 许可标注异常: ${c.license}`);
       if (!c.license) add('warn', `素材 ${key}${m.type === 'collage' ? `#${i + 1}` : ''} 无许可标注`);
     });
   }
-  add('info', `素材引用 ${groups.length} 处，缺失 ${missing} 处`);
+  const vm = readJson(path.join(root, 'public', 'video_manifest.json'), null);
+  if (vm) {
+    const list = Array.isArray(vm) ? vm : Array.isArray(vm.videos) ? vm.videos : Object.values(vm);
+    list.forEach((v) => {
+      if (v && typeof v === 'object' && !v.license) add('warn', `视频素材 ${v.file || v.src || ''} 无许可标注`);
+    });
+  }
+  add('info', `素材引用 ${groups.length} 处，缺失 ${missing} 处，语义未匹配降级 ${degraded} 处（语义命中 ${semanticOk} 张）`);
+}
+
+/** SEO / 收藏长尾检查（P1-7）：新字段（structure/search/save/series）存在时严格校验，旧 spec 只提醒 */
+export function seoCheck(spec, add) {
+  const meta = spec.meta || {};
+  const hasNew = meta.search !== undefined || meta.save !== undefined || meta.series !== undefined || meta.structure !== undefined;
+  if (!hasNew) {
+    add('warn', '旧 spec 未声明 meta.search/save/series：建议用 fc brief 生成（含收藏终卡、搜索词、系列字段）');
+    return;
+  }
+  const horizontal = meta.orientation === 'horizontal' || (spec.width || 0) > (spec.height || 0) || (spec.timing?.width || 0) > (spec.timing?.height || 0);
+  const want = horizontal ? 'HSaveCard' : 'SaveCard';
+  const last = spec.beats[spec.beats.length - 1];
+  if (!last || last.scene !== want) add('block', `缺少收藏终卡：最后一个 beat 必须是 ${want}（实际 ${last?.scene || '无'}）`);
+  const kw = meta.search?.keyword;
+  if (!kw || !String(kw).trim()) {
+    add('block', '缺少目标搜索词 meta.search.keyword（长尾/搜索流量入口）');
+    return;
+  }
+  const titleText = [meta.title, meta.search?.title].filter(Boolean).join(' ');
+  if (!titleText.includes(kw)) add('block', `标题未包含目标搜索词「${kw}」（当前: ${titleText || '空'}）`);
+  const coverLines = (meta.cover?.lines || []).map((l) => (typeof l === 'string' ? l : l?.text || '')).join(' ');
+  const first = spec.beats[0];
+  const firstText = [first?.text, first?.props?.title, first?.props?.sub, ...(first?.props?.lines || []).map((l) => (typeof l === 'string' ? l : l?.text || ''))].filter(Boolean).join(' ');
+  const hookText = `${coverLines} ${firstText}`;
+  if (!hookText.includes(kw)) add('block', `封面/首屏钩子未包含目标搜索词「${kw}」（当前首屏: ${firstText.slice(0, 60) || '空'}）`);
+  const em = (spec.captions?.emphasis || []).map(String);
+  if (!em.some((w) => w.includes(kw) || kw.includes(w))) add('block', `字幕关键词高亮未对齐搜索词「${kw}」（spec.captions.emphasis 缺该词）`);
+  if (!meta.save?.reason) add('block', '缺少收藏理由 meta.save.reason（用户为什么要把这条存下来）');
+  if (meta.series) {
+    if (!meta.series.next) add('warn', '系列片建议填写 meta.series.next（片尾下集预告）');
+    if (!meta.series.name) add('warn', '系列片建议填写 meta.series.name（系列名）');
+  }
+  add('info', `SEO/收藏检查：搜索词「${kw}」· 结构 ${meta.structure || '-'} · 收藏终卡 ${last?.scene}${meta.series?.episode ? ` · 系列 ${meta.series.episode}` : ''}`);
 }
 
 function timelineCheck(spec, data, add) {
@@ -103,10 +180,12 @@ function timelineCheck(spec, data, add) {
     else if (b.scene === 'StatNumber' && pp.kw) kws = [pp.kw];
     if (kws.length) {
       let lastStart = -Infinity;
+      const sq = (s) => String(s ?? '').replace(/\s+/g, '');
       kws.forEach((kw, i) => {
-        const cap = data.captions.find((c) => c.beat === b.id && c.start > lastStart + 0.05 && c.text.includes(kw));
+        const k = sq(kw);
+        const cap = data.captions.find((c) => c.beat === b.id && c.start > lastStart + 0.05 && sq(c.text).includes(k));
         if (!cap) {
-          const any = data.captions.some((c) => c.beat === b.id && c.text.includes(kw));
+          const any = data.captions.some((c) => c.beat === b.id && sq(c.text).includes(k));
           add('block', any ? `beat ${b.id} 第${i + 1}个 kw「${kw}」和上一项落在同一条字幕（切镜会错位）` : `beat ${b.id} 第${i + 1}个 kw「${kw}」未在字幕出现（画面不会按词切换）`);
         } else lastStart = cap.start;
       });
@@ -256,8 +335,11 @@ export function runQc(root, spec, flags = {}) {
   const candidates = [flags.final, path.join(root, 'out', `${slug}-final.mp4`), path.join(root, 'out', `${slug}-raw.mp4`)].filter(Boolean);
   const target = candidates.find((f) => exists(f));
   const reportFile = path.join(root, 'out', 'qc-report.json');
+  const publishFile = path.join(root, 'scripts', 'publish.json');
+  const publish = readJson(publishFile, null);
   const stageFp = hashInputs({
     spec,
+    publish: publish || null,
     file: target ? sha256File(target) : null,
     frames: !!flags.frames,
     strict: !!flags.strict,
@@ -278,8 +360,9 @@ export function runQc(root, spec, flags = {}) {
     console.log(`  ${tag} ${msg}`);
   };
   try {
-    compliance(spec, add);
+    compliance(spec, add, publish ? publishStrings(publish) : []);
     assetsCheck(root, spec, add);
+    seoCheck(spec, add);
     const data = readJson(path.join(root, 'src', 'data.generated.json'), null);
     timelineCheck(spec, data, add);
     disclosureCheck(spec, add);

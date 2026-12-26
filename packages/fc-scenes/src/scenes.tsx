@@ -20,8 +20,10 @@ export type SceneFC = React.FC<SceneCtx>;
 /* ============================ 通用工具 ============================ */
 
 /** 找到包含 kw 的字幕，返回节拍内帧（提前 0.05s 进场） */
+const squashWs = (s: any) => String(s ?? '').replace(/\s+/g, '');
 export const cueFor = (b: any, caps: any[], kw: string, fps: number, fallback = 0): number => {
-  const c = caps.find((x: any) => x.text.includes(kw));
+  const k = squashWs(kw);
+  const c = caps.find((x: any) => squashWs(x.text).includes(k));
   return c ? Math.max(0, Math.round((c.start - b.start) * fps - 0.05 * fps)) : fallback;
 };
 
@@ -32,7 +34,8 @@ export const resolveItemCues = (b: any, caps: any[], items: any[], fps: number):
   return items.map((it, i) => {
     let cue: number | null = null;
     if (it.kw) {
-      const c = caps.find((x: any) => x.start > lastStart + 0.05 && x.text.includes(it.kw));
+      const k = squashWs(it.kw);
+      const c = caps.find((x: any) => x.start > lastStart + 0.05 && squashWs(x.text).includes(k));
       if (c) {
         lastStart = c.start;
         cue = Math.max(0, Math.round((c.start - b.start) * fps - 0.05 * fps));
@@ -86,7 +89,7 @@ const HookText: SceneFC = ({b, caps, p}) => {
   const pills: any[] = p.pills || [];
 
   const body = (
-    <SceneBox style={{position: 'relative', zIndex: 2, ...(p.image ? {background: 'transparent'} : {})}}>
+    <SceneBox style={{position: 'relative', zIndex: 2, ...(p.image ? {background: 'transparent', color: '#fff'} : {})}}>
       {pills.length > 0 && (
         <div style={{display: 'flex', alignItems: 'center', gap: 14, ...pop(f, 0, fps)}}>
           {pills.map((x, i) => {
@@ -123,7 +126,7 @@ const HookText: SceneFC = ({b, caps, p}) => {
       {(p.sub || p.chips?.length) && (
         <div style={{...popS(f, t1, fps, 0.8)}}>
           {p.sub && (
-            <div style={{fontSize: 44, fontWeight: 900, color: C.ink, lineHeight: 1.2}}>
+            <div style={{fontSize: 44, fontWeight: 900, color: p.image ? '#fff' : C.ink, lineHeight: 1.2}}>
               <Rich text={p.sub} hl={p.subHl} />
             </div>
           )}
@@ -522,6 +525,56 @@ const Broll: SceneFC = ({p}) => {
   );
 };
 
+/* ============================ 11. SaveCard：收藏终卡 ============================ */
+const SaveCard: SceneFC = ({p, D}) => {
+  const f = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const meta = D?.meta || {};
+  const keyword = p.keyword || meta.search?.keyword || '';
+  const series = p.series || meta.series || {};
+  const reason = p.reason || meta.save?.reason || '';
+  const sources: any[] = p.sources || [];
+  const sourcesText = sources.map((s) => (typeof s === 'string' ? s : `${s.text || ''}${s.source ? `｜${s.source}` : ''}`)).filter(Boolean);
+  const next = series.next || '';
+  const ep = series.episode || '';
+  return (
+    <SceneBox style={{position: 'relative', justifyContent: 'center'}}>
+      <div style={{display: 'flex', alignItems: 'center', gap: 16, ...pop(f, 0, fps)}}>
+        <span style={{display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 64, height: 64, borderRadius: 18, background: C.yellow, color: C.onAccent, fontSize: 38, fontWeight: 900}}>★</span>
+        <span style={{fontFamily: TITLE_FONT, fontSize: 60, fontWeight: 900, letterSpacing: '.01em'}}>{p.heading || '先收藏 · 照着做'}</span>
+      </div>
+      {reason && (
+        <div style={{marginTop: 44, fontFamily: TITLE_FONT, fontSize: 84, fontWeight: 900, lineHeight: 1.18, ...slam(f, 4, fps, 1.24)}}>
+          <Rich text={reason} hl={keyword} />
+        </div>
+      )}
+      {keyword && (
+        <div style={{marginTop: 40, display: 'flex', alignItems: 'center', gap: 14, ...pop(f, 14, fps)}}>
+          <span style={{fontSize: 34, fontWeight: 800, color: C.muted}}>抖音搜索</span>
+          <span style={{display: 'inline-flex', alignItems: 'center', gap: 10, background: C.grad, color: C.onAccent, borderRadius: 999, padding: '12px 30px', fontSize: 44, fontWeight: 900, letterSpacing: '.02em'}}>
+            🔍 {keyword}
+          </span>
+        </div>
+      )}
+      {(series.name || ep || next) && (
+        <div style={{marginTop: 40, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14, ...pop(f, 20, fps)}}>
+          {ep && <Pill size={30}>{`${ep}${series.name ? ` · ${series.name}` : ''}`}</Pill>}
+          {!ep && series.name && <Pill size={30}>{`${series.name}${series.collection ? ` · ${series.collection}` : ''}`}</Pill>}
+          {next && <span style={{fontSize: 32, fontWeight: 900, color: C.yellow}}>{`下集预告：${next}`}</span>}
+        </div>
+      )}
+      {sourcesText.length > 0 && (
+        <div style={{marginTop: 34, fontSize: 26, fontWeight: 700, lineHeight: 1.45, color: C.dim, ...pop(f, 26, fps)}}>
+          {sourcesText.slice(0, 3).map((s, i) => (
+            <div key={i}>{`依据：${s}`}</div>
+          ))}
+        </div>
+      )}
+      {p.note && <div style={{marginTop: 24, fontSize: 26, fontWeight: 700, color: C.dim}}>{p.note}</div>}
+    </SceneBox>
+  );
+};
+
 /* ============================ 注册表 ============================ */
 export const SCENE_REGISTRY: Record<string, SceneFC> = {
   HookText,
@@ -534,4 +587,5 @@ export const SCENE_REGISTRY: Record<string, SceneFC> = {
   Recap,
   Chapter,
   Broll,
+  SaveCard,
 };

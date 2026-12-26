@@ -15,7 +15,7 @@ export const ALLOWED_DEPS = {
   'fc-templates': ['fc-templates', 'fc-spec'],
   'fc-brain': ['fc-brain', 'fc-spec'],
   'fc-assets': ['fc-assets'],
-  'fc-core': ['fc-core', 'fc-spec', 'fc-templates'],
+  'fc-core': ['fc-core', 'fc-spec', 'fc-templates', 'fc-brain'],
   'fc-cli': ['fc-cli', 'fc-core', 'fc-spec', 'fc-templates'],
   'fc-studio': ['fc-studio', 'fc-core'],
 };

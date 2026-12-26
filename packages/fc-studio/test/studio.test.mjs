@@ -152,3 +152,68 @@ test('任务失败标记 failed 并记录退出码', async () => {
     fs.rmSync(ctx.base, {recursive: true, force: true});
   }
 });
+
+test('数据复盘：/review 页面 + /api/metrics 录入读取 + /api/metrics/ab', async () => {
+  const ctx = await setup();
+  const prev = process.env.FC_METRICS;
+  process.env.FC_METRICS = path.join(ctx.base, 'metrics.json');
+  try {
+    const home = await fetch(`${ctx.url}/`);
+    assert.ok((await home.text()).includes('/review'));
+    const review = await fetch(`${ctx.url}/review`);
+    assert.equal(review.status, 200);
+    const html = await review.text();
+    assert.ok(html.includes('数据复盘'));
+    assert.ok(html.includes('/api/metrics'));
+
+    const empty = await j(`${ctx.url}/api/metrics`);
+    assert.equal(empty.status, 200);
+    assert.equal(empty.body.total, 0);
+    assert.equal(empty.body.ok, true);
+    assert.ok(empty.body.summaries && empty.body.ab);
+
+    assert.equal((await post(`${ctx.url}/api/metrics`, '{bad')).status, 400);
+    assert.equal((await j(`${ctx.url}/api/metrics`, {method: 'DELETE'})).status, 405);
+    const bad = await post(`${ctx.url}/api/metrics`, {title: 'x', window: '30d'});
+    assert.equal(bad.status, 400);
+    assert.match(bad.body.error, /window/);
+    const bad2 = await post(`${ctx.url}/api/metrics`, {metrics: {views: 1}});
+    assert.equal(bad2.status, 400);
+
+    const rec = await post(`${ctx.url}/api/metrics`, {title: '复盘片', window: '7d', template: 'vertical-opinion', structure: 'pitfall', durationSec: 45, abType: 'hook', variant: 'A', metrics: {views: 1000, fiveSecRetention: '45%', completionRate: 0.3, favorites: 50, follows: 20, searchShare: '20%'}});
+    assert.equal(rec.status, 200);
+    assert.equal(rec.body.ok, true);
+    assert.equal(rec.body.entry.metrics.favoriteRate, 0.05);
+    assert.equal(rec.body.entry.metrics.compositeScore, 0.252);
+
+    const rec2 = await post(`${ctx.url}/api/metrics`, {title: '复盘片B', window: '7d', template: 'vertical-opinion', structure: 'sop', durationSec: 20, abType: 'hook', variant: 'B', metrics: {views: 100, favorites: 1}});
+    assert.equal(rec2.status, 200);
+
+    const list = await j(`${ctx.url}/api/metrics`);
+    assert.equal(list.body.total, 2);
+    assert.equal(list.body.entries.length, 2);
+    assert.equal(list.body.report.count, 2);
+    assert.ok(list.body.summaries.template.find((x) => x.key === 'vertical-opinion').count === 2);
+    assert.ok(list.body.summaries.duration.find((x) => x.key === '30-60s').count === 1);
+    assert.ok(list.body.summaries.duration.find((x) => x.key === '<30s').count === 1);
+
+    const ab = await j(`${ctx.url}/api/metrics/ab?type=hook`);
+    assert.equal(ab.status, 200);
+    assert.equal(ab.body.ok, true);
+    assert.equal(ab.body.type, 'hook');
+    assert.deepEqual(ab.body.variants.map((v) => v.variant).sort(), ['A', 'B']);
+    assert.equal(ab.body.winner, null);
+    assert.match(ab.body.recommendation, /样本不足/);
+    const abCover = await j(`${ctx.url}/api/metrics/ab?type=cover`);
+    assert.equal(abCover.status, 200);
+    assert.equal(abCover.body.count, 0);
+    assert.equal((await j(`${ctx.url}/api/metrics/ab?type=nope`)).status, 400);
+    const def = await j(`${ctx.url}/api/metrics/ab`);
+    assert.equal(def.body.type, 'hook');
+  } finally {
+    if (prev === undefined) delete process.env.FC_METRICS;
+    else process.env.FC_METRICS = prev;
+    ctx.server.close();
+    fs.rmSync(ctx.base, {recursive: true, force: true});
+  }
+});

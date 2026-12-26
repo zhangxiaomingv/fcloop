@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {spawn} from 'node:child_process';
-import {KIT, KIT_BIN, STAGES, defaultProjectsRoot, listProjects, getProject} from '../../fc-core/src/api.mjs';
+import {KIT, KIT_BIN, STAGES, defaultProjectsRoot, listProjects, getProject, recordMetrics, metricsOverview, abReport} from '../../fc-core/src/api.mjs';
 
 export const DEFAULT_HOST = '127.0.0.1';
 export const DEFAULT_PORT = 8790;
@@ -66,7 +66,7 @@ button:hover{background:#2e3d56}.card{border:1px solid #222a36;border-radius:8px
 .form{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}input,select{background:#0d1219;color:#e8eaf0;border:1px solid #2a3444;border-radius:6px;padding:4px 8px}
 pre{background:#0d1219;padding:10px;border-radius:6px;overflow:auto;max-height:220px}
 </style></head><body>
-<header><h1>FC Studio</h1><span class="muted" id="sub">加载中…</span></header>
+<header><h1>FC Studio</h1><span class="muted" id="sub">加载中…</span><a href="/review" style="margin-left:auto;color:#7aa2ff">数据复盘 →</a></header>
 <main><div id="list"></div><h2 style="font-size:15px">任务</h2><div id="jobs" class="muted">暂无任务</div></main>
 <script>
 const $ = (s) => document.querySelector(s);
@@ -98,6 +98,87 @@ async function loadJobs() {
   $('#jobs').innerHTML = jobs.length ? jobs.slice().reverse().map((j) => \`<div class="card"><div class="row"><strong>\${esc(j.id)}</strong><span class="pill">\${esc(j.status)}</span><span class="muted">\${esc(j.projectId)} · exit \${j.exitCode ?? '-'} · \${esc((j.flags && Object.keys(j.flags).join(',')) || '')}</span></div></div>\`).join('') : '暂无任务';
 }
 loadProjects(); loadJobs(); setInterval(loadJobs, 2000);
+</script></body></html>`;
+
+const REVIEW_PAGE = `<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FC Studio · 数据复盘</title>
+<style>
+:root{color-scheme:dark}body{margin:0;font:14px/1.5 system-ui,"Noto Sans CJK SC",sans-serif;background:#0e1116;color:#e8eaf0}
+header{padding:16px 24px;border-bottom:1px solid #222a36;display:flex;gap:12px;align-items:baseline}a{color:#7aa2ff;text-decoration:none}
+h1{font-size:18px;margin:0}h2{font-size:15px;margin:22px 0 8px}main{padding:20px 24px;max-width:1180px}
+button{background:#243044;color:#e8eaf0;border:1px solid #35445c;border-radius:6px;padding:5px 12px;cursor:pointer}
+button:hover{background:#2e3d56}.card{border:1px solid #222a36;border-radius:8px;padding:14px;margin-bottom:12px;background:#141922}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.muted{color:#8b95a7}.pill{font-size:12px;padding:1px 8px;border-radius:99px;background:#1e2837}
+input,select{background:#0d1219;color:#e8eaf0;border:1px solid #2a3444;border-radius:6px;padding:4px 8px}
+.form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.form label{font-size:12px;color:#8b95a7;display:flex;flex-direction:column;gap:2px}
+table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:5px 8px;border-bottom:1px solid #222a36;text-align:left;vertical-align:top}th{color:#8b95a7;font-weight:500}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+</style></head><body>
+<header><h1>FC Studio · 数据复盘</h1><span class="muted" id="sub">加载中…</span><a href="/" style="margin-left:auto">← 出片台</a></header>
+<main>
+<div class="card"><strong>录入发布指标</strong><div class="form" id="rec" style="margin-top:10px">
+<label>标题/工程<input data-f="title" placeholder="标题或工程路径" size="22"></label>
+<label>窗口<select data-f="window"><option>24h</option><option selected>3d</option><option>7d</option></select></label>
+<label>模板<input data-f="template" size="12"></label>
+<label>结构<input data-f="structure" size="10" placeholder="debunk/case/pitfall/sop/data/counter"></label>
+<label>hook 开头<input data-f="hook" size="16"></label>
+<label>封面<input data-f="cover" size="14"></label>
+<label>时长(秒)<input data-f="durationSec" size="6"></label>
+<label>播放<input data-k="views" size="8"></label>
+<label>5s留存%<input data-k="fiveSecRetention" size="6"></label>
+<label>完播%<input data-k="completionRate" size="6"></label>
+<label>点赞<input data-k="likes" size="6"></label>
+<label>评论<input data-k="comments" size="6"></label>
+<label>收藏<input data-k="favorites" size="6"></label>
+<label>分享<input data-k="shares" size="6"></label>
+<label>涨粉<input data-k="follows" size="6"></label>
+<label>搜索占比%<input data-k="searchShare" size="6"></label>
+<label>AB 类型<select data-f="abType"><option value="">无</option><option value="hook">hook</option><option value="cover">cover</option></select></label>
+<label>变体<input data-f="variant" size="4" placeholder="A/B/C"></label>
+<label>备注<input data-f="note" size="14"></label>
+<button id="save">保存</button></div><div class="muted" id="msg" style="margin-top:6px"></div></div>
+<h2>聚合（按模板 / 结构 / 时长 / hook / 封面）</h2><div class="grid" id="sums"></div>
+<h2>周报</h2><div class="card" id="week"></div>
+<h2>A/B 实验</h2><div class="grid" id="ab"></div>
+<h2>指标明细</h2><div class="card" style="overflow:auto"><table id="rows"></table></div>
+</main>
+<script>
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pct = (v) => ((Number(v) || 0) * 100).toFixed(1) + '%';
+function sumTable(title, rows) {
+  if (!rows || !rows.length) return '';
+  return '<div class="card"><strong>' + esc(title) + '</strong><table><tr><th>分组</th><th>条数</th><th>综合分</th><th>5s留存</th><th>完播</th><th>收藏率</th><th>搜索占比</th><th>平均播放</th></tr>' +
+    rows.map((r) => '<tr><td>' + esc(r.key) + '</td><td>' + r.count + '</td><td>' + r.compositeScore + '</td><td>' + pct(r.fiveSecRetention) + '</td><td>' + pct(r.completionRate) + '</td><td>' + pct(r.favoriteRate) + '</td><td>' + pct(r.searchShare) + '</td><td>' + Math.round(r.views) + '</td></tr>').join('') + '</table></div>';
+}
+function abTable(rep) {
+  if (!rep) return '';
+  return '<div class="card"><strong>A/B · ' + esc(rep.type) + '</strong> <span class="muted">' + esc(rep.recommendation || '') + '</span><table><tr><th>变体</th><th>条数</th><th>综合分</th><th>5s留存</th><th>完播</th><th>收藏率</th></tr>' +
+    (rep.variants || []).map((v) => '<tr><td>' + esc(v.variant) + (rep.winner === v.variant ? ' 🏆' : '') + '</td><td>' + v.count + '</td><td>' + v.compositeScore + '</td><td>' + pct(v.fiveSecRetention) + '</td><td>' + pct(v.completionRate) + '</td><td>' + pct(v.favoriteRate) + '</td></tr>').join('') + '</table></div>';
+}
+async function load() {
+  const r = await fetch('/api/metrics'); const d = await r.json();
+  $('#sub').textContent = d.total + ' 条指标';
+  const s = d.summaries || {};
+  $('#sums').innerHTML = [sumTable('按模板', s.template), sumTable('按结构', s.structure), sumTable('按时长', s.duration), sumTable('按 hook', s.hook), sumTable('按封面', s.cover)].join('');
+  const rep = d.report || {};
+  $('#week').innerHTML = '<div class="muted">' + esc((rep.from || '').slice(0, 10)) + ' → ' + esc((rep.to || '').slice(0, 10)) + ' · ' + (rep.count || 0) + ' 条</div>' +
+    (rep.top || []).map((t) => '<div class="row"><strong>' + esc(t.title || t.id) + '</strong><span class="pill">综合 ' + t.compositeScore + '</span><span class="muted">播放 ' + (t.metrics && t.metrics.views || 0) + '</span></div>').join('');
+  $('#ab').innerHTML = abTable(d.ab && d.ab.hook) + abTable(d.ab && d.ab.cover);
+  $('#rows').innerHTML = '<tr><th>标题/工程</th><th>窗口</th><th>模板</th><th>结构</th><th>变体</th><th>时长</th><th>播放</th><th>5s留存</th><th>完播</th><th>收藏率</th><th>搜索占比</th><th>涨粉率</th><th>综合分</th><th>录入时间</th></tr>' +
+    (d.entries || []).slice().reverse().map((e) => { const m = e.metrics || {}; return '<tr><td>' + esc(e.title || e.project || e.slug) + '</td><td>' + esc(e.window) + '</td><td>' + esc(e.template || '-') + '</td><td>' + esc(e.structure || '-') + '</td><td>' + esc(e.variant ? (e.abType || 'hook') + '=' + e.variant : '-') + '</td><td>' + esc(e.durationSec ?? '-') + '</td><td>' + (m.views || 0) + '</td><td>' + pct(m.fiveSecRetention) + '</td><td>' + pct(m.completionRate) + '</td><td>' + pct(m.favoriteRate) + '</td><td>' + pct(m.searchShare) + '</td><td>' + pct(m.followRate) + '</td><td>' + (m.compositeScore ?? 0) + '</td><td>' + esc((e.recordedAt || '').slice(0, 16).replace('T', ' ')) + '</td></tr>'; }).join('');
+}
+$('#save').onclick = async () => {
+  const body = {metrics: {}};
+  document.querySelectorAll('#rec [data-f]').forEach((el) => { if (el.value.trim()) { const k = el.dataset.f; body[k] = k === 'durationSec' ? Number(el.value) : el.value.trim(); } });
+  document.querySelectorAll('#rec [data-k]').forEach((el) => { if (el.value.trim()) body.metrics[el.dataset.k] = el.value.trim(); });
+  if (!body.title && !body.project) { $('#msg').textContent = '请填标题或工程路径'; return; }
+  const r = await fetch('/api/metrics', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
+  const j = await r.json();
+  $('#msg').textContent = j.ok ? '已保存 ' + j.entry.id + ' · 综合分 ' + j.entry.metrics.compositeScore : ('失败: ' + (j.error || r.status));
+  if (j.ok) load();
+};
+load(); setInterval(load, 3000);
 </script></body></html>`;
 
 function sendJson(res, code, data) {
@@ -184,6 +265,41 @@ export function createStudioServer({projectsRoot = defaultProjectsRoot(), fcBin 
       }
       if (req.method === 'GET' && pathname === '/api/health') {
         sendJson(res, 200, {ok: true, studio: 'fc-studio', kit: kitRoot, projectsRoot, fcBin, uptimeSec: Math.round((Date.now() - startedAt) / 1000), jobs: jobs.size});
+        return;
+      }
+      if (req.method === 'GET' && (pathname === '/review' || pathname === '/review.html')) {
+        res.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'});
+        res.end(REVIEW_PAGE);
+        return;
+      }
+      if (req.method === 'GET' && pathname === '/api/metrics') {
+        sendJson(res, 200, {ok: true, ...metricsOverview({})});
+        return;
+      }
+      if (pathname === '/api/metrics') {
+        if (req.method !== 'POST') return sendJson(res, 405, {ok: false, error: '仅支持 POST'});
+        let body;
+        try {
+          const raw = await readBody(req, maxBody);
+          body = raw.trim() ? JSON.parse(raw) : {};
+        } catch (e) {
+          return sendJson(res, e.status || 400, {ok: false, error: e instanceof SyntaxError ? '无效 JSON' : e.message});
+        }
+        try {
+          const res1 = recordMetrics(body);
+          sendJson(res, 200, {ok: true, ...res1});
+        } catch (e) {
+          sendJson(res, 400, {ok: false, error: String(e?.message || e)});
+        }
+        return;
+      }
+      if (req.method === 'GET' && pathname === '/api/metrics/ab') {
+        const type = url.searchParams.get('type') || 'hook';
+        try {
+          sendJson(res, 200, {ok: true, ...abReport(type)});
+        } catch (e) {
+          sendJson(res, 400, {ok: false, error: String(e?.message || e)});
+        }
         return;
       }
       if (req.method === 'GET' && pathname === '/api/projects') {

@@ -24,6 +24,7 @@ import {runVoice} from '../pipeline/voice.mjs';
 import {runBuild} from '../pipeline/timeline.mjs';
 import {runPreview, runRender, runPost} from '../pipeline/render.mjs';
 import {runQc} from '../pipeline/qc.mjs';
+import {runBundle} from '../pipeline/bundle.mjs';
 import {runAcceptance} from '../pipeline/accept.mjs';
 import {runSelftest} from '../pipeline/selftest.mjs';
 import {compareFingerprints, fingerprint} from '../pipeline/diversity.mjs';
@@ -318,6 +319,14 @@ export function setupEnv(flags = {}) {
   } catch {}
   if (out.ok) log(`环境就绪: node_modules → ${out.kitLink || pool} · fc-scenes → ${out.scenesLink || KIT_SCENES}`);
   return out;
+}
+
+/** 交付打包：out/ + scripts/ → output/<id>/{video.mp4,cover.png,script.md,subtitles.srt,publish.md,qc-report.json,manifest.json} */
+export async function bundleProject(rootArg, flags = {}) {
+  const root = resolveProject(rootArg);
+  verifyProject(root, flags);
+  const spec = loadSpec(root);
+  return runBundle(root, spec, flags);
 }
 
 export async function acceptProject(rootArg, flags = {}) {

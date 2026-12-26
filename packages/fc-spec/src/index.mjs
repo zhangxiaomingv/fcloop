@@ -170,6 +170,32 @@ export function validateSpec(spec, {schema = true} = {}) {
   if (!(t.maxUnits > 4)) errs.push('timing.maxUnits 过小');
   const em = spec.captions?.emphasis || [];
   if (!Array.isArray(em)) errs.push('captions.emphasis 必须是数组');
+  const meta = spec.meta || {};
+  if (meta.structure !== undefined && !['opinion', 'debunk', 'case', 'pitfall', 'sop', 'data', 'counter'].includes(meta.structure)) {
+    errs.push(`meta.structure 未知结构 "${meta.structure}"`);
+  }
+  if (meta.search !== undefined) {
+    if (!meta.search || typeof meta.search !== 'object' || Array.isArray(meta.search)) errs.push('meta.search 必须是对象 {keyword,...}');
+    else if (!meta.search.keyword || !String(meta.search.keyword).trim()) errs.push('meta.search.keyword 不能为空');
+  }
+  if (meta.save !== undefined) {
+    if (!meta.save || typeof meta.save !== 'object' || Array.isArray(meta.save)) errs.push('meta.save 必须是对象 {reason}');
+    else if (meta.save.reason !== undefined && !String(meta.save.reason).trim()) errs.push('meta.save.reason 不能为空串');
+  }
+  if (meta.series !== undefined) {
+    if (!meta.series || typeof meta.series !== 'object' || Array.isArray(meta.series)) errs.push('meta.series 必须是对象');
+    else {
+      if (meta.series.episode !== undefined && !/^S\d{2}E\d{2}$/.test(String(meta.series.episode))) errs.push(`meta.series.episode 必须形如 S01E01（实际 "${meta.series.episode}"）`);
+      if (meta.series.total !== undefined && !(meta.series.total > 0)) errs.push('meta.series.total 必须为正数');
+    }
+  }
+  if (meta.search !== undefined || meta.save !== undefined || meta.series !== undefined) {
+    const last = spec.beats[spec.beats.length - 1];
+    const want = meta.orientation === 'horizontal' || (spec.width || 0) > (spec.height || 0) ? 'HSaveCard' : 'SaveCard';
+    const hasSave = spec.beats.some((b) => b.scene === 'SaveCard' || b.scene === 'HSaveCard');
+    if (!hasSave) errs.push(`声明了 meta.search/save/series 时必须有 ${want} 收藏终卡 beat`);
+    if (last && last.scene !== 'SaveCard' && last.scene !== 'HSaveCard') errs.push(`收藏终卡（${want}）必须放在最后一个 beat（实际最后是 ${last.scene}）`);
+  }
   return errs;
 }
 

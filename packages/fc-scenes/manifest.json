@@ -1,9 +1,27 @@
 {
   "name": "fc-scenes",
   "manifestVersion": 1,
-  "themes": ["dark", "paper", "violet", "gold"],
-  "transitions": ["push-left", "push-right", "push-up", "zoom", "whip", "wipe", "fade"],
-  "defaultTransitions": ["push-left", "zoom", "whip", "fade"],
+  "themes": [
+    "dark",
+    "paper",
+    "violet",
+    "gold"
+  ],
+  "transitions": [
+    "push-left",
+    "push-right",
+    "push-up",
+    "zoom",
+    "whip",
+    "wipe",
+    "fade"
+  ],
+  "defaultTransitions": [
+    "push-left",
+    "zoom",
+    "whip",
+    "fade"
+  ],
   "scenes": [
     {
       "name": "HookText",
@@ -14,27 +32,79 @@
         "type": "object",
         "additionalProperties": true,
         "properties": {
-          "pills": {"type": "array", "items": {"anyOf": [{"type": "string"}, {"type": "object"}]}},
+          "pills": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object"
+                }
+              ]
+            }
+          },
           "titleLines": {
             "type": "array",
             "items": {
               "type": "object",
               "additionalProperties": true,
-              "properties": {"text": {"type": "string"}, "t": {"type": "string"}, "hl": {"type": "string"}, "size": {"type": "number"}}
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "t": {
+                  "type": "string"
+                },
+                "hl": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "number"
+                }
+              }
             }
           },
-          "sub": {"type": "string"},
-          "subKw": {"type": "string"},
-          "subAt": {"type": "number"},
-          "chips": {"type": "array", "items": {"type": "string"}},
-          "title": {"type": "string"},
-          "titleHl": {"type": "string"},
-          "titleSize": {"type": "number"},
-          "image": {"type": "string"},
-          "at": {"type": "number"},
-          "flash": {"type": "boolean"},
-          "flashAt": {"type": "number"},
-          "note": {"type": "string"}
+          "sub": {
+            "type": "string"
+          },
+          "subKw": {
+            "type": "string"
+          },
+          "subAt": {
+            "type": "number"
+          },
+          "chips": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "titleHl": {
+            "type": "string"
+          },
+          "titleSize": {
+            "type": "number"
+          },
+          "image": {
+            "type": "string"
+          },
+          "at": {
+            "type": "number"
+          },
+          "flash": {
+            "type": "boolean"
+          },
+          "flashAt": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string"
+          }
         }
       }
     },
@@ -47,18 +117,48 @@
         "type": "object",
         "additionalProperties": true,
         "properties": {
-          "heading": {"type": "string"},
+          "heading": {
+            "type": "string"
+          },
           "items": {
             "type": "array",
             "items": {
               "type": "object",
               "additionalProperties": true,
-              "properties": {"t": {"type": "string"}, "d": {"type": "string"}, "kw": {"type": "string"}, "img": {"type": "string"}, "pos": {"type": "string"}, "hl": {"type": "string"}, "at": {"type": "number"}}
+              "properties": {
+                "t": {
+                  "type": "string"
+                },
+                "d": {
+                  "type": "string"
+                },
+                "kw": {
+                  "type": "string"
+                },
+                "img": {
+                  "type": "string"
+                },
+                "pos": {
+                  "type": "string"
+                },
+                "hl": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "number"
+                }
+              }
             }
           },
-          "image": {"type": "string"},
-          "kw": {"type": "string"},
-          "note": {"type": "string"}
+          "image": {
+            "type": "string"
+          },
+          "kw": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
         }
       }
     },
@@ -71,10 +171,21 @@
         "type": "object",
         "additionalProperties": true,
         "properties": {
-          "eyebrow": {"type": "string"},
-          "size": {"type": "number"},
-          "lines": {"type": "array", "items": {"type": "string"}},
-          "source": {"type": "string"}
+          "eyebrow": {
+            "type": "string"
+          },
+          "size": {
+            "type": "number"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source": {
+            "type": "string"
+          }
         }
       }
     },
@@ -87,23 +198,57 @@
         "type": "object",
         "additionalProperties": true,
         "properties": {
-          "pill": {"type": "string"},
-          "title": {"type": "string"},
-          "titleHl": {"type": "string"},
+          "pill": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "titleHl": {
+            "type": "string"
+          },
           "lines": {
             "type": "array",
             "items": {
               "type": "object",
               "additionalProperties": true,
-              "properties": {"t": {"type": "string"}, "d": {"type": "string"}, "hl": {"type": "string"}, "kw": {"type": "string"}, "size": {"type": "number"}}
+              "properties": {
+                "t": {
+                  "type": "string"
+                },
+                "d": {
+                  "type": "string"
+                },
+                "hl": {
+                  "type": "string"
+                },
+                "kw": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "number"
+                }
+              }
             }
           },
-          "button": {"type": "string"},
-          "buttonAt": {"type": "number"},
-          "flash": {"type": "boolean"},
-          "flashAt": {"type": "number"},
-          "sub": {"type": "string"},
-          "note": {"type": "string"}
+          "button": {
+            "type": "string"
+          },
+          "buttonAt": {
+            "type": "number"
+          },
+          "flash": {
+            "type": "boolean"
+          },
+          "flashAt": {
+            "type": "number"
+          },
+          "sub": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
         }
       }
     },
@@ -116,16 +261,33 @@
         "type": "object",
         "additionalProperties": true,
         "properties": {
-          "heading": {"type": "string"},
+          "heading": {
+            "type": "string"
+          },
           "items": {
             "type": "array",
             "items": {
               "type": "object",
               "additionalProperties": true,
-              "properties": {"t": {"type": "string"}, "d": {"type": "string"}, "kw": {"type": "string"}, "hl": {"type": "string"}}
+              "properties": {
+                "t": {
+                  "type": "string"
+                },
+                "d": {
+                  "type": "string"
+                },
+                "kw": {
+                  "type": "string"
+                },
+                "hl": {
+                  "type": "string"
+                }
+              }
             }
           },
-          "note": {"type": "string"}
+          "note": {
+            "type": "string"
+          }
         }
       }
     },
@@ -138,19 +300,48 @@
         "type": "object",
         "additionalProperties": true,
         "properties": {
-          "label": {"type": "string"},
-          "value": {"type": ["number", "string"]},
-          "prefix": {"type": "string"},
-          "suffix": {"type": "string"},
-          "decimals": {"type": "number"},
-          "count": {"type": "boolean"},
-          "size": {"type": "number"},
-          "holdMax": {"type": "number"},
-          "sub": {"type": "string"},
-          "subHl": {"type": "string"},
-          "desc": {"type": "string"},
-          "kw": {"type": "string"},
-          "source": {"type": "string"}
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "suffix": {
+            "type": "string"
+          },
+          "decimals": {
+            "type": "number"
+          },
+          "count": {
+            "type": "boolean"
+          },
+          "size": {
+            "type": "number"
+          },
+          "holdMax": {
+            "type": "number"
+          },
+          "sub": {
+            "type": "string"
+          },
+          "subHl": {
+            "type": "string"
+          },
+          "desc": {
+            "type": "string"
+          },
+          "kw": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
         }
       }
     },
@@ -163,11 +354,21 @@
         "type": "object",
         "additionalProperties": true,
         "properties": {
-          "heading": {"type": "string"},
-          "left": {"type": "object"},
-          "right": {"type": "object"},
-          "vs": {"type": "boolean"},
-          "note": {"type": "string"}
+          "heading": {
+            "type": "string"
+          },
+          "left": {
+            "type": "object"
+          },
+          "right": {
+            "type": "object"
+          },
+          "vs": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          }
         }
       }
     },
@@ -180,11 +381,29 @@
         "type": "object",
         "additionalProperties": true,
         "properties": {
-          "heading": {"type": "string"},
-          "cols": {"type": "number"},
-          "grid": {"type": ["number", "boolean", "string"]},
-          "items": {"type": "array", "items": {"type": "object", "additionalProperties": true}},
-          "note": {"type": "string"}
+          "heading": {
+            "type": "string"
+          },
+          "cols": {
+            "type": "number"
+          },
+          "grid": {
+            "type": [
+              "number",
+              "boolean",
+              "string"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "note": {
+            "type": "string"
+          }
         }
       }
     },
@@ -196,7 +415,26 @@
       "propsSchema": {
         "type": "object",
         "additionalProperties": true,
-        "properties": {"num": {"type": ["number", "string"]}, "title": {"type": "string"}, "hl": {"type": "string"}, "sub": {"type": "string"}, "size": {"type": "number"}}
+        "properties": {
+          "num": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "hl": {
+            "type": "string"
+          },
+          "sub": {
+            "type": "string"
+          },
+          "size": {
+            "type": "number"
+          }
+        }
       }
     },
     {
@@ -207,7 +445,23 @@
       "propsSchema": {
         "type": "object",
         "additionalProperties": true,
-        "properties": {"video": {"type": "string"}, "broll": {"type": "string"}, "title": {"type": "string"}, "hl": {"type": "string"}, "sub": {"type": "string"}}
+        "properties": {
+          "video": {
+            "type": "string"
+          },
+          "broll": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "hl": {
+            "type": "string"
+          },
+          "sub": {
+            "type": "string"
+          }
+        }
       }
     },
     {
@@ -219,14 +473,28 @@
         "type": "object",
         "additionalProperties": true,
         "properties": {
-          "index": {"type": "string"},
-          "tag": {"type": "string"},
+          "index": {
+            "type": "string"
+          },
+          "tag": {
+            "type": "string"
+          },
           "lines": {
             "type": "array",
             "items": {
               "type": "object",
               "additionalProperties": true,
-              "properties": {"text": {"type": "string"}, "hl": {"type": "string"}, "size": {"type": "number"}}
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "hl": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "number"
+                }
+              }
             }
           }
         }
@@ -241,19 +509,39 @@
         "type": "object",
         "additionalProperties": true,
         "properties": {
-          "kicker": {"type": "string"},
-          "title": {"type": "string"},
-          "hl": {"type": "string"},
+          "kicker": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "hl": {
+            "type": "string"
+          },
           "items": {
             "type": "array",
             "items": {
               "type": "object",
               "additionalProperties": true,
-              "properties": {"tag": {"type": "string"}, "title": {"type": "string"}, "desc": {"type": "string"}}
+              "properties": {
+                "tag": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "desc": {
+                  "type": "string"
+                }
+              }
             }
           },
-          "note": {"type": "string"},
-          "sub": {"type": "string"}
+          "note": {
+            "type": "string"
+          },
+          "sub": {
+            "type": "string"
+          }
         }
       }
     },
@@ -266,12 +554,30 @@
         "type": "object",
         "additionalProperties": true,
         "properties": {
-          "file": {"type": "string"},
-          "lang": {"type": "string"},
-          "highlight": {"type": "array", "items": {"type": "number"}},
-          "lines": {"type": "array", "items": {"type": "string"}},
-          "note": {"type": "string"},
-          "source": {"type": "string"}
+          "file": {
+            "type": "string"
+          },
+          "lang": {
+            "type": "string"
+          },
+          "highlight": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
         }
       }
     },
@@ -284,22 +590,49 @@
         "type": "object",
         "additionalProperties": true,
         "properties": {
-          "kicker": {"type": "string"},
-          "title": {"type": "string"},
-          "hl": {"type": "string"},
-          "max": {"type": "number"},
+          "kicker": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "hl": {
+            "type": "string"
+          },
+          "max": {
+            "type": "number"
+          },
           "bars": {
             "type": "array",
             "items": {
               "type": "object",
               "additionalProperties": true,
-              "required": ["label", "value"],
-              "properties": {"label": {"type": "string"}, "value": {"type": "number"}, "hl": {"type": "string"}}
+              "required": [
+                "label",
+                "value"
+              ],
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "number"
+                },
+                "hl": {
+                  "type": "string"
+                }
+              }
             }
           },
-          "source": {"type": "string"},
-          "date": {"type": "string"},
-          "note": {"type": "string"}
+          "source": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
         }
       }
     },
@@ -312,16 +645,30 @@
         "type": "object",
         "additionalProperties": true,
         "properties": {
-          "size": {"type": "number"},
+          "size": {
+            "type": "number"
+          },
           "lines": {
             "type": "array",
             "items": {
               "type": "object",
               "additionalProperties": true,
-              "properties": {"text": {"type": "string"}, "hl": {"type": "string"}, "size": {"type": "number"}}
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "hl": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "number"
+                }
+              }
             }
           },
-          "by": {"type": "string"}
+          "by": {
+            "type": "string"
+          }
         }
       }
     },
@@ -334,37 +681,618 @@
         "type": "object",
         "additionalProperties": true,
         "properties": {
-          "kicker": {"type": "string"},
+          "kicker": {
+            "type": "string"
+          },
           "lines": {
             "type": "array",
             "items": {
               "type": "object",
               "additionalProperties": true,
-              "properties": {"text": {"type": "string"}, "hl": {"type": "string"}, "size": {"type": "number"}}
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "hl": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "number"
+                }
+              }
             }
           },
-          "button": {"type": "string"},
-          "pill": {"type": "string"},
-          "sub": {"type": "string"},
-          "note": {"type": "string"}
+          "button": {
+            "type": "string"
+          },
+          "pill": {
+            "type": "string"
+          },
+          "sub": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "SaveCard",
+      "orientation": "vertical",
+      "component": "SaveCard",
+      "summary": "竖屏收藏终卡：收藏理由 + 搜索词 + 系列追更",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "heading": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "keyword": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "series": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "episode": {
+                "type": "string"
+              },
+              "next": {
+                "type": "string"
+              },
+              "collection": {
+                "type": "string"
+              },
+              "total": {
+                "type": "number"
+              }
+            }
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "HSaveCard",
+      "orientation": "horizontal",
+      "component": "HSaveCard",
+      "summary": "横屏收藏终卡：收藏理由 + 搜索词 + 系列追更",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "heading": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "keyword": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "series": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "episode": {
+                "type": "string"
+              },
+              "next": {
+                "type": "string"
+              },
+              "collection": {
+                "type": "string"
+              },
+              "total": {
+                "type": "number"
+              }
+            }
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "HChapter",
+      "orientation": "horizontal",
+      "component": "HChapter",
+      "summary": "纸感横屏章节卡：大号章节号 + 标题 + 副标题",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "no": {
+            "type": "string"
+          },
+          "kicker": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "sub": {
+            "type": "string"
+          },
+          "size": {
+            "type": "number"
+          },
+          "chapterNo": {
+            "type": "string"
+          },
+          "chapterTitle": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "HCards",
+      "orientation": "horizontal",
+      "component": "HCards",
+      "summary": "纸感横屏要点卡片列 + 底部结论条",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "kicker": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "hl": {
+            "type": "string"
+          },
+          "sub": {
+            "type": "string"
+          },
+          "cards": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "tag": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "desc": {
+                  "type": "string"
+                },
+                "color": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "footer": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "HGoods",
+      "orientation": "horizontal",
+      "component": "HGoods",
+      "summary": "纸感横屏售价/进价/毛利对比：好卖卡片 + 砸手里列表",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "kicker": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "hl": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "price": {
+                  "type": "number"
+                },
+                "cost": {
+                  "type": "number"
+                },
+                "hot": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "HBars",
+      "orientation": "horizontal",
+      "component": "HBars",
+      "summary": "纸感横屏柱状对比图 + 印章",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "kicker": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "hl": {
+            "type": "string"
+          },
+          "bars": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "highlight": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string"
+          },
+          "stamp": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "HErosion",
+      "orientation": "horizontal",
+      "component": "HErosion",
+      "summary": "纸感横屏毛利侵蚀条 + 案例卡",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "kicker": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "hl": {
+            "type": "string"
+          },
+          "bar": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "total": {
+                "type": "number"
+              },
+              "loss": {
+                "type": "number"
+              },
+              "lossLabel": {
+                "type": "string"
+              },
+              "restLabel": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              }
+            }
+          },
+          "case": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "margin": {
+                "type": "number"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "result": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "HGrid",
+      "orientation": "horizontal",
+      "component": "HGrid",
+      "summary": "纸感横屏商品网格（3 列）",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "kicker": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "hl": {
+            "type": "string"
+          },
+          "footer": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "tag": {
+                  "type": "string"
+                },
+                "color": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "HFlow",
+      "orientation": "horizontal",
+      "component": "HFlow",
+      "summary": "纸感横屏流量汇聚图：左侧多个节点 → 右侧头部节点",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "kicker": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "hl": {
+            "type": "string"
+          },
+          "left": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "right": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "tag": {
+                "type": "string"
+              }
+            }
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "HRecap",
+      "orientation": "horizontal",
+      "component": "HRecap",
+      "summary": "纸感横屏两条要点回顾",
+      "propsSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "kicker": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "hl": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "no": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "hl": {
+                  "type": "string"
+                },
+                "desc": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "footer": {
+            "type": "string"
+          }
         }
       }
     }
   ],
   "autoInfer": [
-    {"scene": "Compare", "rule": "leftRight"},
-    {"scene": "StatNumber", "rule": "statValue"},
-    {"scene": "PointsImage", "rule": "itemsImage"},
-    {"scene": "Recap", "rule": "itemsRecap"},
-    {"scene": "Checklist", "rule": "items"},
-    {"scene": "Broll", "rule": "video"},
-    {"scene": "HookText", "rule": "hookFields"},
-    {"scene": "Cta", "rule": "linesCta"},
-    {"scene": "Quote", "rule": "lines"},
-    {"scene": "Cta", "rule": "ctaFields"},
-    {"scene": "Chapter", "rule": "numTitle"},
-    {"scene": "Chapter", "rule": "titleSub"},
-    {"scene": "HookText", "rule": "fallback"}
+    {
+      "scene": "SaveCard",
+      "rule": "saveFields"
+    },
+    {
+      "scene": "Compare",
+      "rule": "leftRight"
+    },
+    {
+      "scene": "StatNumber",
+      "rule": "statValue"
+    },
+    {
+      "scene": "PointsImage",
+      "rule": "itemsImage"
+    },
+    {
+      "scene": "Recap",
+      "rule": "itemsRecap"
+    },
+    {
+      "scene": "Checklist",
+      "rule": "items"
+    },
+    {
+      "scene": "Broll",
+      "rule": "video"
+    },
+    {
+      "scene": "HookText",
+      "rule": "hookFields"
+    },
+    {
+      "scene": "Cta",
+      "rule": "linesCta"
+    },
+    {
+      "scene": "Quote",
+      "rule": "lines"
+    },
+    {
+      "scene": "Cta",
+      "rule": "ctaFields"
+    },
+    {
+      "scene": "Chapter",
+      "rule": "numTitle"
+    },
+    {
+      "scene": "Chapter",
+      "rule": "titleSub"
+    },
+    {
+      "scene": "HookText",
+      "rule": "fallback"
+    }
   ],
   "fallbackScene": "HookText"
 }

@@ -27,7 +27,7 @@ function tmpProject(specRaw, cfg = {}) {
 test('元数据与场景表一致', () => {
   assert.equal(SPEC_VERSION, 2);
   assert.equal(ARTIFACT_VERSION, 1);
-  assert.equal(SCENE_NAMES.length, 16);
+  assert.equal(SCENE_NAMES.length, 26);
   assert.equal(VERTICAL_SCENES.length + HORIZONTAL_SCENES.length, SCENE_NAMES.length);
   assert.deepEqual(THEME_NAMES, ['dark', 'paper', 'violet', 'gold']);
   assert.ok(TRANSITION_NAMES.includes('fade'));

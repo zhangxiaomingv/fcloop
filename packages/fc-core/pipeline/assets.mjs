@@ -4,6 +4,7 @@ import path from 'node:path';
 import {execFileSync, spawnSync} from 'node:child_process';
 import {KIT_ASSETS, KIT_PIPELINE, ensureDir, exists, ffprobeDur, log, readJson, run, sleep, warn, writeJson} from './common.mjs';
 import {hashInputs, atomicWriteJson, atomicCopy, isStageFresh, beginStage, completeStage} from './state.mjs';
+import {isIntentRef, parseIntent, rankCandidates, normalizeCandidate} from './semantic.mjs';
 
 const UA = 'fc-kit-pipeline/2.0 (video asset fetcher)';
 const ACCEPT_LICENSE = /^(cc0|public domain|pd|cc-zero|pd-self|pd-user)/i;
@@ -42,7 +43,7 @@ function stripHtml(s) {
     .trim();
 }
 
-async function commonsSearch(query, spec, pickIdx) {
+async function commonsCandidates(query, spec) {
   const api = 'https://commons.wikimedia.org/w/api.php';
   const params = new URLSearchParams({
     action: 'query',
@@ -50,7 +51,7 @@ async function commonsSearch(query, spec, pickIdx) {
     generator: 'search',
     gsrsearch: `${query} filetype:bitmap`,
     gsrnamespace: '6',
-    gsrlimit: '12',
+    gsrlimit: '15',
     prop: 'imageinfo',
     iiprop: 'url|size|extmetadata',
     iiurlwidth: '1600',
@@ -73,22 +74,25 @@ async function commonsSearch(query, spec, pickIdx) {
         const em = ii.extmetadata || {};
         const lic = stripHtml(em.LicenseShortName?.value || '');
         if (!ACCEPT_LICENSE.test(lic)) continue;
-        cands.push({
-          title,
-          license: lic,
-          artist: stripHtml(em.Artist?.value || '').slice(0, 120),
-          credit: stripHtml(em.Credit?.value || '').slice(0, 160),
-          page: ii.descriptionurl,
-          url: ii.thumburl || ii.url,
-          origW: ii.width,
-          origH: ii.height,
-        });
+        cands.push(
+          normalizeCandidate(
+            {
+              title,
+              description: [title, stripHtml(em.ImageDescription?.value || '').slice(0, 160)].join(' '),
+              tags: [stripHtml(em.Categories?.value || '').slice(0, 200), stripHtml(em.ObjectName?.value || '').slice(0, 80)],
+              license: lic,
+              artist: stripHtml(em.Artist?.value || '').slice(0, 120),
+              credit: stripHtml(em.Credit?.value || '').slice(0, 160),
+              page: ii.descriptionurl,
+              url: ii.thumburl || ii.url,
+              width: ii.width,
+              height: ii.height,
+            },
+            {source: 'commons', media: 'image'}
+          )
+        );
       }
-      if (cands.length) {
-        // 排序靠前的更相关；pick 指定取第几张
-        const c = cands[Math.min(pickIdx || 0, cands.length - 1)];
-        return c;
-      }
+      if (cands.length) return cands;
       lastErr = new Error(`Commons 无可用 CC0/PD 结果: "${query}"`);
       break;
     } catch (e) {
@@ -97,6 +101,236 @@ async function commonsSearch(query, spec, pickIdx) {
     }
   }
   throw lastErr;
+}
+
+async function commonsSearch(query, spec, pickIdx) {
+  const cands = await commonsCandidates(query, spec);
+  return cands[Math.min(pickIdx || 0, cands.length - 1)];
+}
+
+/* ---------- 语义素材 provider：Pexels / Coverr / Mixkit / 本地 & AI 清单 ---------- */
+
+function orientationParam(spec) {
+  const W = spec.timing?.width || 1080;
+  const H = spec.timing?.height || 1920;
+  return W >= H ? 'landscape' : 'portrait';
+}
+
+async function pexelsSearch(query, spec, {media = 'image'} = {}) {
+  const key = process.env.PEXELS_API_KEY || spec.assets?.keys?.pexels;
+  if (!key) throw new Error('PEXELS_API_KEY 未配置（跳过 pexels）');
+  const ori = orientationParam(spec);
+  const params = new URLSearchParams({query, per_page: '15', orientation: ori});
+  if (media === 'video') params.set('size', 'large');
+  const url = media === 'video' ? `https://api.pexels.com/videos/search?${params}` : `https://api.pexels.com/v1/search?${params}`;
+  const txt = curl(url, {proxy: pickProxy(spec), headers: {Authorization: key}, timeout: 45});
+  const data = JSON.parse(txt);
+  if (media === 'video') {
+    return (data.videos || [])
+      .map((v) => {
+        const files = (v.video_files || []).filter((f) => /mp4/i.test(f.file_type || '')).sort((a, b) => Math.abs((a.width || 0) - 1280) - Math.abs((b.width || 0) - 1280));
+        const f = files[0];
+        if (!f) return null;
+        return normalizeCandidate(
+          {
+            id: v.id,
+            title: [v.user?.name || '', query].filter(Boolean).join(' '),
+            description: [v.url || '', (v.tags || []).join(' ')].join(' '),
+            tags: v.tags || [],
+            url: f.link,
+            page: v.url,
+            license: 'Pexels License',
+            credit: v.user?.name || '',
+            width: f.width,
+            height: f.height,
+            duration: v.duration,
+            media: 'video',
+          },
+          {source: 'pexels', media: 'video'}
+        );
+      })
+      .filter(Boolean);
+  }
+  return (data.photos || []).map((p) =>
+    normalizeCandidate(
+      {
+        id: p.id,
+        title: p.alt || p.photographer || query,
+        description: p.alt || '',
+        tags: p.alt || '',
+        url: p.src?.large2x || p.src?.original || p.src?.large,
+        page: p.url,
+        license: 'Pexels License',
+        credit: p.photographer || '',
+        width: p.width,
+        height: p.height,
+        media: 'image',
+        raw: {alt: p.alt, photographer: p.photographer},
+      },
+      {source: 'pexels', media: 'image'}
+    )
+  );
+}
+
+async function coverrSearch(query, spec, {media = 'video'} = {}) {
+  const key = process.env.COVERR_API_KEY || spec.assets?.keys?.coverr;
+  if (!key) throw new Error('COVERR_API_KEY 未配置（跳过 coverr）');
+  const url = `https://api.coverr.co/videos?${new URLSearchParams({query, urls: 'true', page_size: '15'})}`;
+  const txt = curl(url, {proxy: pickProxy(spec), headers: {Authorization: `Bearer ${key}`}, timeout: 45});
+  const data = JSON.parse(txt);
+  const hits = data.hits || data.videos || data.results || [];
+  return hits
+    .map((v) => {
+      const urls = v.urls || {};
+      const u = urls.mp4_download || urls.mp4 || urls.mp4_preview || (typeof urls === 'string' ? urls : '');
+      const file = typeof u === 'object' ? u.url || u.link : u;
+      if (!file) return null;
+      return normalizeCandidate(
+        {
+          id: v.id,
+          title: v.title || '',
+          description: [v.description || '', Array.isArray(v.tags) ? v.tags.join(' ') : v.tags || ''].join(' '),
+          tags: v.tags || [],
+          url: file,
+          page: v.page_url || (v.id ? `https://coverr.co/videos/${v.id}` : ''),
+          license: 'Coverr License',
+          credit: v.author || v.creator || '',
+          width: v.max_width || v.width,
+          height: v.max_height || v.height,
+          duration: v.duration,
+          media: 'video',
+        },
+        {source: 'coverr', media: 'video'}
+      );
+    })
+    .filter(Boolean);
+}
+
+async function mixkitSearch(query, spec, {media = 'video'} = {}) {
+  const clean = String(query || '').trim();
+  if (!clean) return [];
+  const slug = clean.toLowerCase().replace(/\s+/g, '-');
+  let html;
+  try {
+    html = curl(`https://mixkit.co/free-stock-video/${encodeURIComponent(slug)}/`, {proxy: pickProxy(spec), timeout: 45});
+  } catch {
+    html = curl(`https://mixkit.co/free-stock-video/?q=${encodeURIComponent(clean)}`, {proxy: pickProxy(spec), timeout: 45});
+  }
+  const seen = new Set();
+  const out = [];
+  const re = /https:\/\/assets\.mixkit\.co\/videos\/[a-z0-9\-/.]+\.mp4/gi;
+  let m;
+  while ((m = re.exec(html)) && out.length < 12) {
+    const u = m[0];
+    if (seen.has(u)) continue;
+    seen.add(u);
+    const base = u.split('/').pop().replace(/\.mp4$/i, '').replace(/^(mixkit-)?/, '').replace(/-(small|medium|large|hd|4k|preview)$/i, '').replace(/-\d+$/, '');
+    const title = base.replace(/-/g, ' ');
+    const idm = /-(\d+)/.exec(u.split('/').pop());
+    const slugBase = base.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const page = slugBase ? `https://mixkit.co/free-stock-video/${slugBase}-${idm ? idm[1] : ''}/` : 'https://mixkit.co/free-stock-video/';
+    out.push(
+      normalizeCandidate(
+        {
+          title,
+          description: clean,
+          tags: [title, clean],
+          url: u,
+          page,
+          license: 'Mixkit License (free commercial)',
+          credit: 'Mixkit',
+          media,
+        },
+        {source: 'mixkit', media}
+      )
+    );
+  }
+  return out;
+}
+
+function localEntries(root, kind) {
+  if (kind === 'video') {
+    const files = [path.join(root, 'public', 'video_manifest.json'), path.join(root, 'public', 'video', 'manifest.json')];
+    for (const f of files) {
+      if (!exists(f)) continue;
+      const data = readJson(f, []);
+      const list = Array.isArray(data) ? data : Array.isArray(data?.videos) ? data.videos : Object.entries(data || {}).map(([file, v]) => ({file, ...(typeof v === 'object' ? v : {title: String(v)})}));
+      return list
+        .filter((v) => v && v.file)
+        .map((v) => {
+          const rel = String(v.file).replace(/^\/+/, '');
+          const url = rel.startsWith('video/') ? rel : `video/${rel.replace(/^video\//, '')}`;
+          const c = normalizeCandidate({...v, title: v.title || path.basename(rel), url, license: v.license || 'own'}, {source: v.source || 'local', media: 'video'});
+          c.localPath = path.join(root, 'public', url);
+          return c;
+        })
+        .filter((c) => exists(c.localPath));
+    }
+    return [];
+  }
+  const files = [path.join(root, 'public', 'img', 'ai_manifest.json'), path.join(root, 'public', 'stock_manifest.json')];
+  for (const f of files) {
+    if (!exists(f)) continue;
+    const data = readJson(f, []);
+    const list = Array.isArray(data) ? data : data?.images || data?.items || [];
+    return list
+      .filter((v) => v && v.file)
+      .map((v) => {
+        const rel = String(v.file).replace(/^\/+/, '').replace(/^img\//, '');
+        const url = `img/${rel}`;
+        const c = normalizeCandidate({...v, title: v.title || v.prompt || v.file, description: [v.prompt || '', Array.isArray(v.tags) ? v.tags.join(' ') : v.tags || ''].join(' '), url, license: v.license || 'own'}, {source: v.source || 'local', media: 'image'});
+        c.localPath = path.join(root, 'public', url);
+        return c;
+      })
+      .filter((c) => exists(c.localPath));
+  }
+  return [];
+}
+
+async function gatherCandidates(intent, spec, root, media, logLines) {
+  if (intent.candidates) return intent.candidates.map((c) => normalizeCandidate(c, {source: c.source || 'custom', media}));
+  const def = media === 'video' ? ['local', 'pexels', 'coverr', 'mixkit'] : ['local', 'ai', 'pexels', 'commons'];
+  const providers = intent.provider && intent.provider.length ? intent.provider : def;
+  const all = [];
+  const seen = new Set();
+  for (const p of providers) {
+    try {
+      let cands = [];
+      if (p === 'commons' && media === 'image') cands = await commonsCandidates(intent.query, spec);
+      else if (p === 'pexels') cands = await pexelsSearch(intent.query, spec, {media});
+      else if (p === 'coverr' && media === 'video') cands = await coverrSearch(intent.query, spec, {media});
+      else if (p === 'mixkit' && media === 'video') cands = await mixkitSearch(intent.query, spec, {media});
+      else if (p === 'local') cands = localEntries(root, media);
+      else if (p === 'ai' && media === 'image') cands = localEntries(root, 'image').filter((c) => c.source === 'ai' || /ai/i.test(c.url));
+      if (cands.length) {
+        logLines.push(`  · intent "${intent.intent}" @${p}: ${cands.length} 候选`);
+        for (const c of cands) {
+          const k = c.url || c.title;
+          if (seen.has(k)) continue;
+          seen.add(k);
+          all.push(c);
+        }
+      }
+    } catch (e) {
+      warn(`素材 provider ${p} 失败: ${String(e.message || e).slice(0, 120)}`);
+    }
+  }
+  return all;
+}
+
+async function resolveIntentPick(intent, spec, root, media, logLines) {
+  const all = await gatherCandidates(intent, spec, root, media, logLines);
+  const ranked = rankCandidates(intent, all);
+  if (ranked.best) return {candidate: ranked.best.candidate, score: ranked.best.score, bestScore: ranked.bestScore};
+  if (intent.fallback === 'keyword' && intent.query) {
+    try {
+      const cands = media === 'image' ? await commonsCandidates(intent.query, spec) : await pexelsSearch(intent.query, spec, {media});
+      if (cands.length) return {candidate: cands[intent.pick || 0] || cands[0], score: 0, bestScore: ranked.bestScore, keywordFallback: true};
+    } catch (e) {
+      warn(`关键词兜底失败: ${String(e.message || e).slice(0, 120)}`);
+    }
+  }
+  return {candidate: null, score: 0, bestScore: ranked.bestScore};
 }
 
 function extOf(url) {
@@ -120,6 +354,72 @@ function curlToFile(url, file, opts) {
 }
 
 async function fetchOne(ref, cacheBase, spec, force, logLines, root) {
+  // 语义意图引用：intent → 候选素材打分 → 达标才下载；不达标 fallback:'none'（不配图，后续降级）
+  if (isIntentRef(ref)) {
+    const intent = parseIntent(ref);
+    const media = intent.media || 'image';
+    const metaFile = cacheBase + '.source.json';
+    const intentKey = JSON.stringify({intent: intent.text, provider: intent.provider, threshold: intent.threshold, fallback: intent.fallback});
+    const meta = force ? null : readJson(metaFile, null);
+    if (meta && meta.intentKey === intentKey) {
+      if (meta.fallback === 'none') return {skip: true, info: meta};
+      for (const ext of ['jpg', 'png', 'webp', 'mp4']) {
+        const f = `${cacheBase}.${ext}`;
+        if (exists(f)) return {src: f, info: meta};
+      }
+    }
+    const res = await resolveIntentPick(intent, spec, root, media, logLines);
+    if (!res.candidate) {
+      const info = {source: 'semantic', fallback: 'none', reason: 'semantic-mismatch', intent: intent.intent, query: intent.query, intentKey, threshold: intent.threshold, bestScore: res.bestScore};
+      atomicWriteJson(metaFile, info);
+      logLines.push(`  ✗ intent "${intent.intent}" 无语义匹配（最高 ${res.bestScore} < ${intent.threshold}）→ 不配图，降级代码图形`);
+      return {skip: true, info};
+    }
+    const c = res.candidate;
+    let file;
+    if (c.localPath) {
+      const ext = path.extname(c.localPath).slice(1) || (media === 'video' ? 'mp4' : 'jpg');
+      file = `${cacheBase}.${ext}`;
+      ensureDir(path.dirname(file));
+      atomicCopy(c.localPath, file);
+    } else if (/^https?:/i.test(c.url)) {
+      const ext = media === 'video' ? 'mp4' : extOf(c.url);
+      file = `${cacheBase}.${ext}`;
+      ensureDir(path.dirname(file));
+      const headers = c.source === 'coverr' ? {Referer: 'https://coverr.co/'} : {};
+      try {
+        curlToFile(c.url, file, {proxy: pickProxy(spec), timeout: 180, headers});
+      } catch (e) {
+        if (pickProxy(spec)) curlToFile(c.url, file, {timeout: 180, headers});
+        else throw e;
+      }
+    } else {
+      const rel = String(c.url).replace(/^\/+/, '');
+      const abs = [path.join(root, 'public', rel), path.join(root, rel)].find(exists);
+      if (!abs) throw new Error(`本地素材不存在: ${rel}`);
+      file = `${cacheBase}.${path.extname(abs).slice(1) || (media === 'video' ? 'mp4' : 'jpg')}`;
+      ensureDir(path.dirname(file));
+      atomicCopy(abs, file);
+    }
+    const info = {
+      source: c.source,
+      intent: intent.intent,
+      intentKey,
+      intentScore: res.score,
+      ...(res.keywordFallback ? {keywordFallback: true} : {}),
+      query: intent.query,
+      title: c.title,
+      license: c.license,
+      artist: c.credit,
+      credit: c.credit,
+      page: c.page,
+      url: c.url,
+      tags: c.tags,
+    };
+    atomicWriteJson(metaFile, info);
+    logLines.push(`  ↓ intent "${intent.intent}" → [${c.source}] ${String(c.title).slice(0, 50)} score=${res.score} [${c.license || '无许可'}]`);
+    return {src: file, info};
+  }
   // 返回源图片本地路径 + 来源信息
   if (ref.commons) {
     const metaFile = cacheBase + '.source.json';
@@ -183,11 +483,15 @@ async function fetchOne(ref, cacheBase, spec, force, logLines, root) {
   throw new Error(`素材声明需含 commons / url / file 之一: ${JSON.stringify(ref).slice(0, 120)}`);
 }
 
-export function imgRef(spec, key) {
-  // 场景里写 img: "p1a" → public 相对路径；写 "img/xx.jpg" 原样
+export function imgRef(spec, key, manifest = null) {
+  // 场景里写 img: "p1a" → public 相对路径；写 "img/xx.jpg" 原样；语义未匹配（fallback none）→ null
   if (!key) return null;
+  if (typeof key !== 'string') return null;
   if (key.includes('/') || /\.(jpe?g|png|webp|mp4)$/i.test(key)) return key;
   const a = spec.assets?.images?.[key];
+  // 注意：spec 里 intent 的 fallback:'none' 是「未命中时不配图」的策略，不代表本次未命中；
+  // 只有 manifest 记录的 fallback:'none' 才是实际降级结果
+  if (manifest && manifest[key]?.fallback === 'none') return null;
   if (!a) warn(`image key "${key}" 未在 spec.assets.images 声明，按 public/${key}.jpg 使用`);
   return `img/${a?.out || key}.jpg`;
 }
@@ -237,7 +541,7 @@ export async function runAssets(root, spec, flags = {}) {
   const manifest = readJson(manifestFile, {});
   const keys = Object.keys(imgs);
   const stageFp = hashInputs({imgs, W, H, force: false});
-  const outs = keys.map((k) => path.join(pub, `${imgs[k]?.out || k}.jpg`));
+  const outs = keys.filter((k) => manifest[k]?.fallback !== 'none').map((k) => path.join(pub, `${imgs[k]?.out || k}.jpg`));
   if (!force && isStageFresh(root, 'assets', stageFp, [...outs, manifestFile])) {
     log(`assets 已是最新（${keys.length} 张），跳过下载/裁图`);
     return {manifest, processed: 0, skipped: true};
@@ -257,10 +561,21 @@ export async function runAssets(root, spec, flags = {}) {
     const outFile = path.join(pub, `${outName}.jpg`);
     if (a.collage) {
       const cells = [];
+      let skipped = null;
       for (let i = 0; i < a.collage.length; i++) {
-        const {src, info} = await fetchOne(a.collage[i], path.join(srcDir, `${key}_${i + 1}`), spec, force, logLines, root);
+        const r = await fetchOne(a.collage[i], path.join(srcDir, `${key}_${i + 1}`), spec, force, logLines, root);
+        if (r.skip) {
+          skipped = r.info;
+          break;
+        }
+        const {src, info} = r;
         const st = fs.statSync(src);
         cells.push({src, focus: a.collage[i].focus || [0.5, 0.5], info, mtimeMs: st.mtimeMs, size: st.size});
+      }
+      if (skipped) {
+        // 拼图任一格语义未匹配 → 整张不配图，由 timeline 降级为代码图形
+        manifest[key] = {...skipped, fallback: 'none', out: null};
+        continue;
       }
       const fp = hashInputs({type: 'collage', width: W, height: H, cols: a.cols || 2, rows: a.rows || 2, quality: a.quality || 86, cells: cells.map((c) => [c.src, c.mtimeMs, c.size, c.focus])});
       if (force || manifest[key]?.fp !== fp || !exists(outFile)) {
@@ -269,7 +584,12 @@ export async function runAssets(root, spec, flags = {}) {
       }
       manifest[key] = {out: `img/${outName}.jpg`, type: 'collage', fp, cells: cells.map((c) => ({...c.info, focus: c.focus}))};
     } else {
-      const {src, info} = await fetchOne(a, path.join(srcDir, key), spec, force, logLines, root);
+      const fetched = await fetchOne(a, path.join(srcDir, key), spec, force, logLines, root);
+      if (fetched.skip) {
+        manifest[key] = {...fetched.info, fallback: 'none', out: null};
+        continue;
+      }
+      const {src, info} = fetched;
       const st = fs.statSync(src);
       const focus = a.focus || [0.5, 0.5];
       const quality = a.quality || 86;

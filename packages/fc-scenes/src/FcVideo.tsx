@@ -3,7 +3,7 @@ import {AbsoluteFill, Audio, Easing, Sequence, interpolate, spring, staticFile, 
 import {THEME as T, activateTheme} from './themes/active';
 import {makeUI, pop} from './ui';
 import {SCENE_REGISTRY} from './scenes';
-import {H_SCENE_REGISTRY, HBackground, HTopBar, HCaptions} from './scenes-h';
+import {H_SCENE_REGISTRY, HBackground, HTopBar, HCaptions, HCamera} from './scenes-h';
 
 const {C, FONT, TITLE_FONT, MONO} = T;
 const ui = makeUI(T);
@@ -256,7 +256,7 @@ export const FcVideo: React.FC<{data?: any}> = ({data}) => {
   const capsBy = (id: string) => D.captions.filter((c: any) => c.beat === id);
 
   // ---- BGM：平滑压低/回升包络 ----
-  const bgm = D.bgm;
+  const bgm = D.bgm && D.bgm.file ? D.bgm : null;
   const bgmVol = (f: number): number => {
     if (!bgm) return 0;
     const t = f / fps;
@@ -309,14 +309,16 @@ export const FcVideo: React.FC<{data?: any}> = ({data}) => {
                 <EnterTransition kind={b.transition} frames={b.trFrames || 0} bg={C.bg}>
                   <HBackground f={frame} />
                   <div style={{position: 'absolute', inset: 0, zIndex: 2}}>
-                    <Comp b={b} caps={capsBy(b.id)} D={D} p={b.props || {}} />
+                    <HCamera dur={baseDur} seed={i}>
+                      <Comp b={b} caps={capsBy(b.id)} D={D} p={b.props || {}} />
+                    </HCamera>
                   </div>
                 </EnterTransition>
               </BeatShell>
             </Sequence>
           );
         })}
-        <HTopBar meta={meta} />
+        <HTopBar meta={meta} beats={beats} />
         <HCaptions D={D} />
         {audioNodes}
       </AbsoluteFill>

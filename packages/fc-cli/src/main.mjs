@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // FC Pipeline v2 统一入口（薄 CLI 层）：fc <cmd> <project> [--flags] [--json]
 // 所有业务逻辑在 fc-core / fc-spec / fc-templates；本文件只做参数解析、打印与退出码。
+import fs from 'node:fs';
+import path from 'node:path';
 import {parseArgs, log, warn, resolveProject} from '../../fc-core/pipeline/common.mjs';
 import {
   STAGES,
@@ -11,9 +13,33 @@ import {
   setupEnv,
   runStage,
   runProject,
+  bundleProject,
+  createFromArticle,
   runBatch,
   acceptProject,
   selftestProject,
+  addTopic,
+  listTopics,
+  pickTopic,
+  useTopic,
+  topicToBrief,
+  importTopics,
+  briefProject,
+  briefFromTopic,
+  parseBriefJson,
+  promptTemplate,
+  STRUCTURE_NAMES,
+  STRUCTURES,
+  recordMetrics,
+  weeklyReport,
+  abReport,
+  abPlan,
+  metricsOverview,
+  articleToBrief,
+  articleToProject,
+  writeBriefFile,
+  readArticleFile,
+  ARTICLE_DEFAULTS,
 } from '../../fc-core/src/api.mjs';
 import {SCENE_NAMES} from '../../fc-spec/src/index.mjs';
 import {specValidate, specMigrate, specSchema} from '../../fc-spec/src/commands.mjs';
@@ -40,6 +66,27 @@ const HELP = `fc / fcx — FC Pipeline v2（声明式 spec → 一条命令出�
   fc template list           列出 spec 数据模板
   fc template show <id>      打印模板详情（含 spec）
 
+  fc topic list [--status new|used|archived] [--structure <s>]   选题库列表（按热度+新鲜度打分排序）
+  fc topic add <标题|JSON> [--structure= --hook= --searchKeyword= --saveReason= --evidence= "证据｜来源" ...]
+  fc topic import <file|-> [--format csv|json] [--upsert]   批量导入选题（CSV/JSON）
+  fc topic pick [--structure= --tag= --minHeat=] [--includeUsed] [--asBrief]   按打分挑一个待做选题
+  fc topic use <id> <project>   标记选题已使用
+  fc brief <project> --from <brief.json|-> [--orientation=] [--template=] [--dry]
+  fc brief <project> --topic <id> [--structure= --title= --hook= --searchKeyword= --saveReason=] [--dry]
+                              brief → 合法 spec v2 写入 scripts/spec.json（工程不存在自动 fc new；旧 spec 备份 spec.bak.json）
+                              必填 evidence/saveReason/searchKeyword；多结构: ${STRUCTURE_NAMES.join('|')}
+  fc brief --prompt          打印给 LLM 用的分镜 brief 提示词模板（beats 自由分镜 + 场景目录 + 校验要求）
+  fc article --from <article.txt|-> [--out brief.json] [--project <dir>] [--orientation=vertical|horizontal]
+             [--model= --source= --title= --defaults=<json> --maxAttempts=3 --allowMedia] [--dry]
+                             文章 → LLM 生成分镜 brief（beats）→ 校验（scene/text/props + AI 声明 CTA）→ brief.json；
+                             给 --project 则顺手写 spec（工程不存在自动 fc new；默认存 <project>/scripts/brief.json）
+                             LLM: FC_ARTICLE_API_KEY/FC_ARTICLE_BASE_URL（缺省用 ANTHROPIC_AUTH_TOKEN/ANTHROPIC_BASE_URL）
+  fc create  <article.md|-> [--workspace=<dir>] [--id=project-001] [--out=output] [--work=projects]
+                             [--orientation=vertical|horizontal] [--model= --source= --title= --template=] [--force]
+                             一条命令自动出片：文章 → LLM 分镜+发布文案 → 配音 → 构建 → 渲染 → 封面 → QC → 交付包
+                             → <workspace>/output/<id>/{video.mp4,cover.png,script.md,subtitles.srt,publish.md,qc-report.json,manifest.json}
+  fc bundle  <p> [--bundleDir=<dir>]  把已出片工程打包成交付目录（不改视频；默认 <cwd>/output/<工程名>）
+
   fc assets  <p> [--force]   素材层：下载/缓存/裁图 + 许可清单（同一素材不重复下载）
   fc voice   <p> [--force] [--provider edge|qwen|doubao]
                              TTS + 自动响度归一化（文本/音色/语速变化才重做）
@@ -57,6 +104,12 @@ const HELP = `fc / fcx — FC Pipeline v2（声明式 spec → 一条命令出�
                              批量：list = ["/path/a", {"project":"/path/b","flags":{}}] 或 {projects:[...]}
                              每项目独立子进程 + 独立工程锁；失败隔离；--jobs 控制并发上限
                              批量前同质化预检 + 重复工程/重复交付文件预检
+  fc metrics record [<project>] --window=24h|3d|7d [--title= --template= --structure= --hook= --cover= --duration=]
+                     [--views= --retention= --completion= --likes= --comments= --favorites= --shares= --follows= --searchShare=]
+                     [--published= --variant=A --abType=hook|cover --note=]   录入发布后指标（写回 .state/metrics.json；同 id 覆盖）
+  fc metrics report [--days=7] [--window=7d]   周报：按模板/结构/hook/封面/时长聚合 + 头部/尾部片
+  fc metrics ab [hook|cover]                   A/B 变体报告（每组 ≥3 条给胜出建议）
+  fc metrics plan <project> [--out=]           生成 3 版 hook + 3 版封面方案 → out/ab-plan.json
   合规：spec.meta.disclosure = {marketing: true, ai: false} → 成片/封面常驻「含营销信息」「AI 生成」
 `;
 
@@ -125,6 +178,183 @@ function cmdTemplate(sub) {
   throw new Error('用法: fc template <list|show <id>>');
 }
 
+function cmdTopic(sub, flags) {
+  const sc = sub[0] || 'list';
+  if (sc === 'list') {
+    const topics = listTopics({status: flags.status, structure: flags.structure, tag: flags.tag, all: !!flags.all});
+    if (flags.json) return {topics};
+    if (!topics.length) console.log('选题库为空（fc topic add 或 fc topic import 添加）');
+    for (const t of topics) {
+      console.log(`${t.id.padEnd(18)} ${String(t.structure).padEnd(8)} ${String(t.status).padEnd(8)} heat=${String(t.heat).padEnd(4)} score=${String(t.score).padEnd(6)} ${t.title}${t.searchKeyword ? `  [搜:${t.searchKeyword}]` : ''}`);
+    }
+    return {topics};
+  }
+  if (sc === 'add') {
+    let input;
+    const first = sub[1];
+    if (first && String(first).trim().startsWith('{')) {
+      try {
+        input = JSON.parse(first);
+      } catch (e) {
+        throw new Error(`topic JSON 解析失败: ${e.message}`);
+      }
+    } else {
+      input = {title: sub.slice(1).join(' ').trim() || flags.title};
+      for (const k of ['id', 'structure', 'hook', 'audience', 'goal', 'painPoint', 'searchKeyword', 'saveReason', 'evidence', 'hotWord', 'heat', 'source', 'tags', 'note', 'orientation', 'status']) {
+        if (flags[k] !== undefined && flags[k] !== true) input[k] = flags[k];
+      }
+    }
+    const res = addTopic(input, {update: !!flags.upsert});
+    log(`${res.updated ? '已更新' : '已添加'}选题 ${res.topic.id}（${res.topic.structure} / ${res.topic.title}）`);
+    return res;
+  }
+  if (sc === 'import') {
+    const file = sub[1];
+    if (!file) throw new Error('用法: fc topic import <file|-> [--format csv|json] [--upsert]');
+    const text = file === '-' ? fs.readFileSync(0, 'utf8') : fs.readFileSync(path.resolve(file), 'utf8');
+    const format = flags.format || (file !== '-' && file.toLowerCase().endsWith('.csv') ? 'csv' : 'json');
+    const items = format === 'json' ? parseBriefJson(text) : text;
+    const res = importTopics(items, {format, upsert: !!flags.upsert});
+    log(`导入完成: 共 ${res.total} 条，新增 ${res.added}，更新 ${res.updated}，失败 ${res.errors.length}`);
+    res.errors.forEach((e) => warn(`第 ${e.index + 1} 行: ${e.error}`));
+    return res;
+  }
+  if (sc === 'pick') {
+    const topic = pickTopic({structure: flags.structure, tag: flags.tag, minHeat: flags.minHeat, includeUsed: !!flags.includeUsed});
+    if (!topic) {
+      warn('没有符合条件的可用选题（试试放宽 --structure / --includeUsed，或先 fc topic add）');
+      return {topic: null};
+    }
+    if (flags.asBrief) {
+      const brief = topicToBrief(topic);
+      console.log(JSON.stringify(brief, null, 2));
+      return {topic, brief};
+    }
+    if (!flags.json) {
+      console.log(`${topic.id}  ${topic.structure}  heat=${topic.heat}  score=${topic.score}`);
+      console.log(`  标题: ${topic.title}`);
+      if (topic.hook) console.log(`  钩子: ${typeof topic.hook === 'string' ? topic.hook : topic.hook.text || JSON.stringify(topic.hook)}`);
+      if (topic.searchKeyword) console.log(`  搜索词: ${topic.searchKeyword}`);
+      if (topic.saveReason) console.log(`  收藏理由: ${topic.saveReason}`);
+      if (topic.evidence?.length) console.log(`  证据: ${topic.evidence.map((e) => `${e.text}｜${e.source || '（缺来源）'}`).join('；')}`);
+      console.log(`  下一步: fc brief <project> --topic ${topic.id}`);
+    }
+    return {topic};
+  }
+  if (sc === 'use') {
+    const id = sub[1];
+    if (!id) throw new Error('用法: fc topic use <id> <project>');
+    const t = useTopic(id, {project: sub[2] ? path.resolve(sub[2]) : undefined});
+    log(`选题 ${t.id} 已标记 used（第 ${t.useCount} 次）`);
+    return {topic: t};
+  }
+  throw new Error('用法: fc topic <list|add|import|pick|use> ...');
+}
+
+async function cmdBrief(args, flags) {
+  if (flags.prompt) {
+    console.log(promptTemplate());
+    return {prompt: promptTemplate(), structures: STRUCTURE_NAMES};
+  }
+  if (!args[0]) throw new Error('用法: fc brief <project> (--from <brief.json|-> | --topic <id>) [--dry]；fc brief --prompt');
+  if (flags.topic && flags.from) throw new Error('不要同时传 --topic 和 --from');
+  if (!flags.topic && !flags.from) throw new Error('缺少 --from <brief.json|-> 或 --topic <id>（fc brief --prompt 可打印提示词模板）');
+  const projectDir = args[0];
+  const overrides = {};
+  for (const k of ['title', 'structure', 'hook', 'searchKeyword', 'saveReason', 'audience', 'goal', 'orientation']) {
+    if (flags[k] !== undefined && flags[k] !== true) overrides[k] = flags[k];
+  }
+  let res;
+  if (flags.topic) {
+    const {orientation, ...ov} = overrides;
+    res = await briefFromTopic(projectDir, String(flags.topic), {orientation: orientation || flags.orientation, template: flags.template, dry: !!flags.dry, overrides: ov});
+  } else {
+    let text;
+    if (flags.from === '-') text = fs.readFileSync(0, 'utf8');
+    else {
+      const file = path.resolve(String(flags.from));
+      if (!fs.existsSync(file)) throw new Error(`找不到 brief 文件: ${file}`);
+      text = fs.readFileSync(file, 'utf8');
+    }
+    const brief = {...parseBriefJson(text), ...overrides};
+    res = await briefProject(projectDir, brief, {orientation: flags.orientation, template: flags.template, dry: !!flags.dry});
+  }
+  if (res.dry) {
+    console.log(JSON.stringify(res.spec, null, 2));
+    return res;
+  }
+  log(`${res.created ? '已新建工程并写入' : '已写入'} spec: ${res.specFile}`);
+  log(`标题=${res.title} · 结构=${res.structure}(${STRUCTURES[res.structure]?.label || ''}) · 搜索词=${res.keyword} · beats: ${res.beats.join(' → ')}`);
+  if (res.backup) log(`旧 spec 已备份: ${res.backup}`);
+  if (res.topic) log(`选题 ${res.topic.id} 已标记 used`);
+  console.log(`  下一步: fc run ${res.dir}`);
+  return res;
+}
+
+async function cmdArticle(args, flags) {
+  if (!flags.from) throw new Error('用法: fc article --from <article.txt|-> [--out brief.json] [--project <dir>] [--orientation=] [--model=] [--source=] [--dry]');
+  const article = readArticleFile(String(flags.from));
+  if (!article.trim()) throw new Error(`文章内容为空: ${flags.from}`);
+  let defaults = {};
+  if (flags.defaults) {
+    const f = path.resolve(String(flags.defaults));
+    if (!fs.existsSync(f)) throw new Error(`找不到 defaults 文件: ${f}`);
+    defaults = JSON.parse(fs.readFileSync(f, 'utf8'));
+  }
+  const opts = {
+    orientation: flags.orientation ? String(flags.orientation) : undefined,
+    template: flags.template,
+    model: flags.model ? String(flags.model) : undefined,
+    source: flags.source !== undefined && flags.source !== true ? String(flags.source) : '',
+    title: flags.title !== undefined && flags.title !== true ? String(flags.title) : '',
+    defaults,
+    maxTokens: flags.maxTokens ? Number(flags.maxTokens) : undefined,
+    maxAttempts: flags.maxAttempts ? Number(flags.maxAttempts) : 3,
+    allowMedia: !!flags.allowMedia,
+    dry: !!flags.dry,
+    log: (m) => log(m),
+  };
+  const projectDir = flags.project && flags.project !== true ? String(flags.project) : null;
+  let res;
+  if (projectDir) res = await articleToProject(projectDir, article, opts);
+  else res = await articleToBrief(article, opts);
+
+  const outFile = flags.out && flags.out !== true ? String(flags.out) : projectDir ? path.join(path.resolve(projectDir), 'scripts', 'brief.json') : null;
+  const brief = res.brief;
+  if (outFile && !flags.dry) {
+    const abs = writeBriefFile(outFile, brief);
+    log(`brief 已写入: ${abs}`);
+  }
+  if (res.project?.dry) {
+    console.log(JSON.stringify(res.project.spec, null, 2));
+    return res;
+  }
+  if (!projectDir && !outFile) console.log(JSON.stringify(brief, null, 2));
+
+  log(`标题=${brief.title} · 结构=${brief.structure || 'opinion'}(${STRUCTURES[brief.structure || 'opinion']?.label || ''}) · 搜索词=${brief.searchKeyword}`);
+  log(`beats: ${(brief.beats || []).map((b) => `${b.scene}${b.id ? `(${b.id})` : ''}`).join(' → ')}`);
+  log(`model=${res.model} · 尝试=${res.attempts} 次${res.usage?.output_tokens ? ` · 输出 ${res.usage.output_tokens} tokens` : ''}`);
+  if (res.project && !res.project.dry) {
+    log(`spec 已写入: ${res.project.specFile}`);
+    if (res.project.backup) log(`旧 spec 已备份: ${res.project.backup}`);
+    console.log(`  下一步: fc run ${res.project.dir}`);
+  } else if (!projectDir) {
+    console.log(`  下一步: fc brief <project> --from ${outFile || 'brief.json'}`);
+  }
+  return res;
+}
+
+async function cmdCreate(args, flags) {
+  const article = args[0];
+  if (!article || article === true) throw new Error('用法: fc create <article.md|-> [--workspace=] [--id=project-001] [--orientation=] [--model=] [--template=] [--force]');
+  const res = await createFromArticle(article, flags, {logFn: (m) => log(m)});
+  log(`id=${res.id} · 标题=${res.title} · QC=${res.qcOk ? '通过' : '未通过'} · 用时 ${res.sec}s`);
+  log(`交付目录: ${res.outputDir}`);
+  for (const f of res.files) console.log(`  - ${f}`);
+  if (res.qcOk === false) process.exitCode = 1;
+  return res;
+}
+
 function printStatus(st) {
   console.log(`project: ${st.project}`);
   console.log(`kit:     ${st.kit.version} / ${st.kit.commit} / spec v${st.kit.specVersion}`);
@@ -138,6 +368,85 @@ function printStatus(st) {
 }
 
 let jsonOut = null;
+
+function printSummaryTable(title, rows, cols) {
+  if (!rows || !rows.length) return;
+  console.log(`  ${title}:`);
+  for (const r of rows) {
+    console.log(`    ${String(r.key).slice(0, 28).padEnd(28)} n=${r.count} 综合=${r.compositeScore} 留存=${r.fiveSecRetention} 完播=${r.completionRate} 收藏率=${r.favoriteRate} 搜索=${r.searchShare} 播放=${r.views}`);
+  }
+}
+
+function cmdMetrics(sub, flags) {
+  const action = sub[0] || 'report';
+  if (action === 'record') {
+    const project = sub[1] ? resolveProject(sub[1]) : undefined;
+    const alias = {retention: 'fiveSecRetention', completion: 'completionRate'};
+    let metrics = {};
+    if (flags.metrics) {
+      if (flags.metrics === true) throw new Error('--metrics 需要 JSON 字符串');
+      metrics = JSON.parse(String(flags.metrics));
+    }
+    for (const [k, v] of Object.entries(flags)) {
+      const mk = alias[k] || k;
+      if (['views', 'fiveSecRetention', 'completionRate', 'likes', 'comments', 'favorites', 'shares', 'follows', 'searchShare'].includes(mk) && v !== true && v !== undefined) metrics[mk] = v;
+    }
+    const input = {metrics};
+    if (project) input.project = project;
+    const map = {title: 'title', slug: 'slug', template: 'template', structure: 'structure', hook: 'hook', cover: 'cover', duration: 'durationSec', durationSec: 'durationSec', published: 'publishedAt', publishedAt: 'publishedAt', window: 'window', variant: 'variant', abType: 'abType', note: 'note', id: 'id'};
+    for (const [k, dst] of Object.entries(map)) {
+      if (flags[k] !== undefined && flags[k] !== true) input[dst] = flags[k];
+    }
+    const res = recordMetrics(input);
+    const e = res.entry;
+    console.log(`✔ 已录入 ${e.id}（${res.created ? '新增' : '更新'}）`);
+    console.log(`  ${e.title || '-'} · ${e.window} · 模板 ${e.template || '-'} · 结构 ${e.structure || '-'}${e.abType ? ` · ${e.abType}=${e.variant}` : ''}`);
+    console.log(`  播放 ${e.metrics.views} · 5s留存 ${(e.metrics.fiveSecRetention * 100).toFixed(1)}% · 完播 ${(e.metrics.completionRate * 100).toFixed(1)}% · 收藏率 ${(e.metrics.favoriteRate * 100).toFixed(1)}% · 搜索占比 ${(e.metrics.searchShare * 100).toFixed(1)}% · 综合分 ${e.metrics.compositeScore}`);
+    return res;
+  }
+  if (action === 'report') {
+    const days = flags.days !== undefined ? Number(flags.days) : 7;
+    const rep = weeklyReport({days, window: flags.window && flags.window !== true ? String(flags.window) : null});
+    console.log(`周报 ${rep.from.slice(0, 10)} → ${rep.to.slice(0, 10)}：${rep.count} 条（累计 ${rep.recordedTotal} 条）`);
+    printSummaryTable('按模板', rep.summaries.template);
+    printSummaryTable('按结构', rep.summaries.structure);
+    printSummaryTable('按时长', rep.summaries.duration);
+    printSummaryTable('按 hook 开头', rep.summaries.hook);
+    printSummaryTable('按封面', rep.summaries.cover);
+    if (rep.top.length) {
+      console.log('  最佳:');
+      for (const t of rep.top) console.log(`    ${t.title || t.id}  综合=${t.compositeScore} 播放=${t.metrics?.views}`);
+    }
+    if (rep.bottom.length) {
+      console.log('  待改进:');
+      for (const t of rep.bottom) console.log(`    ${t.title || t.id}  综合=${t.compositeScore} 播放=${t.metrics?.views}`);
+    }
+    return rep;
+  }
+  if (action === 'ab') {
+    const type = sub[1] || (flags.type && flags.type !== true ? String(flags.type) : 'hook');
+    const rep = abReport(type);
+    console.log(`A/B ${rep.type}：${rep.count} 条`);
+    for (const v of rep.variants) console.log(`  变体 ${v.variant}: n=${v.count} 综合=${v.compositeScore} 留存=${v.fiveSecRetention} 完播=${v.completionRate} 收藏率=${v.favoriteRate}`);
+    console.log(`  建议: ${rep.recommendation}`);
+    return rep;
+  }
+  if (action === 'plan') {
+    if (!sub[1]) throw new Error('用法: fc metrics plan <project> [--out=]');
+    const project = resolveProject(sub[1]);
+    const res = abPlan(project, {out: flags.out && flags.out !== true ? String(flags.out) : null});
+    console.log(`✔ A/B 方案已生成: ${res.file}`);
+    for (const [type, list] of Object.entries(res.plan.variants)) {
+      console.log(`  ${type}:`);
+      for (const v of list) console.log(`    ${v.id} [${v.label}] ${v.text || (v.lines || []).join(' / ')}`);
+    }
+    return res;
+  }
+  if (action === 'overview') {
+    return metricsOverview({days: flags.days !== undefined ? Number(flags.days) : 30});
+  }
+  throw new Error(`未知 metrics 子命令: ${action}（record|report|ab|plan|overview）`);
+}
 
 async function main() {
   const {_: args, flags} = parseArgs(process.argv.slice(2));
@@ -178,6 +487,12 @@ async function main() {
   }
   if (cmd === 'spec') return done(cmdSpec(args.slice(1), flags));
   if (cmd === 'template') return done(cmdTemplate(args.slice(1), flags));
+  if (cmd === 'topic') return done(cmdTopic(args.slice(1), flags));
+  if (cmd === 'brief') return done(await cmdBrief(args.slice(1), flags));
+  if (cmd === 'article') return done(await cmdArticle(args.slice(1), flags));
+  if (cmd === 'create') return done(await cmdCreate(args.slice(1), flags));
+  if (cmd === 'bundle') return done(await bundleProject(args[1], flags));
+  if (cmd === 'metrics') return done(cmdMetrics(args.slice(1), flags));
   if (cmd === 'batch') return done(await runBatch(args[1], flags));
   if (cmd === 'accept') {
     const rep = await acceptProject(args[1], flags);

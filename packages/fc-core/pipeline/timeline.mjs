@@ -6,6 +6,7 @@ import {exists, ffprobeDur, log, readJson, writeJson} from './common.mjs';
 import {hashInputs, atomicWriteJson, beginStage, completeStage, isStageFresh} from './state.mjs';
 import {DEFAULT_TRANSITIONS, ARTIFACT_VERSION, assertArtifact} from '../../fc-spec/src/index.mjs';
 import {imgRef} from './assets.mjs';
+import {matchVideoManifest} from './semantic.mjs';
 
 const isPunct = (c, prev = '', next = '') => {
   if (c === '.' && /[A-Za-z0-9]/.test(prev) && /[A-Za-z0-9]/.test(next)) return false;
@@ -194,17 +195,69 @@ function resolveSfxName(name) {
   return /\.(mp3|wav|m4a)$/i.test(name) ? `sfx/${name}` : `sfx/${name}.mp3`;
 }
 
-function resolveProps(spec, scene, props) {
-  const p = structuredClone(props || {});
-  if (scene === 'PointsImage') {
-    p.items = (p.items || []).map((it) => ({...it, img: imgRef(spec, it.img)}));
-  } else if (scene === 'HookText') {
-    if (p.image) p.image = imgRef(spec, p.image);
-  } else if (scene === 'Compare') {
-    if (p.left?.img) p.left.img = imgRef(spec, p.left.img);
-    if (p.right?.img) p.right.img = imgRef(spec, p.right.img);
+function loadVideoManifest(root) {
+  for (const f of [path.join(root, 'public', 'video_manifest.json'), path.join(root, 'public', 'video', 'manifest.json')]) {
+    if (exists(f)) return readJson(f, null);
   }
-  return p;
+  return null;
+}
+
+export function resolveBroll(root, spec, p, itemText) {
+  const out = {...p};
+  const rel = (v) => String(v || '').replace(/^\/+/, '');
+  const hasVideo = (v) => typeof v === 'string' && !v.startsWith('intent:') && exists(path.join(root, 'public', rel(v.startsWith('video/') ? v : `video/${v}`)));
+  if (!hasVideo(out.video)) {
+    const manifest = loadVideoManifest(root);
+    const text = [out.intent, out.title, out.sub, itemText, ...(Array.isArray(out.keywords) ? out.keywords : out.keywords ? [out.keywords] : [])].filter(Boolean).join(' ');
+    const hit = manifest ? matchVideoManifest(manifest, text, {threshold: out.threshold ?? 0.15, existsFn: (f) => { const r = rel(String(f)); return exists(path.join(root, 'public', r)) || exists(path.join(root, 'public', 'video', r)); }}) : null;
+    if (hit) {
+      const r = rel(hit.file);
+      out.video = exists(path.join(root, 'public', r)) ? r : `video/${r}`;
+      out._matched = {score: hit.score, title: hit.title || '', license: hit.license || ''};
+    } else {
+      // 无语义匹配的视频素材：宁可不配图 → 降级为代码图形（Quote）
+      const line = out.title || String(itemText || '').slice(0, 18) || '继续看';
+      return {
+        scene: 'Quote',
+        props: {
+          lines: [line],
+          ...(out.sub ? {source: out.sub} : {}),
+          size: [...line].length > 14 ? 64 : 92,
+          _degradedFrom: 'Broll',
+          _degradeReason: out.video ? '视频语义未匹配' : '无匹配视频素材',
+        },
+      };
+    }
+  }
+  return {scene: 'Broll', props: out};
+}
+
+export function resolveProps(root, spec, scene, props, item = {}) {
+  const p = structuredClone(props || {});
+  const manifest = readJson(path.join(root, 'public', 'img', 'manifest.json'), {});
+  if (scene === 'PointsImage') {
+    p.items = (p.items || []).map((it) => ({...it, img: it.img ? imgRef(spec, it.img, manifest) : null}));
+    if (p.items.some((it) => !it.img)) {
+      // 有配图语义未匹配 → 整 beat 降级为代码图形 Checklist（不混用缺图卡片）
+      return {
+        scene: 'Checklist',
+        props: {
+          heading: p.heading,
+          items: p.items.map((it) => ({t: it.t, d: it.d, kw: it.kw, hl: it.hl, ...(it.accent ? {accent: it.accent} : {})})),
+          _degradedFrom: 'PointsImage',
+          _degradeReason: '部分图片语义未匹配，降级 Checklist',
+        },
+      };
+    }
+  } else if (scene === 'HookText') {
+    if (p.image) p.image = imgRef(spec, p.image, manifest);
+  } else if (scene === 'Compare') {
+    if (p.left?.img) p.left.img = imgRef(spec, p.left.img, manifest);
+    if (p.right?.img) p.right.img = imgRef(spec, p.right.img, manifest);
+  } else if (scene === 'Broll') {
+    return resolveBroll(root, spec, p, item.text);
+  }
+  return {scene, props: p};
 }
 
 export function runBuild(root, spec, flags = {}) {
@@ -217,7 +270,9 @@ export function runBuild(root, spec, flags = {}) {
   const MAXCHARS = spec.captions?.maxChars ?? 13;
   const MAXLINES = spec.captions?.maxLines ?? 3;
   const TRF = flags.noTransitions ? 0 : T.trFrames ?? 8;
-  const emphasis = spec.captions?.emphasis || [];
+  const searchKw = spec.meta?.search?.keyword;
+  const searchHl = Array.isArray(spec.meta?.search?.highlights) ? spec.meta.search.highlights : spec.meta?.search?.highlights ? [spec.meta.search.highlights] : [];
+  const emphasis = [...new Set([...(spec.captions?.emphasis || []), ...(searchKw ? [searchKw] : []), ...searchHl].filter(Boolean))];
   const voStats = spec.beats.map((_, i) => {
     const n = i + 1;
     return ['mp3', 'words.json', 'spoken.txt'].map((ext) => {
@@ -251,6 +306,7 @@ export function runBuild(root, spec, flags = {}) {
     const voEnd = +(start + d).toFixed(3);
     const end = +(voEnd + GAP).toFixed(3);
     const transition = i === 0 ? 'none' : TRF > 0 ? item.transition || DEFAULT_TRANSITIONS[(i - 1) % DEFAULT_TRANSITIONS.length] : 'none';
+    const resolved = resolveProps(root, spec, item.scene, item.props, item);
     beats.push({
       id: item.id,
       n,
@@ -260,8 +316,8 @@ export function runBuild(root, spec, flags = {}) {
       end,
       text: item.text,
       dur: d,
-      scene: item.scene,
-      props: resolveProps(spec, item.scene, item.props),
+      scene: resolved.scene,
+      props: resolved.props,
       transition,
       trFrames: transition === 'none' ? 0 : TRF,
     });
@@ -332,7 +388,7 @@ export function runBuild(root, spec, flags = {}) {
 
   // ---- BGM 包络 ----
   let bgm = null;
-  if (A.bgm && A.bgm.file !== false) {
+  if (A.bgm && A.bgm.file !== false && A.bgm.file !== '') {
     bgm = {
       file: A.bgm.file || 'audio/bgm.m4a',
       speak: A.bgm.speak ?? 0.14,
@@ -356,7 +412,7 @@ export function runBuild(root, spec, flags = {}) {
     beats,
     captions,
     sfx,
-    bgm,
+    bgm: bgm || {},
   };
   assertArtifact(data);
   const prev = readJson(dataFile, null);

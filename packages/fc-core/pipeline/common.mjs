@@ -19,7 +19,7 @@ export const KIT_BIN = path.join(KIT, 'bin', 'fc.mjs');
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const BOOL_FLAGS = new Set(['force', 'frames', 'strict', 'noDeliver', 'noTransitions', 'help', 'allowKitMismatch', 'resume', 'repeat', 'list', 'noCache', 'json', 'write', 'allowSimilar', 'quiet', 'all', 'dryRun']);
+const BOOL_FLAGS = new Set(['force', 'frames', 'strict', 'noDeliver', 'noTransitions', 'help', 'allowKitMismatch', 'resume', 'repeat', 'list', 'noCache', 'json', 'write', 'allowSimilar', 'quiet', 'all', 'dryRun', 'dry', 'prompt', 'includeUsed', 'asBrief', 'upsert', 'allowMedia']);
 export function parseArgs(argv) {
   const _ = [];
   const flags = {};
@@ -31,7 +31,7 @@ export function parseArgs(argv) {
       else {
         const key = a.slice(2);
         const next = argv[k + 1];
-        if (!BOOL_FLAGS.has(key) && next !== undefined && !next.startsWith('-')) {
+        if (!BOOL_FLAGS.has(key) && next !== undefined && (!next.startsWith('-') || next === '-')) {
           flags[key] = next;
           k++;
         } else flags[key] = true;

@@ -5,6 +5,7 @@ import {AUTO_INFER, FALLBACK_SCENE, SCENE_BY_NAME} from './manifest.mjs';
 
 /** 规则名 → 纯函数；全部基于 props，可解释 */
 export const INFER_RULES = {
+  saveFields: (p) => Boolean(p.saveReason !== undefined || p.save || p.saveCard || p.series || p.reason && (p.keyword || p.sources)),
   leftRight: (p) => Boolean(p.left && p.right),
   statValue: (p) => p.value !== undefined && p.value !== null && p.value !== '' && !p.items && !p.titleLines,
   itemsImage: (p) => Array.isArray(p.items) && p.items.length > 0 && p.items.some((it) => it && it.img),

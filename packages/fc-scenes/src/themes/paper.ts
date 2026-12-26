@@ -9,6 +9,8 @@ export const C = {
   muted: 'rgba(22,18,13,.66)',
   dim: 'rgba(22,18,13,.40)',
   line: 'rgba(22,18,13,.14)',
+  lineSoft: 'rgba(22,18,13,.07)',
+  panel2: '#F1E7D2',
   panel: '#FFFDF6',
   yellow: '#FFD400',
   yellowDeep: '#FFB300',
