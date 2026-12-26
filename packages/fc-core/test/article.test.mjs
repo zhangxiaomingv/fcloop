@@ -22,7 +22,7 @@ const briefV = {
   beats: [
     {id: 'hook', scene: 'HookText', text: '三分钟做完一件事，你信吗？', props: {pills: ['实测'], titleLines: [{text: '三分钟', size: 132}, {text: '做完一件事', size: 132, hl: '三分钟'}]}},
     {id: 'points', scene: 'Checklist', text: '先列清单，一张纸写完；再动手，只做一件。', props: {heading: '两步走', items: [{t: '先列清单', d: '一张纸写完', kw: '先列清单'}, {t: '再动手', d: '只做一件事', kw: '再动手'}]}},
-    {id: 'cta', scene: 'Cta', text: '这条视频全程由 AI 生成。想学 AI 出片，关注我。', props: {pill: 'AI 出片', title: '想学 AI 出片，关注我', titleSize: 104, lines: [{t: '这条视频全程由 AI 生成', kw: 'AI 生成'}], button: '关注 FC引擎', flash: true}},
+    {id: 'cta', scene: 'Cta', text: '这条视频全程由 AI 生成。想学 AI 出片，关注我。', props: {pill: 'AI 出片', title: '想学 AI 出片，关注我', titleSize: 104, lines: [{t: '这条视频全程由 AI 生成', kw: 'AI 生成'}], button: '关注我', flash: true}},
   ],
 };
 
@@ -39,12 +39,13 @@ test('extractJson：纯 JSON / ```json 代码块 / 前后解释文字 / 不合�
   assert.throws(() => extractJson(''), /输出为空/);
 });
 
-test('applyArticleDefaults：合并固定项 + 关键词派生 footer + evidence 补 source + defaults 可覆盖', () => {
-  const raw = {title: 'T', searchKeyword: '虚拟类商品', evidence: ['无来源证据', {text: '缺来源', source: ''}, {text: '有来源', source: '已有'}], beats: briefV.beats};
+test('applyArticleDefaults：默认 brand 置空 + 忽略 LLM brand + evidence 补 source + defaults 可覆盖', () => {
+  const raw = {title: 'T', searchKeyword: '虚拟类商品', brand: {name: 'FC引擎', tagline: '自动化内容生产引擎'}, evidence: ['无来源证据', {text: '缺来源', source: ''}, {text: '有来源', source: '已有'}], beats: briefV.beats};
   const b = applyArticleDefaults(raw, {source: '知乎回答'});
-  assert.equal(b.brand.name, 'FC引擎');
-  assert.equal(b.brand.footer, '抖音搜索「虚拟类商品」');
-  assert.equal(b.cover.footerSub, '抖音搜索「虚拟类商品」');
+  assert.equal(b.brand.name, '');
+  assert.equal(b.brand.tagline, '');
+  assert.equal(b.brand.footer, '');
+  assert.equal(b.cover.footerSub, '');
   assert.equal(b.cover.footerB, '想学 AI 出片，关注我');
   assert.equal(b.voice, 'zh-CN-YunjianNeural');
   assert.equal(b.disclosure.ai, true);
@@ -58,6 +59,11 @@ test('applyArticleDefaults：合并固定项 + 关键词派生 footer + evidence
   assert.equal(b2.voice, 'zh-CN-YunxiNeural');
   assert.equal(b2.series.episode, 'S02E03');
   assert.equal(b2.orientation, 'horizontal');
+  // --defaults 显式给了品牌名时才派生「抖音搜索」落款
+  const b3 = applyArticleDefaults(raw, {source: '知乎回答', defaults: {brand: {name: '某品牌'}}});
+  assert.equal(b3.brand.name, '某品牌');
+  assert.equal(b3.brand.footer, '抖音搜索「虚拟类商品」');
+  assert.equal(b3.cover.footerSub, '抖音搜索「虚拟类商品」');
   assert.throws(() => applyArticleDefaults(null), /不是 JSON 对象/);
   assert.throws(() => applyArticleDefaults({}, {orientation: 'square'}), /未知 orientation/);
 });
@@ -110,7 +116,7 @@ test('callArticleLLM：缺凭据报明确错误；HTTP 失败带状态码', asyn
   }
 });
 
-test('articleToBrief：成功返回校验通过的 brief；请求带 prompt 与固定项合并', async () => {
+test('articleToBrief：成功返回校验通过的 brief；默认 vertical-doc 生成 meta.docreel；brand 为空', async () => {
   const calls = [];
   const fetchImpl = async (url, init) => {
     calls.push({url, init});
@@ -119,16 +125,38 @@ test('articleToBrief：成功返回校验通过的 brief；请求带 prompt 与�
   const res = await articleToBrief('这是一篇讲清单法的文章', {source: '某文', fetchImpl, defaults: {series: {episode: 'S02E01'}}});
   assert.equal(res.attempts, 1);
   assert.equal(res.model, 'mock-model');
-  assert.equal(res.brief.brand.footer, '抖音搜索「三分钟做完一件事」');
+  assert.equal(res.template, 'vertical-doc');
+  assert.equal(res.brief.brand.name, '');
+  assert.equal(res.brief.brand.footer, '');
   assert.equal(res.brief.series.episode, 'S02E01');
   assert.equal(calls.length, 1);
   assert.match(calls[0].url, /\/v1\/messages$/);
   const body = JSON.parse(calls[0].init.body);
   assert.ok(body.messages[0].content.includes('这是一篇讲清单法的文章'));
   assert.ok(body.messages[0].content.includes('文章 → 分镜 brief'));
+  assert.ok(body.messages[0].content.includes('【文档流 vertical-doc】'));
+  assert.ok(body.messages[0].content.includes('"docreel"'));
+  assert.ok(!body.messages[0].content.includes('FC引擎'));
   assert.equal(calls[0].init.headers['x-api-key'], process.env.FC_ARTICLE_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
-  const spec = briefToSpec(res.brief);
+  const spec = briefToSpec(res.brief, {orientation: res.brief.orientation, template: res.template});
   assert.deepEqual(spec.beats.map((b) => b.scene), ['HookText', 'Checklist', 'Cta', 'SaveCard']);
+  // 没给 docreel 时由 beats 确定性兜底
+  const dr = spec.meta.docreel;
+  assert.ok(Array.isArray(dr.shots) && dr.shots.length >= 3);
+  assert.deepEqual(dr.shots.map((s) => s.type), ['docTiles', 'docTerminal', 'docSave']);
+  assert.equal(dr.shots[0].from, '@hook');
+  assert.equal(dr.shots[0].to, '@points');
+  assert.equal(dr.shots[1].from, '@points');
+  assert.equal(dr.shots[1].to, '@cta');
+  const save = dr.shots[dr.shots.length - 1];
+  assert.equal(save.from, '@cta');
+  assert.equal(save.to, '@end+0.5');
+  assert.equal(save.props.brand, null);
+  assert.deepEqual(Object.keys(dr.chapters), ['hook', 'points', 'cta', 'save']);
+  assert.ok(!/FC\s*引擎/.test(JSON.stringify(spec)));
+  assert.equal(spec.meta.brand.name, '');
+  assert.equal(spec.meta.deliverName, '三分钟做完一件事');
+  assert.ok(!spec.meta.deliver.file.startsWith('FC引擎'));
 });
 
 test('articleToBrief：--title 强制覆盖 title 和 search.title', async () => {
@@ -166,11 +194,101 @@ test('articleToBrief：多次不通过抛最后错误', async () => {
   );
 });
 
-test('articleToProject：dry 产出合法 spec（不落盘）', async () => {
+test('articleToProject：dry 产出合法 spec（不落盘，默认 vertical-doc + 空 brand）', async () => {
   const fetchImpl = async () => mockRes(JSON.stringify(briefV));
   const res = await articleToProject(null, '文章', {fetchImpl, dry: true});
   assert.equal(res.project.ok, true);
   assert.equal(res.project.dry, true);
+  assert.equal(res.template, 'vertical-doc');
   assert.deepEqual(res.project.beats, ['HookText', 'Checklist', 'Cta', 'SaveCard']);
+  assert.equal(res.project.spec.meta.brand.name, '');
   assert.equal(res.project.spec.meta.brand.name, ARTICLE_DEFAULTS.brand.name);
+  assert.ok(Array.isArray(res.project.spec.meta.docreel.shots) && res.project.spec.meta.docreel.shots.length);
+  assert.equal(res.project.spec.meta.docreel.shots.at(-1).props.brand, null);
+});
+
+test('articleToBrief：LLM 返回 docreel 时归一化（补默认、去品牌字眼、强制 brand null）', async () => {
+  const raw = {
+    ...briefV,
+    docreel: {
+      chapters: {hook: '01 / 开场'},
+      shots: [
+        {type: 'docTiles', from: '@hook', to: '@points', props: {tiles: [{label: '清单'}, {label: '动手'}]}},
+        {type: 'docTerminal', from: '@points', to: '@cta', props: {title: '两步走 [[g|FC引擎]]', cmd: '$ fc create article.md', lines: [{text: '先列清单'}], stages: []}},
+        {type: 'docSave', props: {headline: '想学 AI 出片', big: '关注 FC引擎', brand: {name: 'FC引擎', tagline: '自动化内容生产引擎'}}},
+      ],
+    },
+  };
+  const fetchImpl = async () => mockRes(JSON.stringify(raw));
+  const res = await articleToBrief('文章', {fetchImpl});
+  assert.equal(res.attempts, 1);
+  const spec = briefToSpec(res.brief, {orientation: 'vertical', template: res.template});
+  const dr = spec.meta.docreel;
+  assert.deepEqual(dr.shots.map((s) => s.type), ['docTiles', 'docTerminal', 'docSave']);
+  const tiles = dr.shots[0].props.tiles;
+  assert.equal(tiles.length, 2);
+  assert.ok(tiles.every((t) => Array.from(t.label).length <= 3));
+  assert.deepEqual([tiles[0].left, tiles[0].top, tiles[0].color], [60, 270, '#FEA5FE']);
+  assert.deepEqual([tiles[1].left, tiles[1].top, tiles[1].color], [560, 270, '#95AAFE']);
+  assert.equal(tiles[0].at, 0.3);
+  assert.equal(tiles[1].at, 0.75);
+  assert.ok(!/FC\s*引擎/.test(JSON.stringify(dr)));
+  assert.ok(dr.shots[1].props.stages.length >= 1);
+  const save = dr.shots[2];
+  assert.equal(save.from, '@cta');
+  assert.equal(save.to, '@end+0.5');
+  assert.equal(save.props.brand, null);
+  assert.ok(Array.isArray(save.props.files) && save.props.files.length >= 1);
+  assert.equal(dr.chapters.hook, '01 / 开场');
+  assert.equal(dr.chapters.points, '02 / 要点');
+  assert.equal(dr.chapters.save, '04 / 收藏关注');
+});
+
+test('articleToBrief：docreel 用 docStage 或坏锚点时带错误重试，第二次通过', async () => {
+  const bad = {...briefV, docreel: {shots: [{type: 'docStage', from: '@hook', to: '@cta', props: {img: 'img/x.png'}}]}};
+  const badAnchor = {...briefV, docreel: {shots: [
+    {type: 'docTiles', from: '@hook', to: '@points', props: {tiles: [{label: '清单'}]}},
+    {type: 'docTerminal', from: '@nope', to: '@cta', props: {cmd: '$ fc create article.md', lines: [], stages: [{label: '拆', at: 0.1}]}},
+  ]}};
+  const seen = [];
+  const fetchImpl = async (url, init) => {
+    const body = JSON.parse(init.body);
+    seen.push(body.messages[0].content);
+    if (seen.length === 1) return mockRes(JSON.stringify(bad));
+    if (seen.length === 2) return mockRes(JSON.stringify(badAnchor));
+    return mockRes(JSON.stringify(briefV));
+  };
+  const res = await articleToBrief('文章', {fetchImpl, maxAttempts: 3});
+  assert.equal(res.attempts, 3);
+  assert.match(seen[1], /上一次输出没有通过校验/);
+  assert.match(seen[1], /不能用 docStage/);
+  assert.match(seen[2], /锚点引用了不存在的 beat "nope"/);
+});
+
+test('articleToBrief：horizontal 默认不套 vertical-doc；显式 vertical-doc + horizontal 直接报错', async () => {
+  let called = 0;
+  await assert.rejects(
+    () => articleToBrief('文章', {orientation: 'horizontal', template: 'vertical-doc', fetchImpl: async () => { called++; throw new Error('不应调用 LLM'); }}),
+    /只支持竖屏/,
+  );
+  assert.equal(called, 0);
+  const briefH = {
+    title: '三分钟做完一件事',
+    orientation: 'horizontal',
+    evidence: [{text: '一张纸写完清单，实测 3 分钟', source: '个人实测 2026-12'}],
+    saveReason: '照着清单做，三分钟搞定',
+    searchKeyword: '三分钟做完一件事',
+    cover: {lines: [{text: '三分钟做完一件事', size: 104}]},
+    beats: [
+      {id: 'h', scene: 'HTitle', text: '三分钟做完一件事，你信吗？', props: {lines: [{text: '三分钟做完一件事', size: 120}]}},
+      {id: 'cta', scene: 'HCta', text: '这条视频全程由 AI 生成。想学 AI 出片，关注我。', props: {kicker: 'AI 出片', lines: [{text: '想学 AI 出片，关注我'}], button: '关注我'}},
+    ],
+  };
+  const fetchImpl = async () => mockRes(JSON.stringify(briefH));
+  const res = await articleToBrief('文章', {orientation: 'horizontal', fetchImpl});
+  assert.equal(res.template, '');
+  const spec = briefToSpec(res.brief, {orientation: 'horizontal', template: res.template});
+  assert.equal(spec.meta.docreel, undefined);
+  assert.equal(spec.meta.brand.name, '');
+  assert.equal(spec.timing.width, 1920);
 });

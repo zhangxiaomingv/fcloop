@@ -262,7 +262,7 @@ function buildBeats(brief, orientation, specMeta, evidence) {
   const points = normPoints(brief.points);
   const quote = normQuote(brief.quote);
   const cta = normCta(brief.cta);
-  const brandName = specMeta.brand?.name || 'FC引擎';
+  const brandName = String(specMeta.brand?.name || '').trim();
   const beats = [];
 
   if (orientation === 'horizontal') {
@@ -323,11 +323,11 @@ function buildBeats(brief, orientation, specMeta, evidence) {
       beats.push({
         id: 'cta',
         scene: 'HCta',
-        text: brief.ctaText || [cta.title, ...cta.lines.map((l) => l.t)].filter(Boolean).join('。') || `关注${brandName}，获取更多内容。`,
+        text: brief.ctaText || [cta.title, ...cta.lines.map((l) => l.t)].filter(Boolean).join('。') || (brandName ? `关注${brandName}，获取更多内容。` : '关注我，获取更多内容。'),
         props: {
           kicker: cta.pill || '关注',
           lines: lines.map((l) => ({text: l.t})),
-          button: cta.button || `关注 ${brandName}`,
+          button: cta.button || (brandName ? `关注 ${brandName}` : '关注我'),
           ...(cta.sub ? {sub: cta.sub} : {}),
         },
         transition: 'fade',
@@ -428,18 +428,392 @@ function buildBeats(brief, orientation, specMeta, evidence) {
     beats.push({
       id: 'cta',
       scene: 'Cta',
-      text: brief.ctaText || [cta.title, ...cta.lines.map((l) => l.t)].filter(Boolean).join('。') || `关注${brandName}，获取更多内容。`,
+      text: brief.ctaText || [cta.title, ...cta.lines.map((l) => l.t)].filter(Boolean).join('。') || (brandName ? `关注${brandName}，获取更多内容。` : '关注我，获取更多内容。'),
       props: {
         pill: cta.pill || '关注',
-        title: cta.title || `关注 ${brandName}`,
+        title: cta.title || (brandName ? `关注 ${brandName}` : '关注我'),
         ...(lines.length ? {lines} : {}),
-        button: cta.button || `关注 ${brandName}`,
+        button: cta.button || (brandName ? `关注 ${brandName}` : '关注我'),
         ...(cta.flash !== undefined ? {flash: cta.flash} : {}),
       },
       transition: 'fade',
     });
   }
   return ensureSaveLast(beats, orientation, brief, specMeta, evidence);
+}
+
+/* ================= 文档流（vertical-doc / meta.docreel） ================= */
+
+const DOCREEL_TYPES = new Set(['docTiles', 'docQuote', 'docStat', 'docTerminal', 'docSave']);
+const DOCREEL_COLORS = ['#FEA5FE', '#95AAFE', '#00C3FF', '#FFD166'];
+const DOCREEL_SCENE_CHAPTER = {
+  HookText: '开场', Checklist: '要点', StatNumber: '数据', Quote: '金句', Compare: '对比',
+  Chapter: '章节', Recap: '回顾', Cta: '行动', SaveCard: '收藏关注',
+  HTitle: '开场', HPoints: '要点', HCode: '拆解', HChart: '数据', HQuote: '金句', HCta: '行动', HSaveCard: '收藏关注',
+};
+const DOCREEL_SAVE_FILES = [
+  {name: 'video.mp4', sub: '成片 · 1080×1920', color: '#00C3FF'},
+  {name: 'cover.png', sub: '封面（已拼进片头）', color: '#FEA5FE'},
+  {name: 'script.md', sub: '分镜脚本', color: '#95AAFE'},
+  {name: 'subtitles.srt', sub: '字幕时间轴', color: '#FFD166'},
+  {name: 'publish.md', sub: '发布文案 · 话题', color: '#35C838'},
+  {name: 'qc-report.json', sub: '质检报告', color: '#8BE6FF'},
+];
+
+function docreelPad2(n) { return String(n).padStart(2, '0'); }
+function docreelNoBrand(s) {
+  if (typeof s !== 'string') return s;
+  return s.replace(/\s*FC\s*引擎\s*/gi, '').replace(/[ \t]{2,}/g, ' ').trim();
+}
+function docreelSanitize(v) {
+  if (typeof v === 'string') return docreelNoBrand(v);
+  if (Array.isArray(v)) return v.map(docreelSanitize);
+  if (v && typeof v === 'object') {
+    const out = {};
+    for (const [k, val] of Object.entries(v)) out[k] = docreelSanitize(val);
+    return out;
+  }
+  return v;
+}
+function docreelSavePropsDefault() {
+  return {
+    headline: '想学 [[g|AI]] 出片', headlineAt: 0.1,
+    big: '[[g|关注我]]', bigAt: 1.53,
+    label: '这条视频的全部交付物 · 全程 AI 生成', labelAt: 0.23,
+    filesAt: 0.3, fileGap: 0.13,
+    files: DOCREEL_SAVE_FILES.map((f) => ({...f})),
+    follow: '关注我', followAt: 1.53,
+    saveBtn: '先收藏这一条', saveAt: 2.16,
+    brand: null, brandAt: 1.68,
+  };
+}
+function docreelIsSave(b) { return b && (b.scene === 'SaveCard' || b.scene === 'HSaveCard'); }
+function docreelSplitBeats(beats) {
+  const all = Array.isArray(beats) ? beats.filter((b) => b && typeof b === 'object' && b.id) : [];
+  const nonSave = all.filter((b) => !docreelIsSave(b));
+  const save = all.find(docreelIsSave) || null;
+  return {all, nonSave, save};
+}
+function docreelDefaultChapters(beats) {
+  const {all} = docreelSplitBeats(beats);
+  const chapters = {};
+  all.forEach((b, i) => {
+    chapters[b.id] = `${docreelPad2(i + 1)} / ${DOCREEL_SCENE_CHAPTER[b.scene] || '内容'}`;
+  });
+  return chapters;
+}
+function docreelShortLabel(s, max = 3) {
+  const t = docreelNoBrand(String(s ?? ''))
+    .replace(/^[\s#*\-•·、，,。.!！?？"'“”‘’()（）【】\[\]]+/, '')
+    .replace(/^第[一二三四五六七八九十\d]+[，,、.．:：\s]*/, '')
+    .replace(/[，,。.!！?？:：；;].*$/, '')
+    .trim();
+  return Array.from(t).slice(0, max).join('') || '要点';
+}
+function docreelShortSentence(s, max = 18) {
+  const t = docreelNoBrand(String(s || '').replace(/\s+/g, ' ').trim());
+  return Array.from(t).slice(0, max).join('');
+}
+function docreelTilePos(j) {
+  return [j % 2 === 0 ? 60 : 560, 270 + Math.floor(j / 2) * 380];
+}
+function docreelDefaultTiles(nonSave) {
+  const labels = [];
+  const push = (s) => {
+    const l = docreelShortLabel(s);
+    if (l && l !== '要点' && !labels.includes(l)) labels.push(l);
+  };
+  for (const b of nonSave.slice(1)) {
+    if (labels.length >= 4) break;
+    const p = b.props && typeof b.props === 'object' ? b.props : {};
+    if (Array.isArray(p.items)) for (const it of p.items) {
+      if (labels.length >= 4) break;
+      if (it) push(typeof it === 'string' ? it : it.t || it.title || '');
+    }
+    if (labels.length < 4 && (p.heading || p.title)) push(p.heading || p.title);
+  }
+  if (labels.length < 2) {
+    for (const b of nonSave) { if (labels.length >= 2) break; push(b.props?.heading || b.props?.title || b.text || ''); }
+  }
+  for (const f of ['拆解', '结论', '行动', '要点']) { if (labels.length >= 2) break; if (!labels.includes(f)) labels.push(f); }
+  return labels.slice(0, 4).map((label, j) => {
+    const [left, top] = docreelTilePos(j);
+    return {num: docreelPad2(j + 1), label, at: +(0.3 + j * 0.45).toFixed(2), left, top, color: DOCREEL_COLORS[j % DOCREEL_COLORS.length]};
+  });
+}
+function docreelQuoteProps(b) {
+  const p = b.props && typeof b.props === 'object' ? b.props : {};
+  const lines = Array.isArray(p.lines) ? p.lines.map((l) => (typeof l === 'string' ? l : l?.text || l?.t || '')).filter(Boolean) : [];
+  let line1 = lines[0] || '';
+  let line2hl = lines[1] || '';
+  if (!line1) {
+    const parts = String(b.text || '').split(/[，,。.!！?？；;\n]/).map((s) => s.trim()).filter(Boolean);
+    line1 = parts[0] || b.text || '';
+    line2hl = parts[1] || line1;
+  }
+  line1 = Array.from(docreelNoBrand(line1)).slice(0, 12).join('');
+  let line2pre = p.line2pre;
+  if (line2pre === undefined) {
+    const m = String(line2hl).match(/^(所以[，,]?|但是[，,]?|其实[，,]?|因为[，,]?)/);
+    if (m) { line2pre = m[1]; line2hl = String(line2hl).slice(m[1].length); }
+    else line2pre = '';
+  }
+  const line2At = 1.3;
+  const hl = Array.from(docreelNoBrand(String(line2hl || ''))).slice(0, 12).join('') || line1;
+  return {
+    line1, line1At: 0.1, barAt: 0.5, barW: 760,
+    line2pre, line2At, line2hl: hl,
+    markAt: +(line2At + 0.25).toFixed(2),
+    ...(p.source || p.by ? {attr: `— ${docreelNoBrand(String(p.source || p.by))}`, attrAt: 1.8} : {}),
+  };
+}
+function docreelStatProps(b, nonSave) {
+  const p = b.props && typeof b.props === 'object' ? b.props : {};
+  let value = p.value;
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    const m = String(b.text || '').match(/(\d+(?:\.\d+)?)/);
+    value = m ? Number(m[1]) : nonSave.length;
+  }
+  const sub = docreelNoBrand(p.sub || '') || docreelShortSentence(b.text, 18);
+  const lines = String(b.text || '').split(/[。；;\n]/).map((s) => s.trim()).filter(Boolean);
+  const footnote = docreelNoBrand(p.footnote || lines[lines.length - 1] || '');
+  return {
+    label: docreelNoBrand(p.label || 'DATA · 原文数据'),
+    value,
+    suffix: p.suffix ?? '',
+    countAt: 0.25, countDur: 1.0, pulseAt: 1.6,
+    sub,
+    barsAt: 0.4,
+    bars: Array.isArray(p.bars) && p.bars.length
+      ? p.bars.map((x) => ({...x, label: docreelNoBrand(x?.label)}))
+      : [{label: '此前', display: '1×'}, {label: '现在', grow: true}],
+    ...(footnote ? {footnote: Array.from(footnote).slice(0, 26).join('')} : {}),
+  };
+}
+function docreelTerminalProps(b, brief) {
+  const p = b.props && typeof b.props === 'object' ? b.props : {};
+  const heading = docreelNoBrand(p.heading || p.title || '拆解要点');
+  let lines = [];
+  if (Array.isArray(p.items) && p.items.length) {
+    lines = p.items.slice(0, 5).map((it) => {
+      if (typeof it === 'string') return it;
+      const t = it?.t || it?.title || '';
+      const d = it?.d || it?.desc || '';
+      return d ? `${t}：${d}` : t;
+    });
+  } else if (Array.isArray(p.lines) && p.lines.length) {
+    lines = p.lines.map((l) => (typeof l === 'string' ? l : l?.text || l?.t || '')).filter(Boolean);
+  } else {
+    lines = String(b.text || '').split(/[。！？；;\n]/).map((s) => s.trim()).filter((s) => s.length >= 4);
+  }
+  lines = lines.map((s) => docreelShortSentence(s, 30)).filter(Boolean).slice(0, 5);
+  if (!lines.length) lines = [docreelShortSentence(b.text || brief.title || '文章拆解', 30)];
+  const stages = Array.isArray(p.items) && p.items.length
+    ? p.items.slice(0, 5).map((it, j, arr) => ({
+        label: docreelShortLabel(typeof it === 'string' ? it : it?.t || it?.title || `步骤${j + 1}`, 6),
+        at: +(0.15 + j * 0.55).toFixed(2),
+        ...(j === arr.length - 1 ? {hot: true} : {}),
+      }))
+    : [{label: '读原文', at: 0.15}, {label: '抓要点', at: 1.0, hot: true}];
+  return {
+    title: heading,
+    windowTitle: 'article.md — 拆解',
+    cmd: p.cmd || '$ fc create article.md',
+    cmdAt: 0.15, cmdDur: 0.55,
+    lines: lines.map((text, j) => ({at: +(0.75 + j * 0.42).toFixed(2), text})),
+    stages,
+  };
+}
+
+/** 根据 beats 生成一套确定性的 meta.docreel（LLM 没给 docreel 时兜底，保证文章链路一定走文档流） */
+export function docreelFromBeats(beats, brief = {}) {
+  const {all, nonSave} = docreelSplitBeats(beats);
+  if (nonSave.length < 2) throw new Error('docreel: beats 至少需要开场 + Cta 两个正片镜头');
+  const first = nonSave[0];
+  const cta = nonSave[nonSave.length - 1];
+  const middle = nonSave.slice(1);
+  const shots = [{
+    type: 'docTiles',
+    from: `@${first.id}`,
+    to: `@${middle[0].id}`,
+    fadeIn: 0.1, fadeOut: 0.08,
+    props: {tiles: docreelDefaultTiles(nonSave)},
+  }];
+  for (let i = 0; i < middle.length; i++) {
+    const b = middle[i];
+    if (b.id === cta.id) break;
+    const nextId = middle[i + 1]?.id || cta.id;
+    const from = `@${b.id}`;
+    const to = `@${nextId}`;
+    if (b.scene === 'Quote' || (Array.isArray(b.props?.lines) && b.props.lines.length && b.scene !== 'Cta')) {
+      shots.push({type: 'docQuote', from, to, fadeIn: 0.08, fadeOut: 0.08, props: docreelQuoteProps(b)});
+    } else if (b.scene === 'StatNumber' || typeof b.props?.value === 'number') {
+      shots.push({type: 'docStat', from, to, fadeIn: 0.08, fadeOut: 0.08, props: docreelStatProps(b, nonSave)});
+    } else {
+      shots.push({type: 'docTerminal', from, to, fadeIn: 0.08, fadeOut: 0.08, props: docreelTerminalProps(b, brief)});
+    }
+  }
+  shots.push({
+    type: 'docSave',
+    from: `@${cta.id}`,
+    to: '@end+0.5',
+    fadeIn: 0.08, fadeOut: 0,
+    props: docreelSavePropsDefault(),
+  });
+  return {chapters: docreelDefaultChapters(all), shots};
+}
+
+function docreelNormalizeTiles(props) {
+  const p = {...props};
+  if (!Array.isArray(p.tiles)) return p;
+  p.tiles = p.tiles.map((t, j) => {
+    const o = t && typeof t === 'object' ? {...t} : {label: String(t ?? '')};
+    const [dl, dt] = docreelTilePos(j);
+    return {
+      ...o,
+      num: String(o.num ?? docreelPad2(j + 1)),
+      label: docreelShortLabel(o.label || '要点', 3),
+      at: o.at ?? +(0.3 + j * 0.45).toFixed(2),
+      left: Number.isFinite(o.left) ? o.left : dl,
+      top: Number.isFinite(o.top) ? o.top : dt,
+      color: typeof o.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(o.color) ? o.color : DOCREEL_COLORS[j % DOCREEL_COLORS.length],
+    };
+  });
+  return p;
+}
+function docreelNormalizeQuote(props) {
+  const p = {...props};
+  p.line1At = p.line1At ?? 0.1;
+  p.barAt = p.barAt ?? 0.5;
+  if (!Number.isFinite(p.barW)) p.barW = 760;
+  p.line2pre = p.line2pre ?? '';
+  p.line2At = p.line2At ?? 1.3;
+  p.markAt = p.markAt ?? (typeof p.line2At === 'number' ? +(p.line2At + 0.25).toFixed(2) : 1.55);
+  if (p.attr !== undefined && p.attrAt === undefined) p.attrAt = typeof p.line2At === 'number' ? +(p.line2At + 0.5).toFixed(2) : 1.8;
+  return p;
+}
+function docreelNormalizeStat(props) {
+  const p = {...props};
+  p.value = typeof p.value === 'number' ? p.value : Number(p.value);
+  if (!Number.isFinite(p.value)) p.value = 0;
+  p.suffix = p.suffix ?? '';
+  p.countAt = p.countAt ?? 0.25;
+  p.countDur = p.countDur ?? 1.0;
+  p.pulseAt = p.pulseAt ?? 1.6;
+  p.barsAt = p.barsAt ?? 0.4;
+  if (Array.isArray(p.bars)) {
+    p.bars = p.bars.map((b) => {
+      const o = b && typeof b === 'object' ? {...b} : {label: String(b ?? '')};
+      if (o.grow === undefined && o.display === undefined) o.display = '1×';
+      return o;
+    });
+  }
+  return p;
+}
+function docreelNormalizeTerminal(props) {
+  const p = {...props};
+  if (typeof p.title !== 'string' || !p.title.trim()) p.title = '拆解要点';
+  if (typeof p.windowTitle !== 'string' || !p.windowTitle.trim()) p.windowTitle = 'article.md — 拆解';
+  if (typeof p.cmd !== 'string' || !p.cmd.trim()) p.cmd = '$ fc create article.md';
+  p.cmdAt = p.cmdAt ?? 0.15;
+  p.cmdDur = p.cmdDur ?? 0.55;
+  if (!Array.isArray(p.lines)) p.lines = [];
+  p.lines = p.lines.map((l, j) => {
+    if (typeof l === 'string') return {at: +(0.75 + j * 0.42).toFixed(2), text: l};
+    const o = l && typeof l === 'object' ? {...l} : {text: String(l ?? '')};
+    o.at = o.at ?? +(0.75 + j * 0.42).toFixed(2);
+    if (typeof o.text !== 'string') o.text = String(o.text ?? '');
+    return o;
+  }).filter((l) => l.text.trim());
+  if (!Array.isArray(p.stages) || !p.stages.length) {
+    p.stages = [{label: '读原文', at: 0.15}, {label: '抓要点', at: 1.0, hot: true}];
+  } else {
+    p.stages = p.stages.map((s, j) => {
+      if (typeof s === 'string') return {label: s, at: +(0.15 + j * 0.55).toFixed(2)};
+      const o = s && typeof s === 'object' ? {...s} : {label: String(s ?? '')};
+      o.at = o.at ?? +(0.15 + j * 0.55).toFixed(2);
+      if (typeof o.label !== 'string' || !o.label.trim()) o.label = `步骤${j + 1}`;
+      return o;
+    });
+  }
+  return p;
+}
+
+/** 归一化 LLM 给的 docreel：补齐默认 props/时间、固定 docSave 在最后、清掉品牌字眼；不合法直接抛错让重试 */
+export function normalizeDocReel(input, beats, brief = {}, {template = ''} = {}) {
+  const {all, nonSave} = docreelSplitBeats(beats);
+  if (nonSave.length < 2) throw new Error('docreel: beats 至少需要开场 + Cta 两个正片 beat（SaveCard 自动附加，不用写进 beats）');
+  if (input === undefined || input === null) return docreelFromBeats(beats, brief);
+  if (typeof input !== 'object' || Array.isArray(input)) throw new Error('brief.docreel 必须是对象 {chapters?, shots:[...]}');
+  const src = docreelSanitize(input);
+  const first = nonSave[0];
+  const cta = nonSave[nonSave.length - 1];
+  const chapters = {...docreelDefaultChapters(all)};
+  if (src.chapters && typeof src.chapters === 'object' && !Array.isArray(src.chapters)) {
+    for (const [k, v] of Object.entries(src.chapters)) {
+      if (all.some((b) => b.id === k) && typeof v === 'string' && v.trim()) chapters[k] = v.trim();
+    }
+  }
+  const shotsIn = Array.isArray(src.shots) ? src.shots : [];
+  if (!shotsIn.length) throw new Error('brief.docreel.shots 必须是非空数组');
+  const shots = [];
+  let saveIn = null;
+  for (const s of shotsIn) {
+    if (!s || typeof s !== 'object' || Array.isArray(s)) throw new Error('brief.docreel.shots 每项必须是 {type, from, to, props}');
+    if (s.type === 'docStage') throw new Error('brief.docreel: 文章链路没有截图素材，不能用 docStage（只用 docTiles / docQuote / docStat / docTerminal / docSave）');
+    if (s.type === 'docSave') { saveIn = s; continue; }
+    if (!DOCREEL_TYPES.has(s.type)) throw new Error(`brief.docreel: 未知镜头类型 "${s.type}"，可选: docTiles, docQuote, docStat, docTerminal, docSave`);
+    const rawProps = s.props && typeof s.props === 'object' && !Array.isArray(s.props) ? {...s.props} : {};
+    let props;
+    if (s.type === 'docTiles') props = docreelNormalizeTiles(rawProps);
+    else if (s.type === 'docQuote') props = docreelNormalizeQuote(rawProps);
+    else if (s.type === 'docStat') props = docreelNormalizeStat(rawProps);
+    else props = docreelNormalizeTerminal(rawProps);
+    shots.push({
+      type: s.type,
+      from: s.from,
+      to: s.to,
+      fadeIn: typeof s.fadeIn === 'number' && s.fadeIn >= 0 ? s.fadeIn : 0.08,
+      fadeOut: typeof s.fadeOut === 'number' && s.fadeOut >= 0 ? s.fadeOut : 0.08,
+      props,
+    });
+  }
+  if (shots.length < 2) throw new Error('brief.docreel.shots 除 docSave 外至少需要 2 个镜头（开场 + 至少一个中段）');
+  // 首尾锚点固定：从第一个正片 beat 开始，到 Cta beat 结束；缺失的 from/to 用相邻镜头衔接
+  shots[0].from = `@${first.id}`;
+  shots[shots.length - 1].to = `@${cta.id}`;
+  for (let i = 1; i < shots.length; i++) if (shots[i].from == null || shots[i].from === '') shots[i].from = shots[i - 1].to ?? null;
+  for (let i = shots.length - 2; i >= 0; i--) if (shots[i].to == null || shots[i].to === '') shots[i].to = shots[i + 1].from ?? null;
+  for (const s of shots) {
+    if (s.from == null) s.from = `@${first.id}`;
+    if (s.to == null) s.to = `@${cta.id}`;
+  }
+  const defaults = docreelSavePropsDefault();
+  const saveRaw = saveIn && saveIn.props && typeof saveIn.props === 'object' && !Array.isArray(saveIn.props) ? saveIn.props : {};
+  const saveProps = {...defaults, ...saveRaw, brand: null};
+  if (!Array.isArray(saveProps.files) || !saveProps.files.length) saveProps.files = defaults.files;
+  saveProps.files = saveProps.files.map((f, j) => {
+    if (typeof f === 'string') return {name: docreelNoBrand(f), sub: '', color: DOCREEL_COLORS[j % DOCREEL_COLORS.length]};
+    const o = f && typeof f === 'object' ? {...f} : {};
+    return {...o, name: docreelNoBrand(String(o.name || `file-${j + 1}`)), sub: docreelNoBrand(String(o.sub || ''))};
+  });
+  saveProps.headline = docreelNoBrand(String(saveProps.headline || '')) || defaults.headline;
+  saveProps.big = docreelNoBrand(String(saveProps.big || '')) || defaults.big;
+  saveProps.label = docreelNoBrand(String(saveProps.label ?? defaults.label));
+  saveProps.follow = docreelNoBrand(String(saveProps.follow ?? defaults.follow));
+  saveProps.saveBtn = docreelNoBrand(String(saveProps.saveBtn ?? defaults.saveBtn));
+  for (const k of ['headlineAt', 'bigAt', 'labelAt', 'filesAt', 'fileGap', 'followAt', 'saveAt', 'brandAt']) {
+    if (saveProps[k] === undefined) saveProps[k] = defaults[k];
+  }
+  shots.push({
+    type: 'docSave',
+    from: `@${cta.id}`,
+    to: '@end+0.5',
+    fadeIn: typeof saveIn?.fadeIn === 'number' && saveIn.fadeIn >= 0 ? saveIn.fadeIn : 0.08,
+    fadeOut: 0,
+    props: saveProps,
+  });
+  return {chapters, shots};
 }
 
 /**
@@ -449,12 +823,16 @@ function buildBeats(brief, orientation, specMeta, evidence) {
  *       theme / slug / audience/style/goal / brand / voice / rate / search / series / save /
  *       hook / points / quote / stat / chart / compare / myth/truth / theirs/rebuttal / cta / beats / disclosure
  */
-export function briefToSpec(brief, {orientation} = {}) {
+export function briefToSpec(brief, {orientation, template} = {}) {
   if (!brief || typeof brief !== 'object' || Array.isArray(brief)) throw new Error('brief 必须是 JSON 对象');
   if (!brief.title || typeof brief.title !== 'string') throw new Error('brief 缺少 title');
   const ori = orientation || brief.orientation || 'vertical';
   const conf = ORIENTATIONS[ori];
   if (!conf) throw new Error(`未知 orientation "${ori}"，可选: ${Object.keys(ORIENTATIONS).join(', ')}`);
+  const tpl = template === true ? '' : String(template || '').trim();
+  const wantDocReel = tpl === 'vertical-doc' || brief.docreel !== undefined;
+  if (tpl === 'vertical-doc' && ori !== 'vertical') throw new Error('模板 vertical-doc 只支持竖屏（orientation=vertical）');
+  if (wantDocReel && ori !== 'vertical') throw new Error('meta.docreel 只支持竖屏（横屏请用 H* 场景）');
   const structure = brief.structure || brief.meta?.structure || 'opinion';
   if (!STRUCTURES[structure]) throw new Error(`未知 structure "${structure}"，可选: ${STRUCTURE_NAMES.join(', ')}`);
   const evidence = normEvidence(brief.evidence ?? brief.sources);
@@ -470,9 +848,11 @@ export function briefToSpec(brief, {orientation} = {}) {
   const series = normSeries(brief, title);
   const brandIn = brief.brand && typeof brief.brand === 'object' ? brief.brand : {};
   const base = defaultSpec();
-  const brand = {...base.meta.brand, ...brandIn};
+  const mergedBrand = {...base.meta.brand, ...brandIn};
+  // brand.name 为空时不继承 defaultSpec 里的 FC引擎 默认品牌
+  const brand = String(mergedBrand.name || '').trim() ? mergedBrand : {name: '', tagline: brandIn.tagline || '', footer: brandIn.footer || ''};
   const theme = brief.theme || conf.theme;
-  const deliverName = brief.deliverName || `FC引擎_${title}`;
+  const deliverName = brief.deliverName || title;
   const coverLines = brief.cover?.lines?.length
     ? brief.cover.lines
     : [{text: searchTitle, size: ori === 'horizontal' ? 120 : 150, ...(searchTitle.includes(kw) ? {hl: kw} : {})}];
@@ -481,7 +861,7 @@ export function briefToSpec(brief, {orientation} = {}) {
     slug,
     deliverName,
     category: brief.category || conf.category,
-    tag: brief.tag || brand.name || 'FC引擎',
+    tag: brief.tag || brand.name || STRUCTURES[structure].label,
     brand,
     voice: brief.voice || base.meta.voice,
     rate: brief.rate || base.meta.rate,
@@ -495,12 +875,14 @@ export function briefToSpec(brief, {orientation} = {}) {
       ...base.meta.cover,
       title: searchTitle,
       lines: coverLines,
+      // 没填品牌时不要继承 defaultSpec 里的「抖音搜索「FC引擎」」落款
+      ...(String(brand.name || '').trim() ? {} : {footerSub: ''}),
       ...(brief.cover || {}),
     },
     deliver: {
       dir: brief.deliver?.dir || '~/桌面/video',
-      file: brief.deliver?.file || `FC引擎_${title}_${conf.suffix}.mp4`,
-      cover: brief.deliver?.cover || `FC引擎_${title}_${conf.suffix}_封面.png`,
+      file: brief.deliver?.file || `${title}_${conf.suffix}.mp4`,
+      cover: brief.deliver?.cover || `${title}_${conf.suffix}_封面.png`,
     },
     intent: intentFromBrief(brief, ori),
     ...(brief.ttsProvider ? {ttsProvider: brief.ttsProvider} : {}),
@@ -509,6 +891,7 @@ export function briefToSpec(brief, {orientation} = {}) {
   specMeta.cover.title = searchTitle;
 
   const beats = buildBeats(brief, ori, specMeta, evidence);
+  if (wantDocReel) specMeta.docreel = normalizeDocReel(brief.docreel, beats, brief, {template: tpl});
   const captionIn = brief.captions && typeof brief.captions === 'object' ? brief.captions : {};
   const captions = {...captionIn, emphasis: [...new Set([...(Array.isArray(captionIn.emphasis) ? captionIn.emphasis : []), kw])]};
   const raw = {
@@ -544,13 +927,13 @@ const SCENE_GUIDE = {
   Recap: '回顾页（网格总结）：{heading:"回顾", items:[{t:"要点", d:"解释"}]}',
   PointsImage: '全幅图片逐图切镜（图片须已在工程 public/ 下）：{heading:"标题", items:[{img:"img/a.jpg", t:"标题", d:"解释", pos:"50% 50%"}]}',
   Broll: '视频素材当背景（工程 public/ 下 mp4）：{video:"video/fc-intro.mp4", title:"叠字", hl:"高亮", sub:"副句"}',
-  Cta: '结尾行动号召：{pill:"小标签", title:"想学 AI 出片，关注我", titleSize:104, lines:[{t:"补充口播/字幕", kw:"高亮词"}], button:"关注 FC引擎", flash:true}（title 默认 124px，超过 8 个汉字请给 titleSize 96-108）',
+  Cta: '结尾行动号召：{pill:"小标签", title:"想学 AI 出片，关注我", titleSize:104, lines:[{t:"补充口播/字幕", kw:"高亮词"}], button:"关注我", flash:true}（title 默认 124px，超过 8 个汉字请给 titleSize 96-108）',
   HTitle: '横屏片头：{index:"01", tag:"标签", lines:[{text:"第一行",size:120},{text:"第二行",hl:"高亮"}], sub:"副句"}',
   HPoints: '横屏要点：{kicker:"观点", title:"标题", items:[{tag:"01", title:"要点", desc:"解释"}]}',
   HCode: '横屏代码：{file:"a.mjs", lang:"js", lines:["代码行"], highlight:[1,2]}',
   HChart: '横屏条形图：{kicker:"数据", title:"标题", bars:[{label:"A", value:10},{label:"B", value:20}], source:"来源"}',
   HQuote: '横屏金句：{lines:[{text:"第一行",size:84},{text:"第二行",size:84}], by:"出处"}',
-  HCta: '横屏结尾：{kicker:"关注", lines:[{text:"行动号召"}], button:"关注 FC引擎"}',
+  HCta: '横屏结尾：{kicker:"关注", lines:[{text:"行动号召"}], button:"关注我"}',
 };
 function sceneCatalog(orientation) {
   return SCENES.filter((s) => s.orientation === orientation)
@@ -563,7 +946,7 @@ function sceneCatalog(orientation) {
 export function promptTemplate() {
   const vertical = sceneCatalog('vertical');
   const horizontal = sceneCatalog('horizontal');
-  return `你是 FC 引擎的 brief 生成器：把一篇文章/素材拆成可直接出片的「分镜 beats」。只输出一个 JSON 对象（不要 markdown 代码块），必须通过 fc-brain 的 brief 校验：
+  return `你是短视频分镜 brief 生成器：把一篇文章/素材拆成可直接出片的「分镜 beats」。只输出一个 JSON 对象（不要 markdown 代码块），必须通过 fc-brain 的 brief 校验：
 {
   "title": "作品标题（必填；尽量含目标搜索词）",
   "orientation": "vertical | horizontal（默认 vertical）",
@@ -612,7 +995,7 @@ ${horizontal}
     {"id": "hook", "scene": "HookText", "text": "三分钟做完一件事，你信吗？", "props": {"pills": ["实测"], "titleLines": [{"text": "三分钟", "size": 132}, {"text": "做完一件事", "hl": "三分钟", "size": 132}]}, "transition": "fade"},
     {"id": "points", "scene": "Checklist", "text": "先列清单，一张纸写完；再动手，只做一件。", "props": {"heading": "两步走", "items": [{"t": "先列清单", "d": "一张纸写完", "kw": "先列清单"}, {"t": "再动手", "d": "只做一件事", "kw": "再动手"}]}, "transition": "push-left"},
     {"id": "quote", "scene": "Quote", "text": "慢就是快，少即是多。", "props": {"lines": ["慢就是快", "少即是多"], "source": "老话"}, "transition": "zoom"},
-    {"id": "cta", "scene": "Cta", "text": "这条视频由 AI 生成。想学 AI 出片，关注我。", "props": {"pill": "AI 出片", "title": "想学 AI 出片，关注我", "titleSize": 104, "lines": [{"t": "这条视频由 AI 生成", "kw": "AI 生成"}], "button": "关注 FC引擎", "flash": true}, "transition": "fade"}
+    {"id": "cta", "scene": "Cta", "text": "这条视频由 AI 生成。想学 AI 出片，关注我。", "props": {"pill": "AI 出片", "title": "想学 AI 出片，关注我", "titleSize": 104, "lines": [{"t": "这条视频由 AI 生成", "kw": "AI 生成"}], "button": "关注我", "flash": true}, "transition": "fade"}
   ]
 }
 
@@ -622,15 +1005,16 @@ ${horizontal}
 
 
 /** 文章 → 分镜 brief 的完整 LLM 提示词：在分镜模板后追加文章任务约定（固定 metadata、AI 声明 CTA、只输出 JSON） */
-export function articlePromptTemplate({article, orientation = 'vertical', source = '', title = ''} = {}) {
+export function articlePromptTemplate({article, orientation = 'vertical', source = '', title = '', template = ''} = {}) {
   const text = String(article || '').trim();
   if (!text) throw new Error('articlePromptTemplate: 文章内容为空');
   const ori = orientation === 'horizontal' ? 'horizontal' : 'vertical';
   const isH = ori === 'horizontal';
+  const isDocReel = !isH && template === 'vertical-doc';
   const ctaScene = isH ? 'HCta' : 'Cta';
   const ctaProps = isH
-    ? '{kicker:"AI 出片", lines:[{text:"这条视频全程由 AI 生成"},{text:"想学 AI 出片，关注我"}], button:"关注 FC引擎"}'
-    : '{pill:"AI 出片", title:"想学 AI 出片，关注我", titleSize:104, lines:[{t:"这条视频全程由 AI 生成", kw:"AI 生成"}], button:"关注 FC引擎", flash:true}';
+    ? '{kicker:"AI 出片", lines:[{text:"这条视频全程由 AI 生成"},{text:"想学 AI 出片，关注我"}], button:"关注我"}'
+    : '{pill:"AI 出片", title:"想学 AI 出片，关注我", titleSize:104, lines:[{t:"这条视频全程由 AI 生成", kw:"AI 生成"}], button:"关注我", flash:true}';
   return `${promptTemplate()}
 
 ========================================
@@ -639,11 +1023,23 @@ ${title ? `- 作品标题指定为: ${title}（引擎会强制采用，必须原
 - 搜索词是搜索流量入口，QC 会按连续子串原样检查：① title 必须原样包含 searchKeyword，并带一个差异化角度/后缀（别只写「搜索词：主题」，例如「搜索词：主题凭什么赚钱」），避免与同题旧片重名；② 第一个 beat 的 text 口播（或 props 里的 title/sub/titleLines/lines 大字）必须原样、连续出现 searchKeyword，不能拆开或改写（比如 searchKeyword 是「A的B」就不能拆成「A」+「B」或写成「A的都是什么B」）；③ cover.lines 第一行必须原样包含 searchKeyword；④ captions.emphasis 必须包含 searchKeyword 或含它的词。
 - 文章里的事实/数字/观点只能来自原文，不要编；evidence 2-4 条（别超过 4 条，收藏终卡要排版），每条 {text, source}；text 每条 ≤ 50 字，source 要短（≤ 18 字，形如「作者 · 平台 · 日期」，不要带书名号/长标题/括号）；${source ? `source 优先用 "${source}"；` : ''}原文没写的来源不要编。
 - saveReason：一句话 15-25 字（收藏理由，收藏终卡上排版空间有限，别写 30 字以上）。
-- 不要输出 hook / points / quote / stat / compare / chart / cta 等旧字段；只写 beats。
+- 不要输出 hook / points / quote / stat / compare / chart / cta 等旧字段；只写 beats${isDocReel ? ' 和顶层 docreel' : ''}。
 - 不要输出 brand / voice / rate / disclosure / series / cover.footerA / cover.footerB / cover.footerSub（引擎固定合并）。
 - 不要用 Broll / PointsImage / HCode 场景（工程里没有素材）。
 - 总共 4-7 个 beats，每个口播 20-60 字，全片口播 180-260 字（约 40-60 秒，别写长）；口播稿口语化、一句一个意思；高亮词必须是 text 里出现过的词。
 - 最后一个 beat 必须是 ${ctaScene}：text 必须明示「这条视频全程由 AI 生成」并引导「想学 AI 出片，关注我」；props 用 ${ctaProps}。
+${isDocReel ? `- 【文档流 vertical-doc】必须在顶层输出 "docreel": {"chapters": {beatId: "01 / 章节名", ...}, "shots": [...]}，引擎把它渲染成画面（meta.docreel）；shots 缺失或形状不对会校验失败重试（chapters 可省，引擎自动补）。
+  - 镜头类型只用 docTiles / docQuote / docStat / docTerminal / docSave（不要 docStage：文章没有截图素材）。
+  - from/to 时间用锚点：写 "@beatId"（该 beat 开始）或 "@beatId.end" 或 "@end" ±偏移（如 "@end+0.5"）；beatId 必须是你在 beats 里写出的 id（SaveCard 自动追加，id 为 "save"，不要写进 beats）。
+  - 镜头按顺序首尾相接覆盖全片：第一个 from = "@第一个beatId"，最后一个非 docSave 镜头 to = "@最后一个 Cta beatId"；docSave 固定放最后，from = "@Cta beatId"，to = "@end+0.5"。
+  - 每个镜头 {type, from, to, fadeIn:0.08, fadeOut:0.08, props}；props 内的 at / *At 是镜头内相对秒数（从 0 开始的数字），不要写锚点。
+  - 除 docSave 外至少 2 个镜头；推荐分工：开场 beat → docTiles；观点/金句 → docQuote；步骤/拆解 → docTerminal；关键数字 → docStat；最后一个 Cta beat → docSave。
+  - docTiles: {tiles:[{num:"01", label:"2-3个汉字", at:0.3}, ...]}，2-4 个；left/top/color 可省（引擎补四宫格与配色）。
+  - docQuote: {line1:"第一行（≤10字）", line1At:0.1, barAt:0.5, barW:760, line2pre:"所以，", line2At:1.3, line2hl:"高亮词（≤8字）", markAt:1.55, attr:"— 出处", attrAt:1.8}。
+  - docStat: {label:"DATA · 标签", value:45, suffix:"%", countAt:0.25, countDur:1, pulseAt:1.6, sub:"一句解读", barsAt:0.4, bars:[{label:"此前", display:"1×"}, {label:"现在", grow:true}], footnote:"数据来自原文"}；value 必须是原文数字，不编。
+  - docTerminal: {title:"拆解要点", windowTitle:"article.md — 拆解", cmd:"$ fc create article.md", cmdAt:0.15, cmdDur:0.55, lines:[{at:0.75, text:"要点"}], stages:[{label:"读原文", at:0.15}, {label:"抓要点", at:1.0, hot:true}]}；stages 至少 1 项。
+  - docSave: props 写 {"headline":"想学 [[g|AI]] 出片", "big":"[[g|关注我]]", "label":"这条视频的全部交付物 · 全程 AI 生成", "follow":"关注我", "saveBtn":"先收藏这一条", "brand":null}；files 可省（引擎补交付物清单），brand 必须 null。
+  - 全部文案不要出现任何品牌名称或营销字样（只写通用引导：关注我 / 先收藏这一条）。` : ''}
 - cover.lines 三行：第一行大标题（size 104 左右，必须原样包含 searchKeyword）、第二行主打词（size 170 左右，带 hl）、第三行副行（size 58 左右）。
 - publish（发布文案，单独出 publish.md）：{"titles": [标题, 可再给 1-2 个备选，第一个必须与 title 完全相同], "description": "80-150 字发布文案，必须含 searchKeyword 并明示 AI 生成", "hashtags": ["#话题1", ... 4-8 个，每个 # 开头不含空格，必含 #搜索词 与 #AI出片], "pinnedComment": "置顶评论一句，引导收藏/关注"}。文案只能基于原文与 brief 事实，不要编数据；不要出现网址、微信/二维码/私信领、绝对化用语（最/第一/顶级/唯一/100%/稳赚等）。
 - 合规：不要出现「最/最优/最佳/顶级/绝对/100%/国家级」等绝对化用语，「第一/首个」也尽量避开。

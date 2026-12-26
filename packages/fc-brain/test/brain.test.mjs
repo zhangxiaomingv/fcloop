@@ -27,7 +27,7 @@ const briefV = {
   hook: {text: '三分钟做完一件事，你信吗？', sub: '看完就会', subKw: '看完'},
   points: [{t: '先列清单', d: '一张纸写完', kw: '清单'}, '再动手'],
   quote: {lines: ['慢就是快', '少即是多'], by: '老话'},
-  cta: {title: '关注我，下期见', button: '关注 FC引擎'},
+  cta: {title: '关注我，下期见', button: '关注我'},
 };
 
 const briefH = {
@@ -41,7 +41,7 @@ const briefH = {
   points: [{t: '写 spec', d: '声明式'}, {t: '跑流水线', d: '一条命令'}],
   quote: {lines: ['自动化不是魔法', '是把重复的事标准化'], by: 'FC'},
   chart: {title: '耗时对比', source: '实测', bars: [{label: '手工', value: 120}, {label: 'FC', value: 8}]},
-  cta: {title: '关注 FC引擎', button: '立即关注', pill: '关注'},
+  cta: {title: '关注我，下期见', button: '关注我', pill: '关注'},
 };
 
 test('竖屏 brief → 合法 spec v2（钩子/清单/金句/Cta/收藏终卡，meta.search/save/series）', () => {
@@ -280,4 +280,65 @@ test('articlePromptTemplate：文章任务约束（原样嵌入文章、只输�
   const h = articlePromptTemplate({article: 'x', orientation: 'horizontal'});
   assert.ok(h.includes('最后一个 beat 必须是 HCta') && h.includes('orientation 固定为 "horizontal"'));
   assert.throws(() => articlePromptTemplate({article: '   '}), /文章内容为空/);
+});
+
+test('briefToSpec + vertical-doc：即使 brief 没给 docreel 也生成 meta.docreel.shots；brand 为空无 FC引擎', () => {
+  const spec = briefToSpec({...briefV, brand: {name: ''}}, {orientation: 'vertical', template: 'vertical-doc'});
+  const dr = spec.meta.docreel;
+  assert.ok(Array.isArray(dr.shots) && dr.shots.length >= 3);
+  assert.equal(dr.shots[0].type, 'docTiles');
+  assert.equal(dr.shots[0].from, '@hook');
+  assert.equal(dr.shots[0].to, '@points');
+  const save = dr.shots.at(-1);
+  assert.equal(save.type, 'docSave');
+  assert.equal(save.from, '@cta');
+  assert.equal(save.to, '@end+0.5');
+  assert.equal(save.props.brand, null);
+  assert.ok(!/FC\s*引擎/.test(JSON.stringify(spec)));
+  assert.doesNotThrow(() => validateSpec(spec));
+  // 未指定模板时保持旧行为，不出 docreel
+  const plain = briefToSpec(briefV);
+  assert.equal(plain.meta.docreel, undefined);
+});
+
+test('briefToSpec + vertical-doc：归一化 LLM docreel 并校验锚点/类型', () => {
+  const withReel = {
+    ...briefV,
+    docreel: {
+      shots: [
+        {type: 'docTiles', from: '@hook', to: '@points', props: {tiles: [{label: '先列清单'}, {label: '再动手'}, {label: '复盘'}]}},
+        {type: 'docQuote', from: '@points', to: '@quote', props: {line1: '慢就是快', line2hl: '少即是多'}},
+        {type: 'docStat', from: '@quote', to: '@cta', props: {countAt: 0.2, barsAt: 0.4, bars: [{label: '手工', value: 120}, {label: 'AI', value: 8}]}},
+      ],
+    },
+  };
+  const spec = briefToSpec(withReel, {orientation: 'vertical', template: 'vertical-doc'});
+  const dr = spec.meta.docreel;
+  assert.deepEqual(dr.shots.map((s) => s.type), ['docTiles', 'docQuote', 'docStat', 'docSave']);
+  assert.deepEqual(dr.shots[2].props.bars.map((b) => b.label), ['手工', 'AI']);
+  assert.equal(dr.chapters.points, '02 / 要点');
+  assert.equal(dr.shots.at(-1).props.brand, null);
+  assert.doesNotThrow(() => validateSpec(spec));
+
+  // 横屏套 vertical-doc 直接拒绝
+  assert.throws(() => briefToSpec(briefH, {orientation: 'horizontal', template: 'vertical-doc'}), /只支持竖屏/);
+  // 未知/禁止的镜头类型
+  assert.throws(() => briefToSpec({...briefV, docreel: {shots: [{type: 'docStage', from: '@hook', to: '@cta', props: {img: 'a.png'}}]}}, {orientation: 'vertical', template: 'vertical-doc'}), /docStage/);
+  // 坏锚点
+  assert.throws(() => briefToSpec({...briefV, docreel: {shots: [
+    {type: 'docTiles', from: '@hook', to: '@points', props: {tiles: [{label: '甲'}, {label: '乙'}]}},
+    {type: 'docTerminal', from: '@ghost', to: '@cta', props: {cmd: '$ fc create article.md', stages: [{label: '读', at: 0.1}]}},
+  ]}}, {orientation: 'vertical', template: 'vertical-doc'}), /ghost/);
+});
+
+test('articlePromptTemplate + vertical-doc：提示词要求 docreel 且无 FC引擎；默认 prompt 也无 FC引擎', () => {
+  const p = articlePromptTemplate({article: '文章正文', template: 'vertical-doc'});
+  assert.ok(p.includes('【文档流 vertical-doc】') && p.includes('docreel'));
+  assert.ok(p.includes('docTiles') && p.includes('docTerminal') && p.includes('docSave'));
+  assert.ok(p.includes('只写 beats 和顶层 docreel'));
+  assert.ok(!/FC\s*引擎/.test(p));
+  assert.ok(!/FC\s*引擎/.test(promptTemplate()));
+  const plain = articlePromptTemplate({article: '文章正文'});
+  assert.ok(!plain.includes('【文档流 vertical-doc】'));
+  assert.ok(!/FC\s*引擎/.test(plain));
 });

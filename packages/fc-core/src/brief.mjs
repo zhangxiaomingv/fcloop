@@ -11,7 +11,7 @@ import {getTopic, topicToBrief, useTopic} from './topics.mjs';
  * 先在内存里完整校验 brief 并生成 spec，失败不落盘
  */
 export async function briefProject(projectDir, brief, {orientation, template, dry = false} = {}) {
-  const spec = briefToSpec(brief, {orientation});
+  const spec = briefToSpec(brief, {orientation, template});
   if (dry) {
     return {ok: true, dry: true, spec, dir: projectDir ? path.resolve(projectDir) : null, beats: spec.beats.map((b) => b.scene)};
   }

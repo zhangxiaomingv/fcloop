@@ -10,12 +10,12 @@ export const ARTICLE_DEFAULTS = {
   orientation: 'vertical',
   theme: 'dark',
   style: '观点拆解 · 口播',
-  brand: {name: 'FC引擎', tagline: '自动化内容生产引擎'},
+  brand: {name: '', tagline: '', footer: ''},
   voice: 'zh-CN-YunjianNeural',
   rate: '+12%',
   disclosure: {marketing: true, ai: true},
   series: {name: '文章变视频 · AI 实验', episode: 'S01E01', next: '再拿一篇文章，全交给 AI', collection: 'AI 出片实验'},
-  cover: {footerA: 'AI 全流程出片 ——', footerB: '想学 AI 出片，关注我'},
+  cover: {footerA: 'AI 全流程出片 ——', footerB: '想学 AI 出片，关注我', footerSub: ''},
   captions: {emphasis: ['AI']},
 };
 
@@ -161,15 +161,18 @@ export function applyArticleDefaults(raw, {orientation, defaults = {}, source = 
   const brief = {...raw, orientation: ori};
   brief.theme = brief.theme || d.theme;
   brief.style = brief.style || d.style;
-  brief.brand = {...d.brand, ...(raw.brand || {})};
+  brief.brand = {...(d.brand || {})};
   brief.voice = raw.voice || d.voice;
   brief.rate = raw.rate || d.rate;
   brief.disclosure = {...(d.disclosure || {}), ...(raw.disclosure || {})};
   brief.series = {...(d.series || {}), ...(raw.series || {})};
   const kw = String(brief.searchKeyword || '').trim();
-  if (!brief.brand.footer && kw) brief.brand.footer = `抖音搜索「${kw}」`;
   brief.cover = {...(d.cover || {}), ...(raw.cover || {})};
-  if (!brief.cover.footerSub && kw) brief.cover.footerSub = `抖音搜索「${kw}」`;
+  // 品牌为空时不再派生「抖音搜索」落款（避免空品牌仍带品牌营销尾巴）；显式给了品牌或用 --defaults 配了才派生
+  if (brief.brand.name) {
+    if (!brief.brand.footer && kw) brief.brand.footer = `抖音搜索「${kw}」`;
+    if (!brief.cover.footerSub && kw) brief.cover.footerSub = `抖音搜索「${kw}」`;
+  }
   const baseEm = Array.isArray(d.captions?.emphasis) ? d.captions.emphasis : [];
   const rawEm = Array.isArray(raw.captions?.emphasis) ? raw.captions.emphasis : [];
   brief.captions = {...(d.captions || {}), ...(raw.captions || {}), emphasis: [...new Set([...baseEm, ...rawEm])]};
@@ -249,7 +252,13 @@ export async function articleToBrief(article, opts = {}) {
     log: logFn = () => {},
     fetchImpl = fetch,
   } = opts;
-  const basePrompt = articlePromptTemplate({article: text, orientation: orientation || 'vertical', source, title});
+  const d = {...ARTICLE_DEFAULTS, ...defaults};
+  const ori = orientation || d.orientation || 'vertical';
+  if (!['vertical', 'horizontal'].includes(ori)) throw new Error(`未知 orientation "${ori}"，可选: vertical, horizontal`);
+  const tplGiven = opts.template === true ? '' : String(opts.template || '').trim();
+  const template = tplGiven || (ori === 'vertical' ? 'vertical-doc' : '');
+  if (template === 'vertical-doc' && ori !== 'vertical') throw new Error('模板 vertical-doc 只支持竖屏（文章直出请用 vertical，或去掉 --template）');
+  const basePrompt = articlePromptTemplate({article: text, orientation: ori, source, title, template});
   let prompt = basePrompt;
   let lastErr = null;
   let usage = null;
@@ -263,7 +272,7 @@ export async function articleToBrief(article, opts = {}) {
     let errs = [];
     try {
       const raw = extractJson(res.text);
-      brief = applyArticleDefaults(raw, {orientation, defaults, source});
+      brief = applyArticleDefaults(raw, {orientation: ori, defaults, source});
       if (title) {
         // --title 指定后强制采用（同名旧片去重 / 人工定标题）
         brief.title = title;
@@ -271,12 +280,12 @@ export async function articleToBrief(article, opts = {}) {
         brief.publish = normalizePublish(brief.publish, brief);
       }
       errs = checkAccountBrief(brief, {allowMedia});
-      if (!errs.length) briefToSpec(brief, {orientation: brief.orientation});
+      if (!errs.length) briefToSpec(brief, {orientation: ori, template});
     } catch (e) {
       errs = [e.message];
     }
     if (!errs.length) {
-      return {brief, attempts: attempt, model: usedModel, usage, prompt: basePrompt};
+      return {brief, template, attempts: attempt, model: usedModel, usage, prompt: basePrompt};
     }
     lastErr = new Error(`LLM 生成的 brief 未通过校验（共试 ${attempt} 次）:\n  - ${errs.join('\n  - ')}`);
     logFn(`第 ${attempt} 次未通过: ${errs.join(' | ')}`);
@@ -288,7 +297,7 @@ export async function articleToBrief(article, opts = {}) {
 /** 文章 → brief → 写入工程（工程不存在自动 fc new；与 fc brief --from 等价） */
 export async function articleToProject(projectDir, article, opts = {}) {
   const res = await articleToBrief(article, opts);
-  const project = await briefProject(projectDir, res.brief, {orientation: res.brief.orientation, template: opts.template, dry: !!opts.dry});
+  const project = await briefProject(projectDir, res.brief, {orientation: res.brief.orientation, template: res.template, dry: !!opts.dry});
   if (!opts.dry && res.brief.publish) {
     writeJson(path.join(path.resolve(projectDir), 'scripts', 'publish.json'), res.brief.publish);
   }
