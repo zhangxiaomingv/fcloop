@@ -207,6 +207,9 @@ export const FCLOOP_THEME = {
   brand: {
     // 2026-12-27 用户：以后不出 FC 的 logo 图（只留 fcloop 字标）
     showLogo: false,
+    // 2026-12-27 用户：以后取消右上角栏目名（科技解读等）与合规小标签（AI 生成 / 含营销信息）
+    showCategory: false,
+    showDisclosure: false,
     logoFile: 'fc-mark.png', // 粉紫渐变 fcloop 标，品牌资产不重新着色
     name: 'fcloop',
     slogan: '让内容持续生产。',

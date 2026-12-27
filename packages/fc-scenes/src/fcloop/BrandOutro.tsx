@@ -95,7 +95,9 @@ export const BrandOutro: React.FC<{disclosure?: {marketing?: boolean; ai?: boole
       >
         {T.brand.descriptor}
       </div>
-      <DisclosureChip disclosure={disclosure} style={{position: 'absolute', bottom: 120, left: 0, right: 0, justifyContent: 'center'}} />
+      {T.brand.showDisclosure ? (
+        <DisclosureChip disclosure={disclosure} style={{position: 'absolute', bottom: 120, left: 0, right: 0, justifyContent: 'center'}} />
+      ) : null}
     </AbsoluteFill>
   );
 };

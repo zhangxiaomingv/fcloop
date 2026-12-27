@@ -70,7 +70,8 @@ export const BrandRow: React.FC<{category?: string; beatIndex?: number; disclosu
     justifyContent: 'space-between',
     ...(beatIndex === 0 ? enter(f, {start: 0, dur: T.motion.dur.brand, shift: T.motion.shift.small}) : null),
   };
-  const hasDisc = Boolean(disclosure?.marketing || disclosure?.ai);
+  const hasDisc = Boolean(T.brand.showDisclosure && (disclosure?.marketing || disclosure?.ai));
+  const hasCat = Boolean(category && T.brand.showCategory);
   return (
     <div style={rowStyle}>
       <div style={{display: 'flex', alignItems: 'center', gap: brandRow.gap}}>
@@ -102,9 +103,9 @@ export const BrandRow: React.FC<{category?: string; beatIndex?: number; disclosu
           {T.brand.name}
         </span>
       </div>
-      {(category || hasDisc) ? (
+      {(hasCat || hasDisc) ? (
         <div style={{display: 'flex', alignItems: 'center', gap: 14}}>
-          {category ? (
+          {hasCat ? (
           <div style={{display: 'flex', alignItems: 'center', gap: cat.gap}}>
           <span
             style={{
@@ -130,7 +131,7 @@ export const BrandRow: React.FC<{category?: string; beatIndex?: number; disclosu
           </span>
           </div>
           ) : null}
-          <DisclosureChip disclosure={disclosure} />
+          {T.brand.showDisclosure ? <DisclosureChip disclosure={disclosure} /> : null}
         </div>
       ) : null}
     </div>

@@ -29,7 +29,7 @@ export const FcCover: React.FC<{data?: any}> = ({data}) => {
             </>
           )}
           <div style={{marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10}}>
-            {[meta.disclosure?.marketing && '含营销信息', meta.disclosure?.ai && 'AI 生成'].filter(Boolean).map((l) => (
+            {!isFcloop && [meta.disclosure?.marketing && '含营销信息', meta.disclosure?.ai && 'AI 生成'].filter(Boolean).map((l) => (
               <span
                 key={String(l)}
                 style={{
