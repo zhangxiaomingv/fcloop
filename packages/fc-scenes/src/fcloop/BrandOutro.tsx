@@ -6,7 +6,8 @@ import {DisclosureChip} from './BrandHeader';
 
 /**
  * BrandOutro — 片尾品牌收束画面
- * 米色留白 + fcloop 品牌标 + 字标 + 品牌口号「让内容持续生产。」
+ * 米色留白 + fcloop 字标 + 固定片尾文案「关注我，教你搭建一套自己的自媒体系统。」
+ * + 品牌口号「让内容持续生产。」
  * 只做一次克制的淡入 / 轻微上移，不做弹跳、不闪烁；不放购买链接 / 二维码。
  */
 export const BrandOutro: React.FC<{disclosure?: {marketing?: boolean; ai?: boolean}}> = ({disclosure}) => {
@@ -18,7 +19,12 @@ export const BrandOutro: React.FC<{disclosure?: {marketing?: boolean; ai?: boole
   const logoScale = 0.9 + 0.1 * logoP;
   const lineP = progress(f, 8, M.dur.outroText);
   const sloganSt = enter(f, {start: 12, dur: M.dur.outroText, shift: 18});
+  const ctaSt = enter(f, {start: 16, dur: M.dur.outroText, shift: 18});
   const subSt = enter(f, {start: 20, dur: M.dur.outroText, shift: 12});
+  // 固定片尾文案：按「，」拆成引导语 + 正文两行展示
+  const ctaParts = T.brand.outroCta.split('，');
+  const ctaLead = ctaParts.length > 1 ? `${ctaParts[0]}，` : T.brand.outroCta;
+  const ctaRest = ctaParts.length > 1 ? ctaParts.slice(1).join('，') : '';
   return (
     <AbsoluteFill
       style={{
@@ -70,13 +76,47 @@ export const BrandOutro: React.FC<{disclosure?: {marketing?: boolean; ai?: boole
           opacity: lineP,
         }}
       />
+      {/* 固定片尾文案（主行）：关注我，教你搭建一套自己的自媒体系统。 */}
       <div
         style={{
-          marginTop: 30,
+          marginTop: 34,
+          textAlign: 'center',
+          ...ctaSt,
+        }}
+      >
+        <div
+          style={{
+            fontSize: O.ctaLead,
+            fontWeight: T.font.weight.heavy,
+            color: C.orangeText,
+            lineHeight: 1.15,
+            letterSpacing: '0.02em',
+          }}
+        >
+          {ctaLead}
+        </div>
+        {ctaRest ? (
+          <div
+            style={{
+              marginTop: 14,
+              fontSize: O.cta,
+              fontWeight: T.font.weight.bold,
+              color: C.ink,
+              lineHeight: 1.3,
+              letterSpacing: '0.01em',
+            }}
+          >
+            {ctaRest}
+          </div>
+        ) : null}
+      </div>
+      <div
+        style={{
+          marginTop: 44,
           fontSize: O.slogan,
           fontWeight: T.font.weight.semibold,
           letterSpacing: '0.04em',
-          color: C.ink,
+          color: C.inkSoft,
           lineHeight: 1.3,
           ...sloganSt,
         }}
@@ -85,7 +125,7 @@ export const BrandOutro: React.FC<{disclosure?: {marketing?: boolean; ai?: boole
       </div>
       <div
         style={{
-          marginTop: 18,
+          marginTop: 12,
           fontSize: O.sub,
           fontWeight: T.font.weight.medium,
           letterSpacing: '0.08em',

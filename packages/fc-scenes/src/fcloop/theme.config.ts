@@ -127,7 +127,7 @@ export const FCLOOP_THEME = {
       terminal: 23,
       quote: 44,
     },
-    outro: {logo: 132, wordmark: 94, slogan: 46, sub: 26},
+    outro: {logo: 132, wordmark: 94, slogan: 34, sub: 24, ctaLead: 74, cta: 54},
   },
 
   /* ============================ 圆角 ============================ */
@@ -213,6 +213,8 @@ export const FCLOOP_THEME = {
     logoFile: 'fc-mark.png', // 粉紫渐变 fcloop 标，品牌资产不重新着色
     name: 'fcloop',
     slogan: '让内容持续生产。',
+    // 固定片尾文案（2026-12-27 用户定）：画面与口播统一用它；spec 的 outro beat.text 也写同一句
+    outroCta: '关注我，教你搭建一套自己的自媒体系统。',
     descriptor: 'AI 驱动的内容生产系统',
   },
 } as const;
