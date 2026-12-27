@@ -2,6 +2,7 @@
 # 三端统一发布：引擎 + Skill → GitHub fcloop；网站 → GitHub fcloop-site + fcloop.com
 # 用法：./release-all.sh ["提交说明"]    （不传说明则用 "release: vX.Y.Z"）
 set -euo pipefail
+export FCLOOP_RELEASE_RUNNING=1  # 防止 post-commit 钩子递归触发
 
 KIT_DIR="$(cd "$(dirname "$0")" && pwd)"
 SITE_DIR="${SITE_DIR:-$HOME/fc-engine-site}"
