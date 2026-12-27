@@ -228,3 +228,17 @@ test('defaultSpec 可合并且 beats 追加不丢默认', () => {
   assert.equal(merged.timing.fps, d.timing.fps);
   assert.ok(beatsFromVoSpec([{beat: 'b1', text: '你好', voice: 'v'}])[0].voice === 'v');
 });
+
+test('bgm: fcloop 主题按 slug/title 稳定挑曲库；mood 简写与显式 file 优先', () => {
+  const base = {specVersion: 2, meta: {theme: 'fcloop', slug: 's1', title: '标题'}, beats: []};
+  const a = materializeSpec(base).audio.bgm.file;
+  const b = materializeSpec(base).audio.bgm.file;
+  assert.equal(a, b);
+  assert.match(a, /^audio\/bgm\/(calm|focus|warm|upbeat|tech)\.m4a$/);
+  assert.equal(materializeSpec({...base, audio: {bgm: {mood: 'warm'}}}).audio.bgm.file, 'audio/bgm/warm.m4a');
+  assert.equal(materializeSpec({...base, audio: {bgm: {file: 'audio/custom.mp3'}}}).audio.bgm.file, 'audio/custom.mp3');
+  assert.equal(materializeSpec({...base, audio: {bgm: {mood: false}}}).audio.bgm.file, false);
+  assert.throws(() => materializeSpec({...base, audio: {bgm: {mood: 'nope'}}}), /audio\.bgm\.mood/);
+  assert.equal(materializeSpec({specVersion: 2, meta: {theme: 'dark'}, beats: []}).audio.bgm.file, 'audio/bgm.m4a');
+  assert.equal(materializeSpec({...base, audio: {bgm: {mood: 'calm'}}}).audio.bgm.mood, undefined);
+});

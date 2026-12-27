@@ -1,0 +1,47 @@
+{
+  "note": "fcloop 内置 BGM 曲库的生成提示词（本机 ACE-Step 1.5，MIT 可商用）。改提示词后重跑 gen_bgm.py 即可重建。",
+  "model": "acestep-v15-turbo",
+  "duration": 60,
+  "tracks": [
+    {
+      "name": "calm",
+      "caption": "Warm minimalist felt piano with a soft sustained synth pad and gentle airy texture, slow calm reflective mood, light subtle pulse, tender and hopeful, cozy morning feeling. Instrumental background music, no vocals, clean modern production, warm and unobtrusive, sits well under a voiceover, no sudden drops, no loud drums, no dramatic buildup, soft consistent energy.",
+      "bpm": 78,
+      "keyscale": "C Major",
+      "timesignature": "4",
+      "seed": 20261227
+    },
+    {
+      "name": "focus",
+      "caption": "Light minimal lo-fi hip hop beat with soft mellow electric piano chords, gentle brushed drums, warm round bass and subtle vinyl texture, steady focused groove, calm productive study mood. Instrumental background music, no vocals, clean modern production, warm and unobtrusive, sits well under a voiceover, no sudden drops, no loud drums, no dramatic buildup, soft consistent energy.",
+      "bpm": 90,
+      "keyscale": "F Major",
+      "timesignature": "4",
+      "seed": 20261228
+    },
+    {
+      "name": "warm",
+      "caption": "Gentle acoustic guitar fingerpicking with soft warm strings pad and light piano accents, uplifting hopeful reflective mood, organic intimate feel, steady gentle rhythm. Instrumental background music, no vocals, clean modern production, warm and unobtrusive, sits well under a voiceover, no sudden drops, no loud drums, no dramatic buildup, soft consistent energy.",
+      "bpm": 84,
+      "keyscale": "G Major",
+      "timesignature": "4",
+      "seed": 20261229
+    },
+    {
+      "name": "upbeat",
+      "caption": "Bright light indie pop instrumental with marimba plucks, soft handclaps, bouncy warm bass and light shaker percussion, optimistic friendly clean sunny mood, gentle drive without aggression. Instrumental background music, no vocals, clean modern production, warm and unobtrusive, sits well under a voiceover, no sudden drops, no loud drums, no dramatic buildup, soft consistent energy.",
+      "bpm": 104,
+      "keyscale": "D Major",
+      "timesignature": "4",
+      "seed": 20261230
+    },
+    {
+      "name": "tech",
+      "caption": "Soft modern electronic ambient with clean glassy synth arpeggios, warm analog pad, gentle pulsing bass and light crisp hi-hats, airy curious forward-looking mood, clean futuristic but friendly. Instrumental background music, no vocals, clean modern production, warm and unobtrusive, sits well under a voiceover, no sudden drops, no loud drums, no dramatic buildup, soft consistent energy.",
+      "bpm": 96,
+      "keyscale": "A minor",
+      "timesignature": "4",
+      "seed": 20261231
+    }
+  ]
+}

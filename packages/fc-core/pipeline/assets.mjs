@@ -871,11 +871,11 @@ export function ensurePublicPools(root, spec) {
       if (!exists(dst)) atomicCopy(path.join(sfxSrc, f), dst);
     }
   }
-  // 默认 bgm
+  // bgm：默认曲 + 曲库（audio/bgm.m4a、audio/bgm/<name>.m4a 等）从 KIT_ASSETS 补齐
   const bgm = spec.audio?.bgm?.file;
-  if (bgm === 'audio/bgm.m4a') {
+  if (typeof bgm === 'string' && bgm && !bgm.includes('..') && path.isAbsolute(bgm) === false) {
     const dst = path.join(pub, bgm);
-    const src = path.join(KIT_ASSETS, 'audio', 'bgm.m4a');
+    const src = path.join(KIT_ASSETS, bgm);
     if (!exists(dst) && exists(src)) {
       ensureDir(path.dirname(dst));
       atomicCopy(src, dst);

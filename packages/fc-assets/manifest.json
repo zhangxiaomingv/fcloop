@@ -11,6 +11,46 @@
       "license": "bundled",
       "source": "fc-kit-bundled"
     },
+    "audio/bgm/calm.m4a": {
+      "type": "audio",
+      "brand": false,
+      "bytes": 1216580,
+      "sha256": "bac5ded833873b6380ff7cf4d41877c029241867d49fd3b6d72a058cc245c5d8",
+      "license": "ace-step-1.5 MIT (local gen, own output)",
+      "source": "assets/bgm/prompts.json"
+    },
+    "audio/bgm/focus.m4a": {
+      "type": "audio",
+      "brand": false,
+      "bytes": 1275849,
+      "sha256": "7596fa12e437a0e1e6a91d7584aeab176084b23854ef9ea72d1a41dcebc6b30a",
+      "license": "ace-step-1.5 MIT (local gen, own output)",
+      "source": "assets/bgm/prompts.json"
+    },
+    "audio/bgm/warm.m4a": {
+      "type": "audio",
+      "brand": false,
+      "bytes": 1217687,
+      "sha256": "660e83bb371ce555f3920d5165bdd52b8931bc5d99b129f515a2b9762d6ac960",
+      "license": "ace-step-1.5 MIT (local gen, own output)",
+      "source": "assets/bgm/prompts.json"
+    },
+    "audio/bgm/upbeat.m4a": {
+      "type": "audio",
+      "brand": false,
+      "bytes": 1292612,
+      "sha256": "cc55f88281417a6aefcaf9d599d350f856ae70e6925721148faf5100f82a9c4e",
+      "license": "ace-step-1.5 MIT (local gen, own output)",
+      "source": "assets/bgm/prompts.json"
+    },
+    "audio/bgm/tech.m4a": {
+      "type": "audio",
+      "brand": false,
+      "bytes": 1277412,
+      "sha256": "b5dfe6311c18ee31da6a7800ceecd09c93d96025706c936d0375ea14d592b765",
+      "license": "ace-step-1.5 MIT (local gen, own output)",
+      "source": "assets/bgm/prompts.json"
+    },
     "fc-logo-full.png": {
       "type": "image",
       "brand": true,

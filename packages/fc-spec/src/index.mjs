@@ -165,6 +165,40 @@ function normalizeV3Beat(b, i) {
   return {...base, scene: b.scene || 'auto', props: b.props || {}};
 }
 
+/** fcloop 内置 BGM 曲库（packages/fc-assets/assets/audio/bgm/<mood>.m4a） */
+export const FCLOOP_BGM_MOODS = ['calm', 'focus', 'warm', 'upbeat', 'tech'];
+
+export function fcloopBgmTrack(seed) {
+  const s = String(seed || '');
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return `audio/bgm/${FCLOOP_BGM_MOODS[h % FCLOOP_BGM_MOODS.length]}.m4a`;
+}
+
+/** 解析 audio.bgm：mood 简写、fcloop 主题按 slug/title 稳定挑曲；显式 file 优先 */
+function resolveBgm(spec, raw, ver) {
+  const A = spec.audio;
+  if (!A || !A.bgm || typeof A.bgm !== 'object') return;
+  const mood = A.bgm.mood;
+  if (mood !== undefined) {
+    delete A.bgm.mood;
+    if (mood === false) {
+      A.bgm.file = false;
+      return;
+    }
+    if (!FCLOOP_BGM_MOODS.includes(mood)) throw new Error(`audio.bgm.mood="${mood}" 未知，可选: ${FCLOOP_BGM_MOODS.join(', ')}`);
+    A.bgm.file = `audio/bgm/${mood}.m4a`;
+    return;
+  }
+  if (ver === V3_VERSION) return;
+  if (raw.audio?.bgm?.file !== undefined) return;
+  if (spec.meta?.theme !== 'fcloop') return;
+  A.bgm.file = fcloopBgmTrack(`${spec.meta.slug || ''}|${spec.meta.title || ''}`);
+}
+
 /**
  * 把任意 spec 原始对象补齐默认值并做字段归一（v2 会 + 场景规划）
  * 返回带 autoPlanned 标记的 spec（落盘前用 stripInternal 清理）
@@ -174,6 +208,7 @@ export function materializeSpec(raw, {plan = true} = {}) {
   const ver = raw.specVersion ?? SPEC_VERSION;
   const spec = mergeDeep(ver === V3_VERSION ? defaultSpecV3() : defaultSpec(), raw);
   spec.specVersion = ver;
+  resolveBgm(spec, raw, ver);
   // 字段级归一：captions.maxChars 优先，其次 timing.maxChars
   spec.captions.maxChars = raw.captions?.maxChars ?? spec.timing.maxChars;
   spec.captions.maxLines = raw.captions?.maxLines ?? spec.timing.maxLines;
