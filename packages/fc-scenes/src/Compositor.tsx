@@ -264,7 +264,9 @@ export const Compositor: React.FC<{data?: any}> = ({data}) => {
     <AbsoluteFill style={{background: C.bg, fontFamily: FONT}}>
       <Bg />
 
-      {beats.map((b, i) => {
+      {beats.map((raw, i) => {
+        // 末 beat 延续到 totalSec（覆盖尾部停留，避免尾帧只剩背景）
+        const b = i === beats.length - 1 ? {...raw, end: Math.max(raw.end ?? total, total)} : raw;
         const from = Math.round(b.start * fps);
         const len = Math.max(1, Math.round(((b.end ?? total) - b.start) * fps));
         return (
