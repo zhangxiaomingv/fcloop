@@ -17,7 +17,27 @@ export {
 export {defaultProjectsRoot, discoverProjectPaths, projectSummary, listProjects, getProject} from './projects.mjs';
 export {KIT_META, KIT_VERSION, SPEC_VERSION, ARTIFACT_VERSION, kitCommit, kitIdentity, checkDeps, kitMismatch, verifyProject, pinProject} from '../pipeline/kit.mjs';
 export {STAGE_ORDER} from '../pipeline/state.mjs';
-export {loadSpec, validateSpec} from '../../fc-spec/src/index.mjs';
+export {
+  loadSpec,
+  validateSpec,
+  defaultSpecV3,
+  isV3Spec,
+  V3_VERSION,
+  SUPPORTED_SPEC_VERSIONS,
+  COMPONENTS,
+  COMPONENT_BY_ID,
+  COMPONENT_IDS,
+  LAYOUT_PRESETS,
+  LAYOUT_AREAS,
+  MOTION_IN,
+  MOTION_OUT,
+  ASSET_KINDS,
+  ASSET_ROLES,
+  AI_MEDIA_ALLOWED_ROLES,
+  REGISTRY_THEMES,
+  REGISTRY_TRANSITIONS,
+  SCENE_NAMES,
+} from '../../fc-spec/src/index.mjs';
 export {listTemplates, getTemplate} from '../../fc-templates/src/index.mjs';
 export {
   TOPIC_STATUSES,
@@ -38,8 +58,28 @@ export {
 export {briefProject, briefFromTopic, parseBriefJson, briefHelp} from './brief.mjs';
 export {ARTICLE_DEFAULTS, extractJson, callArticleLLM, applyArticleDefaults, checkAccountBrief, checkArticleVerbatim, articleToBrief, articleToProject, writeBriefFile, readArticleFile, derivePublish, normalizePublish, checkPublish} from './article.mjs';
 export {createFromArticle, allocateProjectId} from './create.mjs';
+export {articleToV3, articleToV3Project, writeV3Project} from './v3.mjs';
 export {srtTime, captionsToSrt, buildScriptMd, buildPublishMd, publishFromSpec, resolveBundleDir, runBundle} from '../pipeline/bundle.mjs';
-export {briefToSpec, promptTemplate, STRUCTURE_NAMES, STRUCTURES} from '../../fc-brain/src/index.mjs';
+export {
+  briefToSpec,
+  promptTemplate,
+  STRUCTURE_NAMES,
+  STRUCTURES,
+  ORIENTATIONS,
+  V3_GUIDE,
+  analystPrompt,
+  normalizeAnalysis,
+  directorPrompt,
+  normalizePlan,
+  buildV3Spec,
+  v3RepairPrompt,
+  checkV3Verbatim,
+  componentCatalog,
+  layoutCatalog,
+  componentSignature,
+  v3VerbatimNorm,
+  locateInArticle,
+} from '../../fc-brain/src/index.mjs';
 export {
   WINDOWS,
   AB_TYPES,

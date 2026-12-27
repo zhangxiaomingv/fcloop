@@ -34,6 +34,7 @@ function collectStrings(spec) {
       else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, `${key}.${k}`);
     };
     walk(b.props, 'props');
+    if (b.visual) walk(b.visual.props, 'props');
   }
   return out;
 }
@@ -80,16 +81,35 @@ function compliance(spec, add, extra = []) {
 
 function assetsCheck(root, spec, add) {
   const groups = [];
+  const man = readJson(path.join(root, 'public', 'img', 'manifest.json'), {});
+  let missing = 0;
+  let degraded = 0;
+  let semanticOk = 0;
   for (const b of spec.beats) {
+    if (b.visual) {
+      // v3：收集 media.* beat 的素材声明，对照 manifest 检查存在性/降级
+      if (String(b.visual.component || '').startsWith('media.')) {
+        for (const a of b.assets || []) {
+          if (!a || typeof a !== 'object' || !a.id) continue;
+          const k = `v3_${a.id}`;
+          const m = man[k];
+          if (!m) {
+            missing++;
+            add('block', `素材 ${k} 未在 manifest 中解析（beat ${b.id}）`);
+          } else if (m.fallback === 'none') {
+            degraded++;
+          } else if (m.out) {
+            groups.push({beat: b.id, [m.type === 'video' || b.visual.component === 'media.video' ? 'video' : 'img']: m.out});
+          }
+        }
+      }
+      continue;
+    }
     if (b.scene === 'PointsImage') (b.props?.items || []).forEach((it) => it.img && groups.push({beat: b.id, img: it.img}));
     if (b.scene === 'HookText' && b.props?.image) groups.push({beat: b.id, img: b.props.image});
     if (b.scene === 'Compare') [b.props?.left, b.props?.right].forEach((s) => s?.img && groups.push({beat: b.id, img: s.img}));
     if (b.scene === 'Broll' && b.props?.video && !b.props?.auto) groups.push({beat: b.id, video: b.props.video});
   }
-  const man = readJson(path.join(root, 'public', 'img', 'manifest.json'), {});
-  let missing = 0;
-  let degraded = 0;
-  let semanticOk = 0;
   for (const g of groups) {
     if (g.img) {
       const key = typeof g.img === 'string' ? g.img : null;
@@ -111,7 +131,11 @@ function assetsCheck(root, spec, add) {
   }
   for (const [key, m] of Object.entries(man)) {
     if (m.fallback === 'none') {
-      add('info', `素材 ${key} 语义未匹配（最高分 ${m.bestScore ?? '-'} < 阈值 ${m.threshold ?? '-'}）→ 不配图，走代码图形降级`);
+      if (m.reason === 'semantic-mismatch' || (m.bestScore !== undefined && !m.reason)) {
+        add('info', `素材 ${key} 语义未匹配（最高分 ${m.bestScore ?? '-'} < 阈值 ${m.threshold ?? '-'}）→ 不配图，走代码图形降级`);
+      } else {
+        add('info', `素材 ${key} 不可用（${m.reason || 'fallback'}${m.error ? `: ${String(m.error).slice(0, 60)}` : ''}）→ 走组件降级`);
+      }
       continue;
     }
     if (m.intentScore !== undefined) semanticOk++;
@@ -143,9 +167,12 @@ export function seoCheck(spec, add) {
     return;
   }
   const horizontal = meta.orientation === 'horizontal' || (spec.width || 0) > (spec.height || 0) || (spec.timing?.width || 0) > (spec.timing?.height || 0);
+  const v3 = spec.specVersion === 3 || (spec.beats || []).some((b) => b && b.visual);
   const want = horizontal ? 'HSaveCard' : 'SaveCard';
   const last = spec.beats[spec.beats.length - 1];
-  if (!last || last.scene !== want) add('block', `缺少收藏终卡：最后一个 beat 必须是 ${want}（实际 ${last?.scene || '无'}）`);
+  const lastName = last?.visual ? last.visual.component : last?.scene;
+  const lastOk = last?.visual ? last.visual.component === 'card.cta' : last?.scene === want;
+  if (!last || !lastOk) add('block', `缺少收藏终卡：最后一个 beat 必须是 ${want}${v3 ? '（或组件 card.cta）' : ''}（实际 ${lastName || '无'}）`);
   const kw = meta.search?.keyword;
   if (!kw || !String(kw).trim()) {
     add('block', '缺少目标搜索词 meta.search.keyword（长尾/搜索流量入口）');
@@ -155,7 +182,8 @@ export function seoCheck(spec, add) {
   if (!titleText.includes(kw)) add('block', `标题未包含目标搜索词「${kw}」（当前: ${titleText || '空'}）`);
   const coverLines = (meta.cover?.lines || []).map((l) => (typeof l === 'string' ? l : l?.text || '')).join(' ');
   const first = spec.beats[0];
-  const firstText = [first?.text, first?.props?.title, first?.props?.sub, ...(first?.props?.lines || []).map((l) => (typeof l === 'string' ? l : l?.text || ''))].filter(Boolean).join(' ');
+  const fp = first?.visual ? first.visual.props || {} : first?.props || {};
+  const firstText = [first?.text, fp.title, fp.sub, ...(fp.lines || []).map((l) => (typeof l === 'string' ? l : l?.text || ''))].filter(Boolean).join(' ');
   const hookText = `${coverLines} ${firstText}`;
   if (!hookText.includes(kw)) add('block', `封面/首屏钩子未包含目标搜索词「${kw}」（当前首屏: ${firstText.slice(0, 60) || '空'}）`);
   const em = (spec.captions?.emphasis || []).map(String);
@@ -165,7 +193,7 @@ export function seoCheck(spec, add) {
     if (!meta.series.next) add('warn', '系列片建议填写 meta.series.next（片尾下集预告）');
     if (!meta.series.name) add('warn', '系列片建议填写 meta.series.name（系列名）');
   }
-  add('info', `SEO/收藏检查：搜索词「${kw}」· 结构 ${meta.structure || '-'} · 收藏终卡 ${last?.scene}${meta.series?.episode ? ` · 系列 ${meta.series.episode}` : ''}`);
+  add('info', `SEO/收藏检查：搜索词「${kw}」· 结构 ${meta.structure || '-'} · 收藏终卡 ${lastName}${meta.series?.episode ? ` · 系列 ${meta.series.episode}` : ''}`);
 }
 
 function timelineCheck(spec, data, add) {

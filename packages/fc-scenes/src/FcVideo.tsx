@@ -5,6 +5,7 @@ import {makeUI, pop} from './ui';
 import {SCENE_REGISTRY} from './scenes';
 import {H_SCENE_REGISTRY, HBackground, HTopBar, HCaptions, HCamera} from './scenes-h';
 import {DocReel} from './DocReel';
+import {Compositor} from './Compositor';
 
 const {C, FONT, TITLE_FONT, MONO} = T;
 const ui = makeUI(T);
@@ -383,6 +384,9 @@ const BeatShell: React.FC<{dur: number; fadeOut: boolean; first: boolean; childr
 
 /* ============================ 主合成入口：meta.docreel.shots 存在 → 文档流 DocReel；否则卡片流 FcCard ============================ */
 export const FcVideo: React.FC<{data?: any}> = ({data}) => {
+  // Pipeline v3：specVersion 3 / 任一 beat 带 visual → 组件化 Compositor
+  const isV3 = data?.specVersion === 3 || data?.v3 === true || (Array.isArray(data?.beats) && data.beats.some((b: any) => b && b.visual));
+  if (isV3) return <Compositor data={data} />;
   const shots = data?.meta?.docreel?.shots;
   return Array.isArray(shots) && shots.length ? <DocReel data={data} /> : <FcCard data={data} />;
 };

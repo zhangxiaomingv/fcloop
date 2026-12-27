@@ -33,7 +33,7 @@ export function fingerprint(spec) {
   const coverLines = [...(meta.cover?.lines || []).map((l) => l.text || ''), meta.cover?.title || ''].join('');
   const cover = norm(coverLines);
   const voices = [...new Set(beats.map((b) => b.voice || meta.voice).filter(Boolean))].sort();
-  const scenes = beats.map((b) => b.scene || 'auto').join('>');
+  const scenes = beats.map((b) => b.visual?.component || b.scene || 'auto').join('>');
   const images = [
     ...new Set(
       beats

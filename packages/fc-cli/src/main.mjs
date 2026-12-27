@@ -37,11 +37,24 @@ import {
   metricsOverview,
   articleToBrief,
   articleToProject,
+  articleToV3Project,
   writeBriefFile,
   readArticleFile,
   ARTICLE_DEFAULTS,
 } from '../../fc-core/src/api.mjs';
-import {SCENE_NAMES} from '../../fc-spec/src/index.mjs';
+import {
+  SCENE_NAMES,
+  COMPONENTS,
+  COMPONENT_BY_ID,
+  LAYOUT_PRESETS,
+  LAYOUT_AREAS,
+  MOTION_IN,
+  MOTION_OUT,
+  ASSET_KINDS,
+  ASSET_ROLES,
+  REGISTRY_THEMES,
+  REGISTRY_TRANSITIONS,
+} from '../../fc-spec/src/index.mjs';
 import {specValidate, specMigrate, specSchema} from '../../fc-spec/src/commands.mjs';
 import {listTemplates, getTemplate} from '../../fc-templates/src/index.mjs';
 
@@ -59,6 +72,8 @@ const HELP = `fc / fcx — FC Pipeline v2（声明式 spec → 一条命令出�
   fc version                 打印生产主版本 identity 与依赖锁定
   fc setup                   检查/链接共享 node_modules 与 fc-scenes 模块
   fc scenes                  列出可用场景名
+  fc scene list [--json]     列出 spec v3 组件（id/名称/类别/是否需要素材/版式/动效）
+  fc scene show <id>         打印一个 v3 组件的注册表定义（propsSchema/defaults/requiresAssets/amount）
 
   fc spec validate <p>       校验 scripts/spec.json（v2 schema + 场景/主题/转场语义）
   fc spec migrate  <p> [--write]  旧 v1 / vo_spec → spec v2（默认只报告，--write 原子写回）
@@ -82,9 +97,13 @@ const HELP = `fc / fcx — FC Pipeline v2（声明式 spec → 一条命令出�
                              给 --project 则顺手写 spec（工程不存在自动 fc new；默认存 <project>/scripts/brief.json）
                              LLM: FC_ARTICLE_API_KEY/FC_ARTICLE_BASE_URL（缺省用 ANTHROPIC_AUTH_TOKEN/ANTHROPIC_BASE_URL）
   fc create  <article.md|-> [--workspace=<dir>] [--id=project-001] [--out=output] [--work=projects]
-                             [--orientation=vertical|horizontal] [--model= --source= --title= --template=] [--force]
+                             [--engine=v2|v3] [--orientation=vertical|horizontal] [--model= --source= --title= --template=] [--force]
                              一条命令自动出片：文章 → LLM 分镜+发布文案 → 配音 → 构建 → 渲染 → 封面 → QC → 交付包
+                             --engine=v3 走 Pipeline v3：analyst 内容分析 → director 组件化分镜 → v3 spec
                              → <workspace>/output/<id>/{video.mp4,cover.png,script.md,subtitles.srt,publish.md,qc-report.json,manifest.json}
+  fc direct <article|-> <project> [--orientation=vertical|horizontal] [--model= --source= --title= --defaults=<json>] [--dry]
+                             文章 → Pipeline v3（分析+组件化分镜+校验）→ 写入 <project>/scripts/{spec.json,content-analysis.json,director-plan.json,publish.json}
+                             工程不存在/空目录自动 fc new；之后 fc run <project> 出片；--dry 只打印 spec 不写盘
   fc bundle  <p> [--bundleDir=<dir>]  把已出片工程打包成交付目录（不改视频；默认 <cwd>/output/<工程名>）
 
   fc assets  <p> [--force]   素材层：下载/缓存/裁图 + 许可清单（同一素材不重复下载）
@@ -344,11 +363,86 @@ async function cmdArticle(args, flags) {
   return res;
 }
 
+async function cmdDirect(args, flags) {
+  const article = args[0];
+  const projectDir = args[1];
+  if (!article || article === true || !projectDir || projectDir === true) {
+    throw new Error('用法: fc direct <article.md|-> <project> [--orientation=] [--model=] [--source=] [--title=] [--dry]');
+  }
+  const text = readArticleFile(String(article));
+  if (!text.trim()) throw new Error(`文章内容为空: ${article}`);
+  let defaults = {};
+  if (flags.defaults) {
+    const f = path.resolve(String(flags.defaults));
+    if (!fs.existsSync(f)) throw new Error(`找不到 defaults 文件: ${f}`);
+    defaults = JSON.parse(fs.readFileSync(f, 'utf8'));
+  }
+  const opts = {
+    orientation: flags.orientation ? String(flags.orientation) : undefined,
+    model: flags.model ? String(flags.model) : undefined,
+    source: flags.source !== undefined && flags.source !== true ? String(flags.source) : '',
+    title: flags.title !== undefined && flags.title !== true ? String(flags.title) : '',
+    defaults,
+    maxTokens: flags.maxTokens ? Number(flags.maxTokens) : undefined,
+    maxAttempts: flags.maxAttempts ? Number(flags.maxAttempts) : 3,
+    dry: !!flags.dry,
+    log: (m) => log(m),
+  };
+  const res = await articleToV3Project(String(projectDir), text, opts);
+  const spec = res.spec;
+  log(`标题=${spec.meta?.title} · 结构=${spec.meta?.structure || 'opinion'} · 搜索词=${spec.meta?.search?.keyword || ''}`);
+  log(`beats: ${res.project.beats ? res.project.beats.map((c, i) => `${c}#${spec.beats[i]?.id || i + 1}`).join(' → ') : (spec.beats || []).map((b) => b.visual?.component || b.scene).join(' → ')}`);
+  log(`model=${res.model} · 分析 ${res.analystAttempts || 1} 次 · 分镜 ${res.attempts} 次${res.usage?.output_tokens ? ` · 输出 ${res.usage.output_tokens} tokens` : ''}`);
+  if (flags.dry || res.project.dry) {
+    console.log(JSON.stringify(spec, null, 2));
+    return res;
+  }
+  log(`v3 spec 已写入: ${res.project.specFile}`);
+  if (res.project.backup) log(`旧 spec 已备份: ${res.project.backup}`);
+  log(`content-analysis.json: ${path.join(res.project.dir, 'scripts', 'content-analysis.json')}`);
+  log(`director-plan.json:    ${path.join(res.project.dir, 'scripts', 'director-plan.json')}`);
+  console.log(`  下一步: fc run ${res.project.dir}`);
+  return res;
+}
+
+function cmdScene(args, flags) {
+  const sub = args[0] || 'list';
+  if (sub === 'list') {
+    const list = COMPONENTS.map((c) => ({
+      id: c.id,
+      category: c.category || '',
+      orientations: c.orientation || [],
+      requiresAssets: Array.isArray(c.requiresAssets) ? c.requiresAssets : [],
+      summary: c.summary || '',
+    }));
+    if (flags.json) return {scenes: list};
+    console.log(`spec v3 组件（${list.length}）:`);
+    for (const c of list) {
+      console.log(`  ${c.id.padEnd(18)} ${String(c.category).padEnd(6)} ${(c.requiresAssets.length ? `需素材(${c.requiresAssets.join('|')})` : '').padEnd(22)} ${c.summary}`);
+    }
+    console.log(`\n版式预设: ${Object.keys(LAYOUT_PRESETS).join(', ')}`);
+    console.log(`动效: in=[${MOTION_IN.join(',')}] out=[${MOTION_OUT.join(',')}]`);
+    console.log(`主题: ${REGISTRY_THEMES.join(', ')} · 转场: ${REGISTRY_TRANSITIONS.join(', ')}`);
+    console.log(`素材 kind: ${ASSET_KINDS.join(', ')} · role: ${ASSET_ROLES.join(', ')}`);
+    return {scenes: list, layouts: LAYOUT_PRESETS, layoutAreas: LAYOUT_AREAS, motionIn: MOTION_IN, motionOut: MOTION_OUT, themes: REGISTRY_THEMES, transitions: REGISTRY_TRANSITIONS, assetKinds: ASSET_KINDS, assetRoles: ASSET_ROLES};
+  }
+  if (sub === 'show') {
+    const id = args[1];
+    if (!id) throw new Error('用法: fc scene show <component-id>');
+    const c = COMPONENT_BY_ID[id];
+    if (!c) throw new Error(`未知组件: ${id}（fc scene list 查看可用组件）`);
+    console.log(JSON.stringify(c, null, 2));
+    return c;
+  }
+  throw new Error('用法: fc scene <list|show <id>>');
+}
+
 async function cmdCreate(args, flags) {
   const article = args[0];
   if (!article || article === true) throw new Error('用法: fc create <article.md|-> [--workspace=] [--id=project-001] [--orientation=] [--model=] [--template=] [--force]');
+  if (flags.engine && flags.engine !== true && !['v2', 'v3'].includes(String(flags.engine))) throw new Error(`未知 --engine=${flags.engine}（可选 v2 / v3）`);
   const res = await createFromArticle(article, flags, {logFn: (m) => log(m)});
-  log(`id=${res.id} · 标题=${res.title} · QC=${res.qcOk ? '通过' : '未通过'} · 用时 ${res.sec}s`);
+  log(`id=${res.id} · 标题=${res.title} · 引擎=${res.engine || 'v2'} · QC=${res.qcOk ? '通过' : '未通过'} · 用时 ${res.sec}s`);
   log(`交付目录: ${res.outputDir}`);
   for (const f of res.files) console.log(`  - ${f}`);
   if (res.qcOk === false) process.exitCode = 1;
@@ -491,6 +585,8 @@ async function main() {
   if (cmd === 'brief') return done(await cmdBrief(args.slice(1), flags));
   if (cmd === 'article') return done(await cmdArticle(args.slice(1), flags));
   if (cmd === 'create') return done(await cmdCreate(args.slice(1), flags));
+  if (cmd === 'direct') return done(await cmdDirect(args.slice(1), flags));
+  if (cmd === 'scene') return done(cmdScene(args.slice(1), flags));
   if (cmd === 'bundle') return done(await bundleProject(args[1], flags));
   if (cmd === 'metrics') return done(cmdMetrics(args.slice(1), flags));
   if (cmd === 'batch') return done(await runBatch(args[1], flags));

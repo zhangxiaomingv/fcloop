@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {KIT, ensureDir, exists, readJson, writeJson} from './common.mjs';
-import {SPEC_VERSION as PROTO_SPEC_VERSION, ARTIFACT_VERSION} from '../../fc-spec/src/index.mjs';
+import {SPEC_VERSION as PROTO_SPEC_VERSION, ARTIFACT_VERSION, SUPPORTED_SPEC_VERSIONS} from '../../fc-spec/src/index.mjs';
 
 export const KIT_META = readJson(path.join(KIT, 'fc-kit.json'));
 export const KIT_DEPS = readJson(path.join(KIT, 'deps.lock.json'));
@@ -104,8 +104,8 @@ export function pinProject(root) {
     if (spec.specVersion === undefined) {
       spec.specVersion = SPEC_VERSION;
       writeJson(specFile, spec);
-    } else if (spec.specVersion !== SPEC_VERSION) {
-      throw new Error(`specVersion=${spec.specVersion} 与当前规范 ${SPEC_VERSION} 不一致，需人工迁移`);
+    } else if (!SUPPORTED_SPEC_VERSIONS.includes(spec.specVersion)) {
+      throw new Error(`specVersion=${spec.specVersion} 不在支持列表 ${SUPPORTED_SPEC_VERSIONS.join(', ')} 中，需人工迁移`);
     }
   }
   return id;

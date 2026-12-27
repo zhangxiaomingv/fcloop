@@ -1,0 +1,587 @@
+// Pipeline v3 原生组件库：纯数据驱动（props 由 director 规划、spec 按 registry.json 校验）
+// 每个组件签名 {p: 解析后的 props, t: 相对 beat 开始的秒数, dur: beat 时长, box: {w,h} 布局区像素, beat, data}
+import React from 'react';
+import {Img, Video, staticFile} from 'remotion';
+import {C, FONT, TITLE, SERIF, MONO, GRAD, gradText} from './DocReel';
+
+export type V3CompProps = {p: any; t: number; dur: number; box: {w: number; h: number}; beat?: any; data?: any};
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+const ease = (t: number, a: number, b: number) => {
+  if (b <= a) return t >= b ? 1 : 0;
+  const p = clamp01((t - a) / (b - a));
+  return 1 - Math.pow(1 - p, 3);
+};
+const popE = (t: number, a: number, d = 0.34) => {
+  const p = clamp01((t - a) / d);
+  // out-back 近似
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
+};
+/** 按布局区尺寸缩放字号（竖屏全幅=1） */
+const sc = (box: {w: number; h: number}) => Math.max(0.46, Math.min(box.w / 972, (box.h / 1240) * 1.35));
+const asset = (s: any): string => {
+  const v = String(s ?? '');
+  return /^(https?:|data:|\/)/.test(v) ? v : staticFile(v);
+};
+const TONES: Record<string, string> = {cyan: C.cyan, blue: C.blue, pink: C.pink, green: C.green, yellow: C.yellow, red: C.red};
+const tone = (v: any) => TONES[v] || C.cyan;
+
+/** 把 text 中出现的 hl 片段染色/渐变 */
+const mark = (text: any, hl: any, style: React.CSSProperties = {...gradText, fontWeight: 900}): React.ReactNode => {
+  const s = String(text ?? '');
+  const h = hl ? String(hl) : '';
+  if (!h || !s.includes(h)) return s;
+  const parts = s.split(h);
+  return parts.map((pt, i) => (
+    <React.Fragment key={i}>
+      {pt}
+      {i < parts.length - 1 ? <span style={style}>{h}</span> : null}
+    </React.Fragment>
+  ));
+};
+
+/* ============================ text.* ============================ */
+const Headline: React.FC<V3CompProps> = ({p, t, box}) => {
+  const s = sc(box);
+  const len = String(p.text || '').length;
+  const base = p.size === 'lg' ? 132 : p.size === 'md' ? 96 : p.size === 'sm' ? 72 : len <= 10 ? 128 : len <= 16 ? 102 : len <= 26 ? 82 : 66;
+  const fs = base * s;
+  const ap = ease(t, 0, 0.42);
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', alignItems: p.align === 'center' ? 'center' : 'flex-start', textAlign: p.align === 'center' ? 'center' : 'left', gap: 26 * s, opacity: ap, transform: `translateY(${(1 - ap) * 26 * s}px)`}}>
+      {p.eyebrow ? (
+        <div style={{fontFamily: FONT, fontWeight: 800, fontSize: 28 * s, letterSpacing: 5 * s, color: C.cyan, padding: `${10 * s}px ${24 * s}px`, border: `1.5px solid rgba(0,195,255,.45)`, borderRadius: 999, background: 'rgba(0,195,255,.10)'}}>
+          {p.eyebrow}
+        </div>
+      ) : null}
+      <div style={{fontFamily: TITLE, fontWeight: 900, fontSize: fs, lineHeight: 1.12, color: C.ink, letterSpacing: 1}}>
+        {mark(p.text, p.highlight, {...gradText, fontWeight: 900})}
+      </div>
+      {p.sub ? <div style={{fontFamily: FONT, fontWeight: 600, fontSize: 38 * s, lineHeight: 1.5, color: C.inkSoft, maxWidth: '94%'}}>{p.sub}</div> : null}
+    </div>
+  );
+};
+
+const Quote: React.FC<V3CompProps> = ({p, t, box}) => {
+  const s = sc(box);
+  const len = String(p.text || '').length;
+  const fs = (len <= 18 ? 92 : len <= 34 ? 76 : len <= 56 ? 62 : 52) * s;
+  const ap = ease(t, 0, 0.5);
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 24 * s, opacity: ap}}>
+      <div style={{fontFamily: SERIF, fontWeight: 900, fontSize: 150 * s, lineHeight: 0.7, color: C.cyan, opacity: 0.85}}>“</div>
+      <div style={{fontFamily: SERIF, fontWeight: 700, fontSize: fs, lineHeight: 1.42, color: C.ink, letterSpacing: 1}}>
+        {mark(p.text, p.hl, {color: C.yellow, fontWeight: 900})}
+      </div>
+      {p.cite || p.source ? (
+        <div style={{display: 'flex', alignItems: 'center', gap: 16 * s, fontFamily: FONT, fontSize: 32 * s, fontWeight: 700, color: C.muted, marginTop: 10 * s}}>
+          <span style={{width: 46 * s, height: 3, background: GRAD, borderRadius: 2}} />
+          {p.cite ? <span style={{color: C.inkSoft}}>{p.cite}</span> : null}
+          {p.source ? <span style={{color: C.dim}}>{p.source}</span> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+const Keyword: React.FC<V3CompProps> = ({p, t, box}) => {
+  const s = sc(box);
+  const len = String(p.word || '').length;
+  const fs = (len <= 4 ? 220 : len <= 7 ? 160 : len <= 11 ? 124 : 96) * s;
+  const pp = popE(t, 0.02, 0.42);
+  const accent = p.color ? (TONES[p.color] || p.color) : null;
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 34 * s}}>
+      <div style={{fontFamily: TITLE, fontWeight: 900, fontSize: fs, lineHeight: 1.05, transform: `scale(${pp})`, ...(accent ? {color: accent} : {...gradText, fontWeight: 900})}}>
+        {p.word}
+      </div>
+      <div style={{width: 120 * s, height: 6 * s, borderRadius: 4, background: GRAD, transform: `scaleX(${ease(t, 0.2, 0.7)})`}} />
+      {p.sub ? <div style={{fontFamily: FONT, fontWeight: 700, fontSize: 40 * s, lineHeight: 1.45, color: C.inkSoft, maxWidth: 880 * s, opacity: ease(t, 0.25, 0.7)}}>{p.sub}</div> : null}
+    </div>
+  );
+};
+
+/* ============================ card.points ============================ */
+const Points: React.FC<V3CompProps> = ({p, t, box}) => {
+  const s = sc(box);
+  const items: any[] = p.items || [];
+  const st = Math.min(0.5, Math.max(0.12, (Math.min(2.6, Math.max(0.8, t)) / Math.max(1, items.length + 1))));
+  const startAt = (i: number) => 0.22 + i * st;
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 24 * s}}>
+      {p.title ? <div style={{fontFamily: TITLE, fontWeight: 900, fontSize: 58 * s, color: C.ink, marginBottom: 8 * s}}>{p.title}</div> : null}
+      {p.intro ? <div style={{fontFamily: FONT, fontWeight: 600, fontSize: 34 * s, color: C.muted, marginBottom: 6 * s}}>{p.intro}</div> : null}
+      {items.map((it, i) => {
+        const a = ease(t, startAt(i), startAt(i) + 0.38);
+        const tc = tone(it.tone);
+        return (
+          <div
+            key={i}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 26 * s,
+              padding: `${30 * s}px ${32 * s}px`,
+              borderRadius: 28 * s,
+              background: C.panel,
+              border: `1.5px solid ${C.line}`,
+              borderLeft: `${7 * s}px solid ${tc}`,
+              opacity: a,
+              transform: `translateX(${(1 - a) * 40 * s}px)`,
+            }}
+          >
+            {p.numbered !== false ? (
+              <div style={{flex: 'none', width: 66 * s, height: 66 * s, borderRadius: 99, background: tc, color: C.onAccent, fontFamily: TITLE, fontWeight: 900, fontSize: 40 * s, display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
+                {i + 1}
+              </div>
+            ) : null}
+            <div style={{flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 * s}}>
+              <div style={{fontFamily: FONT, fontWeight: 900, fontSize: 42 * s, lineHeight: 1.3, color: C.ink}}>
+                {it.title ? <span style={{color: tc}}>{it.title}{'  '}</span> : null}
+                {it.kw ? <span style={{color: C.yellow}}>{it.kw}</span> : null}
+                {!it.title && !it.kw ? null : null}
+                <span style={{fontWeight: it.title ? 600 : 800, color: it.title ? C.inkSoft : C.ink, fontSize: it.title ? 36 * s : 42 * s}}>{it.text}</span>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+/* ============================ card.stat ============================ */
+const fmtNum = (v: number, target: string) => {
+  const dec = (target.split('.')[1] || '').length;
+  const n = dec > 0 ? v.toFixed(dec) : Math.round(v).toLocaleString('en-US');
+  return n;
+};
+const Stat: React.FC<V3CompProps> = ({p, t, box}) => {
+  const s = sc(box);
+  const raw = p.value;
+  const target = typeof raw === 'string' ? raw : String(raw);
+  const asNum = typeof raw === 'number' ? raw : /^-?[\d,]+(\.\d+)?$/.test(target) ? Number(target.replace(/,/g, '')) : null;
+  const ap = ease(t, 0, 0.4);
+  const cp = ease(t, 0.12, 0.95);
+  const shown = asNum !== null ? fmtNum(asNum * cp, target) : target;
+  const bars: any[] = p.bars || [];
+  const maxV = Math.max(1, ...bars.map((b) => Math.abs(Number(b.value) || 0)));
+  const valueLen = String(shown).length + String(p.unit || '').length;
+  const fs = (valueLen <= 4 ? 230 : valueLen <= 7 ? 170 : valueLen <= 10 ? 128 : 98) * s;
+  const appear = ease(t, 0.42, 0.8);
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 18 * s, opacity: ap}}>
+      {p.label ? <div style={{fontFamily: FONT, fontWeight: 800, fontSize: 38 * s, color: C.inkSoft, letterSpacing: 2}}>{p.label}</div> : null}
+      <div style={{display: 'flex', alignItems: 'baseline', gap: 10 * s, flexWrap: 'wrap'}}>
+        {p.prefix ? <span style={{fontFamily: TITLE, fontWeight: 900, fontSize: fs * 0.56, color: C.cyan}}>{p.prefix}</span> : null}
+        <span style={{fontFamily: TITLE, fontWeight: 900, fontSize: fs, lineHeight: 1, ...gradText, fontWeight: 900}}>{shown}</span>
+        {p.unit ? <span style={{fontFamily: FONT, fontWeight: 900, fontSize: fs * 0.42, color: C.ink}}>{p.unit}</span> : null}
+      </div>
+      {p.delta ? (
+        <div style={{display: 'inline-flex', alignSelf: 'flex-start', alignItems: 'center', gap: 10, padding: `${8 * s}px ${22 * s}px`, borderRadius: 999, background: 'rgba(53,200,56,.14)', border: '1.5px solid rgba(53,200,56,.5)', fontFamily: FONT, fontWeight: 800, fontSize: 32 * s, color: C.green}}>
+          <svg width={26 * s} height={26 * s} viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke={C.green} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          {p.delta}
+        </div>
+      ) : null}
+      {bars.length ? (
+        <div style={{display: 'flex', flexDirection: 'column', gap: 20 * s, marginTop: 14 * s, opacity: appear}}>
+          {bars.map((b, i) => {
+            const bp = ease(t, 0.5 + i * 0.14, 0.5 + i * 0.14 + 0.5);
+            const w = (Math.abs(Number(b.value) || 0) / maxV) * 100 * bp;
+            return (
+              <div key={i} style={{display: 'flex', alignItems: 'center', gap: 20 * s}}>
+                <div style={{width: 220 * s, fontFamily: FONT, fontWeight: 700, fontSize: 32 * s, color: C.inkSoft, flex: 'none', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>{b.label}</div>
+                <div style={{flex: 1, height: 30 * s, borderRadius: 99, background: C.panel2, overflow: 'hidden'}}>
+                  <div style={{width: `${w}%`, height: '100%', borderRadius: 99, background: b.grow ? GRAD : C.blue}} />
+                </div>
+                <div style={{width: 100 * s, textAlign: 'right', fontFamily: FONT, fontWeight: 800, fontSize: 28 * s, color: C.ink, flex: 'none'}}>{b.value}</div>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+      {p.note ? <div style={{fontFamily: FONT, fontWeight: 600, fontSize: 32 * s, color: C.muted, lineHeight: 1.5, marginTop: 8 * s, opacity: appear}}>{p.note}</div> : null}
+    </div>
+  );
+};
+
+/* ============================ card.compare ============================ */
+const Compare: React.FC<V3CompProps> = ({p, t, box}) => {
+  const s = sc(box);
+  const col = (side: any, isRight: boolean, delay: number) => {
+    const a = ease(t, delay, delay + 0.45);
+    const tc = isRight ? C.green : C.red;
+    return (
+      <div style={{flex: 1, minWidth: 0, padding: `${30 * s}px ${28 * s}px`, borderRadius: 28 * s, background: C.panel, border: `1.5px solid ${tc}55`, borderTop: `${7 * s}px solid ${tc}`, opacity: a, transform: `translateY(${(1 - a) * 34 * s}px)`}}>
+        <div style={{fontFamily: TITLE, fontWeight: 900, fontSize: 46 * s, color: tc, marginBottom: 20 * s}}>{side.label}</div>
+        <div style={{display: 'flex', flexDirection: 'column', gap: 16 * s}}>
+          {(side.items || []).map((it: string, i: number) => (
+            <div key={i} style={{display: 'flex', gap: 14 * s, fontFamily: FONT, fontWeight: 700, fontSize: 34 * s, lineHeight: 1.4, color: C.ink}}>
+              <span style={{color: tc, fontWeight: 900, flex: 'none'}}>{isRight ? '✓' : '✕'}</span>
+              <span>{it}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+  const vp = ease(t, 0.7, 1.05);
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 24 * s}}>
+      {p.title ? <div style={{fontFamily: TITLE, fontWeight: 900, fontSize: 54 * s, color: C.ink}}>{p.title}</div> : null}
+      <div style={{display: 'flex', gap: 22 * s, alignItems: 'stretch'}}>
+        {col(p.left, false, 0.12)}
+        {col(p.right, true, 0.32)}
+      </div>
+      {p.verdict ? (
+        <div style={{alignSelf: 'center', marginTop: 10 * s, padding: `${16 * s}px ${36 * s}px`, borderRadius: 999, background: 'rgba(0,195,255,.13)', border: `1.5px solid ${C.cyan}88`, fontFamily: FONT, fontWeight: 900, fontSize: 36 * s, color: '#8BE6FF', opacity: vp, transform: `scale(${0.92 + 0.08 * vp})`}}>
+          {p.verdict}
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+/* ============================ chart.bar ============================ */
+const ChartBar: React.FC<V3CompProps> = ({p, t, box}) => {
+  const s = sc(box);
+  const series: any[] = p.series || [];
+  const maxV = p.max && p.max > 0 ? p.max : Math.max(1, ...series.map((x) => Number(x.value) || 0));
+  const fmt = (v: number) => (Math.abs(v) >= 10000 ? `${(v / 10000).toFixed(1)}万` : String(v));
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 26 * s}}>
+      {p.title ? <div style={{fontFamily: TITLE, fontWeight: 900, fontSize: 54 * s, color: C.ink}}>{p.title}{p.unit ? <span style={{fontFamily: FONT, fontSize: 30 * s, color: C.muted, fontWeight: 700, marginLeft: 14 * s}}>单位：{p.unit}</span> : null}</div> : null}
+      <div style={{display: 'flex', flexDirection: 'column', gap: 26 * s}}>
+        {series.map((it, i) => {
+          const a = ease(t, 0.16 + i * 0.1, 0.86 + i * 0.1);
+          const w = ((Number(it.value) || 0) / maxV) * 100 * a;
+          return (
+            <div key={i} style={{display: 'flex', alignItems: 'center', gap: 22 * s, opacity: ease(t, 0.05 + i * 0.08, 0.35 + i * 0.08)}}>
+              <div style={{width: 210 * s, flex: 'none', fontFamily: FONT, fontWeight: 800, fontSize: 34 * s, color: it.hl ? C.ink : C.inkSoft, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>{it.label}</div>
+              <div style={{flex: 1, height: 64 * s, borderRadius: 16 * s, background: C.panel2, overflow: 'hidden', position: 'relative'}}>
+                <div style={{width: `${w}%`, height: '100%', borderRadius: 16 * s, background: it.hl ? GRAD : 'linear-gradient(90deg,#2B3A55,#4C66A0)'}} />
+              </div>
+              <div style={{width: 170 * s, flex: 'none', textAlign: 'right', fontFamily: TITLE, fontWeight: 900, fontSize: 46 * s, color: it.hl ? C.cyan : C.ink}}>{fmt(Number(it.value) || 0)}{p.unit ? <span style={{fontSize: 26 * s, color: C.muted, marginLeft: 4}}>{p.unit}</span> : null}</div>
+            </div>
+          );
+        })}
+      </div>
+      {p.note ? <div style={{fontFamily: FONT, fontWeight: 600, fontSize: 30 * s, color: C.muted, opacity: ease(t, 0.8, 1.2)}}>{p.note}</div> : null}
+    </div>
+  );
+};
+
+/* ============================ code.block / code.terminal ============================ */
+const WindowBar: React.FC<{s: number; title?: string; chip?: string}> = ({s, title, chip}) => (
+  <div style={{display: 'flex', alignItems: 'center', gap: 12 * s, padding: `${18 * s}px ${24 * s}px`, background: C.panel2, borderBottom: `1.5px solid ${C.line}`}}>
+    {[C.red, C.yellow, C.green].map((c) => (
+      <span key={c} style={{width: 16 * s, height: 16 * s, borderRadius: 99, background: c, opacity: 0.9}} />
+    ))}
+    <span style={{flex: 1, textAlign: 'center', fontFamily: MONO, fontWeight: 700, fontSize: 26 * s, color: C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>{title || ''}</span>
+    {chip ? <span style={{fontFamily: MONO, fontWeight: 800, fontSize: 22 * s, color: C.cyan, border: `1.5px solid ${C.cyan}66`, borderRadius: 8, padding: `${4 * s}px ${12 * s}px`}}>{chip}</span> : null}
+  </div>
+);
+const CodeBlock: React.FC<V3CompProps> = ({p, t, box}) => {
+  const s = sc(box);
+  const lines: string[] = String(p.code || '').replace(/\t/g, '  ').split('\n').slice(0, 24);
+  const hl = new Set<number>((p.hl || []).map((n: number) => n - 1));
+  const fs = Math.min(34, Math.max(20, 580 / Math.max(1, lines.length))) * s;
+  const a = ease(t, 0, 0.35);
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 22 * s, opacity: a, transform: `translateY(${(1 - a) * 24 * s}px)`}}>
+      <div style={{borderRadius: 26 * s, overflow: 'hidden', background: '#0B0F16', border: `1.5px solid ${C.line}`, boxShadow: '0 24px 60px rgba(0,0,0,.45)'}}>
+        <WindowBar s={s} title={p.filename || 'code'} chip={p.lang || 'js'} />
+        <div style={{padding: `${22 * s}px 0`, fontFamily: MONO, fontWeight: 600, fontSize: fs, lineHeight: 1.55, color: '#DCE6F2'}}>
+          {lines.map((ln, i) => (
+            <div key={i} style={{display: 'flex', gap: 18 * s, padding: `0 ${24 * s}px`, background: hl.has(i) ? 'rgba(0,195,255,.14)' : 'transparent', borderLeft: `${5 * s}px solid ${hl.has(i) ? C.cyan : 'transparent'}`}}>
+              <span style={{width: 34 * s, textAlign: 'right', color: C.dim, flex: 'none', userSelect: 'none'}}>{i + 1}</span>
+              <span style={{whiteSpace: 'pre', overflow: 'hidden', textOverflow: 'ellipsis'}}>{ln || ' '}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      {p.caption ? <div style={{fontFamily: FONT, fontWeight: 700, fontSize: 34 * s, color: C.inkSoft, textAlign: 'center'}}>{p.caption}</div> : null}
+    </div>
+  );
+};
+
+const Terminal: React.FC<V3CompProps> = ({p, t, box}) => {
+  const s = sc(box);
+  const cmd = String(p.cmd || '');
+  const typed = cmd.slice(0, Math.floor(ease(t, 0.12, 0.12 + Math.max(0.35, cmd.length * 0.035)) * cmd.length));
+  const lines: any[] = p.lines || [];
+  const cmdDone = 0.12 + Math.max(0.35, cmd.length * 0.035) + 0.1;
+  const toneCol: Record<string, string> = {ok: C.green, warn: C.yellow, dim: C.muted, info: C.cyan};
+  const stages: any[] = p.stages || [];
+  const a = ease(t, 0, 0.3);
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 24 * s, opacity: a}}>
+      {stages.length ? (
+        <div style={{display: 'flex', flexWrap: 'wrap', gap: 12 * s}}>
+          {stages.map((st, i) => {
+            const on = ease(t, (cmdDone * 0.3) + i * 0.18, (cmdDone * 0.3) + i * 0.18 + 0.25);
+            const hot = st.hot;
+            return (
+              <span key={i} style={{fontFamily: FONT, fontWeight: 800, fontSize: 28 * s, padding: `${10 * s}px ${20 * s}px`, borderRadius: 999, color: hot ? C.onAccent : C.inkSoft, background: hot ? `rgba(0,195,255,${0.25 + 0.75 * on})` : C.panel, border: `1.5px solid ${hot ? C.cyan : C.line}`, opacity: 0.45 + 0.55 * on}}>
+                {st.label}
+              </span>
+            );
+          })}
+        </div>
+      ) : null}
+      <div style={{borderRadius: 26 * s, overflow: 'hidden', background: '#0A0E14', border: `1.5px solid ${C.line}`, boxShadow: '0 24px 60px rgba(0,0,0,.45)'}}>
+        <WindowBar s={s} title={p.title || 'terminal'} />
+        <div style={{padding: `${28 * s}px ${28 * s}px`, fontFamily: MONO, fontWeight: 600, fontSize: 34 * s, lineHeight: 1.6, color: '#DCE6F2', minHeight: 200 * s}}>
+          <div style={{display: 'flex', gap: 14 * s}}>
+            <span style={{color: C.green, fontWeight: 900}}>$</span>
+            <span style={{whiteSpace: 'pre-wrap', wordBreak: 'break-all'}}>{typed}<span style={{opacity: typed.length < cmd.length ? 0.9 : 0.0}}>▌</span></span>
+          </div>
+          {lines.map((ln, i) => {
+            const at = cmdDone + i * 0.16;
+            const lp = ease(t, at, at + 0.22);
+            return (
+              <div key={i} style={{whiteSpace: 'pre-wrap', wordBreak: 'break-word', color: toneCol[ln.tone] || C.inkSoft, opacity: lp, transform: `translateX(${(1 - lp) * 12 * s}px)`}}>
+                {ln.text}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* ============================ flow.steps ============================ */
+const Flow: React.FC<V3CompProps> = ({p, t, box}) => {
+  const s = sc(box);
+  const steps: any[] = p.steps || [];
+  const horizontal = p.direction === 'horizontal' || (p.direction === 'auto' && box.w > box.h * 1.5);
+  const lineCol = C.line;
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 26 * s}}>
+      {p.title ? <div style={{fontFamily: TITLE, fontWeight: 900, fontSize: 54 * s, color: C.ink}}>{p.title}</div> : null}
+      <div style={{display: 'flex', flexDirection: horizontal ? 'row' : 'column', alignItems: horizontal ? 'stretch' : 'stretch', gap: 0}}>
+        {steps.map((st, i) => {
+          const a = ease(t, 0.15 + i * 0.22, 0.15 + i * 0.22 + 0.4);
+          const last = i === steps.length - 1;
+          const node = (
+            <div style={{flex: 'none', display: 'flex', flexDirection: horizontal ? 'column' : 'row', alignItems: 'center', gap: 0}}>
+              <div style={{width: 64 * s, height: 64 * s, borderRadius: 99, background: i === 0 ? GRAD : C.panel2, border: `2px solid ${i === 0 ? 'transparent' : C.cyan}`, color: i === 0 ? C.onAccent : C.cyan, fontFamily: TITLE, fontWeight: 900, fontSize: 36 * s, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none'}}>
+                {i + 1}
+              </div>
+              {!last ? (
+                <div
+                  style={{
+                    background: `linear-gradient(${horizontal ? '90deg' : '180deg'}, ${C.cyan}, ${C.blue})`,
+                    width: horizontal ? '100%' : 4 * s,
+                    height: horizontal ? 4 * s : 46 * s,
+                    minWidth: horizontal ? 40 * s : 4 * s,
+                    minHeight: horizontal ? 4 * s : 36 * s,
+                    flex: horizontal ? 1 : 'none',
+                    opacity: ease(t, 0.3 + i * 0.22, 0.55 + i * 0.22),
+                  }}
+                />
+              ) : null}
+            </div>
+          );
+          const card = (
+            <div style={{flex: horizontal ? 1 : undefined, minWidth: 0, padding: horizontal ? `${18 * s}px ${10 * s}px 0` : `${6 * s}px 0 ${i < steps.length - 1 ? 34 * s : 0}px ${26 * s}px`, opacity: a, transform: `translateY(${(1 - a) * 22 * s}px)`}}>
+              <div style={{fontFamily: FONT, fontWeight: 900, fontSize: 42 * s, color: C.ink}}>{st.title}</div>
+              {st.text ? <div style={{fontFamily: FONT, fontWeight: 600, fontSize: 32 * s, lineHeight: 1.42, color: C.muted, marginTop: 6 * s}}>{st.text}</div> : null}
+            </div>
+          );
+          return horizontal ? (
+            <div key={i} style={{flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'stretch'}}>
+              {node}
+              {card}
+            </div>
+          ) : (
+            <div key={i} style={{display: 'flex', gap: 0, alignItems: 'flex-start'}}>
+              <div style={{width: 64 * s, flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center'}}>
+                <div style={{width: 64 * s, height: 64 * s, borderRadius: 99, background: i === 0 ? GRAD : C.panel2, border: `2px solid ${i === 0 ? 'transparent' : C.cyan}`, color: i === 0 ? C.onAccent : C.cyan, fontFamily: TITLE, fontWeight: 900, fontSize: 36 * s, display: 'flex', alignItems: 'center', justifyContent: 'center'}}>{i + 1}</div>
+                {!last ? <div style={{width: 4 * s, flex: 1, minHeight: 58 * s, background: `linear-gradient(180deg, ${C.cyan}, ${C.blue})`, opacity: ease(t, 0.3 + i * 0.22, 0.55 + i * 0.22)}} /> : null}
+              </div>
+              <div style={{flex: 1, minWidth: 0, padding: `${2 * s}px 0 ${34 * s}px ${26 * s}px`, opacity: a, transform: `translateY(${(1 - a) * 22 * s}px)`}}>
+                <div style={{fontFamily: FONT, fontWeight: 900, fontSize: 44 * s, color: C.ink}}>{st.title}</div>
+                {st.text ? <div style={{fontFamily: FONT, fontWeight: 600, fontSize: 33 * s, lineHeight: 1.45, color: C.muted, marginTop: 6 * s}}>{st.text}</div> : null}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div style={{display: 'none', color: lineCol}} />
+    </div>
+  );
+};
+
+/* ============================ icon.svg ============================ */
+const ICON_PATHS: Record<string, string> = {
+  check: 'M4 12.5l5.2 5.2L20 6.8',
+  spark: 'M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z',
+  bulb: 'M9 18h6M10 21h4M12 3a6.5 6.5 0 00-3.8 11.8c.5.4.8 1 .8 1.7V17h6v-.5c0-.7.3-1.3.8-1.7A6.5 6.5 0 0012 3z',
+  alert: 'M12 3l10 18H2L12 3zM12 10v5M12 18v.5',
+  target: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 16.5a4.5 4.5 0 100-9 4.5 4.5 0 000 9zM12 13.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3z',
+  rocket: 'M5 15c-1.5 1.5-2 5-2 5s3.5-.5 5-2M14 4c3 0 6 3 6 6 0 3-3 6-8 8l-4-4c2-5 3-10 6-10zM9 11l4 4M15 9h.01',
+  clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3.5 2',
+  shield: 'M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6l8-3zM9 12l2 2 4-4',
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  users: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 11a3.5 3.5 0 100-7M18 21c0-2.5-.8-4.4-2.3-5.6 3.3-.2 6.3 1.6 6.3 5.6',
+  code: 'M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16',
+  ai: 'M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8zM19 15l.9 2.6L22.5 18.5l-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9z',
+  book: 'M4 4h7a2 2 0 012 2v14a2 2 0 00-2-2H4V4zM20 4h-7a2 2 0 00-2 2v14a2 2 0 012-2h7V4z',
+  flag: 'M5 21V4M5 4h13l-3 4.5L18 13H5',
+  tool: 'M14.5 6.5a4 4 0 01-5.2 5.2L4 17l3 3 5.3-5.3a4 4 0 015.2-5.2l-2.3 2.3 1.5 1.5 2.3-2.3a4 4 0 01-4.5-4.5z',
+  heart: 'M12 20.5S3.5 15.5 3.5 9.5a4.7 4.7 0 018.5-2.6 4.7 4.7 0 018.5 2.6c0 6-8.5 11-8.5 11z',
+};
+const IconSvg: React.FC<V3CompProps> = ({p, t, box}) => {
+  const s = sc(box);
+  const tc = tone(p.tone);
+  const pp = popE(t, 0.02, 0.42);
+  const path = ICON_PATHS[p.icon] || ICON_PATHS.spark;
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 30 * s}}>
+      <div style={{width: 250 * s, height: 250 * s, borderRadius: 99, display: 'flex', alignItems: 'center', justifyContent: 'center', background: `radial-gradient(circle at 50% 40%, ${tc}33, ${C.panel} 72%)`, border: `3px solid ${tc}88`, boxShadow: `0 0 90px ${tc}44`, transform: `scale(${pp})`}}>
+        <svg width={136 * s} height={136 * s} viewBox="0 0 24 24" fill="none" stroke={tc} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d={path} />
+        </svg>
+      </div>
+      {p.label ? <div style={{fontFamily: TITLE, fontWeight: 900, fontSize: 70 * s, color: C.ink, opacity: ease(t, 0.2, 0.55)}}>{p.label}</div> : null}
+      {p.sub ? <div style={{fontFamily: FONT, fontWeight: 600, fontSize: 36 * s, lineHeight: 1.45, color: C.muted, maxWidth: 860 * s, opacity: ease(t, 0.3, 0.65)}}>{p.sub}</div> : null}
+    </div>
+  );
+};
+
+/* ============================ media.* ============================ */
+const MediaImage: React.FC<V3CompProps> = ({p, t, box}) => {
+  const s = sc(box);
+  const ap = ease(t, 0, 0.45);
+  const zoom = 1.045 - 0.045 * ease(t, 0, 1.1);
+  const focus = Array.isArray(p.focus) ? `${(Number(p.focus[0]) || 0.5) * 100}% ${(Number(p.focus[1]) || 0.5) * 100}%` : '50% 50%';
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 20 * s, opacity: ap}}>
+      {p.frame === 'browser' ? (
+        <div style={{borderRadius: 24 * s, overflow: 'hidden', border: `1.5px solid ${C.line}`, background: '#0B0F16', boxShadow: '0 24px 60px rgba(0,0,0,.45)'}}>
+          <WindowBar s={s} title={p.caption || 'image'} />
+          <div style={{height: 700 * s, overflow: 'hidden'}}>
+            <Img src={asset(p.src)} style={{width: '100%', height: '100%', objectFit: p.fit || 'cover', objectPosition: focus, transform: `scale(${zoom})`}} />
+          </div>
+        </div>
+      ) : (
+        <div style={{borderRadius: p.frame === 'none' ? 0 : 28 * s, overflow: 'hidden', border: p.frame === 'none' ? 'none' : `1.5px solid ${C.line}`, height: 720 * s, boxShadow: '0 24px 60px rgba(0,0,0,.45)'}}>
+          <Img src={asset(p.src)} style={{width: '100%', height: '100%', objectFit: p.fit || 'cover', objectPosition: focus, transform: `scale(${zoom})`}} />
+        </div>
+      )}
+      {p.caption && p.frame !== 'browser' ? <div style={{fontFamily: FONT, fontWeight: 700, fontSize: 34 * s, color: C.inkSoft, textAlign: 'center'}}>{p.caption}</div> : null}
+    </div>
+  );
+};
+
+const MediaScreenshot: React.FC<V3CompProps> = ({p, t, box}) => {
+  const s = sc(box);
+  const ap = ease(t, 0, 0.45);
+  const f = p.focus && typeof p.focus === 'object' ? p.focus : null;
+  const zoom = f?.zoom ? 1 + (Number(f.zoom) - 1) * ease(t, 0.3, 1.1) : 1;
+  const tx = f ? -((Number(f.x) || 0) - 0.5) * (zoom - 1) * 100 : 0;
+  const ty = f ? -((Number(f.y) || 0) - 0.5) * (zoom - 1) * 100 : 0;
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 20 * s, opacity: ap}}>
+      <div style={{borderRadius: 26 * s, overflow: 'hidden', border: `1.5px solid ${C.line}`, background: '#0B0F16', boxShadow: '0 26px 70px rgba(0,0,0,.5)'}}>
+        <div style={{display: 'flex', alignItems: 'center', gap: 12 * s, padding: `${18 * s}px ${22 * s}px`, background: C.panel2, borderBottom: `1.5px solid ${C.line}`}}>
+          {[C.red, C.yellow, C.green].map((c) => (
+            <span key={c} style={{width: 16 * s, height: 16 * s, borderRadius: 99, background: c}} />
+          ))}
+          <div style={{flex: 1, marginLeft: 10 * s, height: 42 * s, borderRadius: 12 * s, background: 'rgba(255,255,255,.06)', display: 'flex', alignItems: 'center', padding: `0 ${20 * s}px`, fontFamily: MONO, fontSize: 24 * s, color: C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>
+            {p.url || 'screenshot'}
+          </div>
+        </div>
+        <div style={{height: 720 * s, overflow: 'hidden', position: 'relative'}}>
+          <Img src={asset(p.src || p.img)} style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${zoom}) translate(${tx}%, ${ty}%)`}} />
+        </div>
+      </div>
+      {p.caption ? <div style={{fontFamily: FONT, fontWeight: 700, fontSize: 34 * s, color: C.inkSoft, textAlign: 'center'}}>{p.caption}</div> : null}
+    </div>
+  );
+};
+
+const MediaVideo: React.FC<V3CompProps> = ({p, t, box}) => {
+  const s = sc(box);
+  const ap = ease(t, 0, 0.45);
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 20 * s, opacity: ap}}>
+      <div style={{position: 'relative', borderRadius: 28 * s, overflow: 'hidden', border: `1.5px solid ${C.line}`, height: 760 * s, background: '#000', boxShadow: '0 24px 60px rgba(0,0,0,.45)'}}>
+        <Video src={asset(p.src)} muted={p.muted !== false} loop={p.loop !== false} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
+        {p.caption ? (
+          <div style={{position: 'absolute', left: 0, right: 0, bottom: 0, padding: `${40 * s}px ${28 * s}px ${24 * s}px`, background: 'linear-gradient(180deg, transparent, rgba(0,0,0,.78))', fontFamily: FONT, fontWeight: 800, fontSize: 34 * s, color: '#fff', textAlign: 'center'}}>
+            {p.caption}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+};
+
+/* ============================ card.cta ============================ */
+const Cta: React.FC<V3CompProps> = ({p, t, box, data}) => {
+  const s = sc(box);
+  const meta = data?.meta || {};
+  const keyword = p.keyword || meta.search?.keyword || '';
+  const reason = p.reason || meta.save?.reason || '';
+  const ap = ease(t, 0, 0.45);
+  const pp = popE(t, 0.08, 0.45);
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 30 * s, opacity: ap}}>
+      <div style={{fontFamily: TITLE, fontWeight: 900, fontSize: 84 * s, color: C.ink, transform: `scale(${0.94 + 0.06 * pp})`}}>
+        {p.headline || '先收藏，再慢慢看'}
+      </div>
+      {reason ? (
+        <div style={{display: 'flex', alignItems: 'flex-start', gap: 20 * s, padding: `${28 * s}px ${32 * s}px`, borderRadius: 28 * s, background: C.panel, border: `1.5px solid ${C.line}`, textAlign: 'left', maxWidth: 880 * s}}>
+          <svg width={46 * s} height={46 * s} viewBox="0 0 24 24" style={{flex: 'none', marginTop: 4 * s}}>
+            <path d="M6 3h12v18l-6-4.2L6 21V3z" fill="none" stroke={C.yellow} strokeWidth="2.2" strokeLinejoin="round" />
+          </svg>
+          <div style={{fontFamily: FONT, fontWeight: 800, fontSize: 38 * s, lineHeight: 1.45, color: C.ink}}>{reason}</div>
+        </div>
+      ) : null}
+      {keyword ? (
+        <div style={{display: 'inline-flex', alignItems: 'center', gap: 16 * s, padding: `${20 * s}px ${36 * s}px`, borderRadius: 999, background: 'rgba(0,195,255,.12)', border: `1.5px solid ${C.cyan}88`, opacity: ease(t, 0.25, 0.6)}}>
+          <svg width={36 * s} height={36 * s} viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke={C.cyan} strokeWidth="2.6" /><line x1="15.6" y1="15.6" x2="21" y2="21" stroke={C.cyan} strokeWidth="2.6" strokeLinecap="round" /></svg>
+          <span style={{fontFamily: FONT, fontWeight: 900, fontSize: 40 * s, color: C.ink}}>
+            抖音搜索「<span style={{color: C.cyan}}>{keyword}</span>」
+          </span>
+        </div>
+      ) : null}
+      <div style={{display: 'flex', alignItems: 'center', gap: 20 * s, opacity: ease(t, 0.4, 0.75)}}>
+        <div style={{padding: `${22 * s}px ${54 * s}px`, borderRadius: 999, background: GRAD, color: C.onAccent, fontFamily: FONT, fontWeight: 900, fontSize: 42 * s, transform: `scale(${pp})`}}>
+          {p.button || '关注'}
+        </div>
+        {p.action || p.brand ? <div style={{fontFamily: FONT, fontWeight: 800, fontSize: 34 * s, color: C.inkSoft}}>{p.action || p.brand}</div> : null}
+      </div>
+    </div>
+  );
+};
+
+const Fallback: React.FC<V3CompProps> = ({p}) => (
+  <div style={{padding: 40, borderRadius: 24, border: '2px dashed rgba(255,255,255,.25)', fontFamily: FONT, fontSize: 40, color: '#C9D4E0'}}>{String(p?.text || '未知组件')}</div>
+);
+
+export const V3_COMPONENTS: Record<string, React.FC<V3CompProps>> = {
+  'text.headline': Headline,
+  'text.quote': Quote,
+  'text.keyword': Keyword,
+  'card.points': Points,
+  'card.stat': Stat,
+  'card.compare': Compare,
+  'chart.bar': ChartBar,
+  'code.block': CodeBlock,
+  'code.terminal': Terminal,
+  'flow.steps': Flow,
+  'icon.svg': IconSvg,
+  'media.image': MediaImage,
+  'media.screenshot': MediaScreenshot,
+  'media.video': MediaVideo,
+  'card.cta': Cta,
+};
+
+export const V3_COMPONENT_IDS = Object.keys(V3_COMPONENTS);
+export {Fallback as V3Fallback};

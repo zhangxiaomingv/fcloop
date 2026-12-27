@@ -60,25 +60,52 @@ export function buildScriptMd(spec, data = null) {
   beats.forEach((b, idx) => {
     const tb = data?.beats?.find((x) => x.id === b.id) || (data?.beats ? data.beats[idx] : null);
     const range = tb ? `${fmtSec(tb.voStart ?? tb.start)} – ${fmtSec(tb.end)}` : '';
-    out.push(`### ${idx + 1}. ${b.scene}${b.id ? ` · ${b.id}` : ''}${range ? ` · ${range}` : ''}`);
+    const comp = b.visual?.component || b.scene;
+    out.push(`### ${idx + 1}. ${comp}${b.id ? ` · ${b.id}` : ''}${range ? ` · ${range}` : ''}`);
     out.push('');
     out.push(`> ${String(b.text || '').trim()}`);
     out.push('');
-    const lines = Array.isArray(b.props?.lines) ? b.props.lines.map((l) => (typeof l === 'string' ? l : l?.t || l?.text || '')).filter(Boolean) : [];
-    if (b.props?.title) out.push(`- 画面标题：${b.props.title}`);
+    const p = b.props || {};
+    const lines = Array.isArray(p.lines) ? p.lines.map((l) => (typeof l === 'string' ? l : l?.t || l?.text || '')).filter(Boolean) : [];
+    if (p.title) out.push(`- 画面标题：${p.title}`);
     if (lines.length) out.push(`- 画面文字：${lines.join(' / ')}`);
-    if (b.props?.heading) out.push(`- 小标题：${b.props.heading}`);
-    if (Array.isArray(b.props?.items) && b.props.items.length) out.push(`- 要点：${b.props.items.map((it) => (typeof it === 'string' ? it : it.t || it.text || '')).filter(Boolean).join('；')}`);
+    if (p.heading) out.push(`- 小标题：${p.heading}`);
+    if (Array.isArray(p.items) && p.items.length) out.push(`- 要点：${p.items.map((it) => (typeof it === 'string' ? it : it.t || it.text || '')).filter(Boolean).join('；')}`);
+    if (b.visual) {
+      const v = b.visual.props || {};
+      const row = (label, val) => {
+        if (val === undefined || val === null) return;
+        const t = String(val).trim();
+        if (t) out.push(`- ${label}：${t}`);
+      };
+      if (b.visual.layout?.preset || typeof b.visual.layout === 'string') row('版式', b.visual.layout?.preset || b.visual.layout);
+      if (b.visual.motion?.in || typeof b.visual.motion === 'string') row('动效', b.visual.motion?.in || b.visual.motion);
+      row('画面文字', v.text);
+      row('画面标题', v.headline || v.title);
+      row('副句', v.sub);
+      row('眉标', v.eyebrow);
+      row('高亮', v.highlight || v.hl || v.keyword);
+      if (Array.isArray(v.items) && v.items.length) row('要点', v.items.map((it) => (typeof it === 'string' ? it : it.t || it.text || it.title || '')).filter(Boolean).join('；'));
+      if (Array.isArray(v.steps) && v.steps.length) row('步骤', v.steps.map((x) => (typeof x === 'string' ? x : [x.title, x.text].filter(Boolean).join(' '))).filter(Boolean).join(' → '));
+      if (v.left || v.right) row('对比', `${v.left?.label || v.left?.title || ''} vs ${v.right?.label || v.right?.title || ''}${v.verdict ? ` → ${v.verdict}` : ''}`);
+      if (v.value !== undefined || v.label) row('数据', `${v.label || ''} ${v.value ?? ''}${v.unit || ''}`);
+      if (v.reason) row('收藏理由', v.reason);
+      if (v.action) row('行动', v.action);
+      row('素材', v.asset);
+      if (v.src && !/^https?:/.test(v.src)) row('素材文件', v.src);
+      if (Array.isArray(b.assets) && b.assets.length) row('素材声明', b.assets.map((a) => (typeof a === 'string' ? a : `${a.id}(${a.kind || 'image'}${a.role ? '/' + a.role : ''}${a.path || a.file ? ':' + (a.path || a.file) : ''})`)).join('；'));
+    }
     if (b.sfx) out.push(`- 音效：${JSON.stringify(b.sfx)}`);
     out.push('');
   });
   out.push('## 依据');
   out.push('');
-  for (const e of Array.isArray(meta.evidence) ? meta.evidence : []) {
+  const evid = Array.isArray(meta.evidence) ? meta.evidence : Array.isArray(meta.save?.sources) ? meta.save.sources : [];
+  for (const e of evid) {
     if (typeof e === 'string') out.push(`- ${e}`);
     else if (e && typeof e === 'object') out.push(`- ${e.text || ''}${e.source ? `（${e.source}）` : ''}`);
   }
-  if (!(meta.evidence || []).length) out.push('- 见原文');
+  if (!evid.length) out.push('- 见原文');
   out.push('');
   out.push('## 封面');
   out.push('');
@@ -98,7 +125,7 @@ export function publishFromSpec(root, spec) {
   const briefLike = {
     title: meta.title,
     searchKeyword: meta.search?.keyword || '',
-    saveReason: meta.saveReason || '',
+    saveReason: meta.saveReason || meta.save?.reason || '',
     structure: meta.structure || 'opinion',
   };
   const file = root ? path.join(root, 'scripts', 'publish.json') : null;

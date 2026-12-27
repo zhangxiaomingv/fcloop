@@ -260,6 +260,70 @@ export function resolveProps(root, spec, scene, props, item = {}) {
   return {scene, props: p};
 }
 
+/** v3：解析 beat.visual 的素材引用；media.* 缺素材时确定性降级为 text.quote */
+export function resolveVisualProps(root, spec, item, manifest = null) {
+  const man = manifest || readJson(path.join(root, 'public', 'img', 'manifest.json'), {});
+  const v = item.visual || {};
+  const comp = v.component;
+  if (typeof comp === 'string' && comp.startsWith('legacy.')) {
+    const name = comp.slice('legacy.'.length);
+    const r = resolveProps(root, spec, name, v.props || {}, item);
+    return {scene: r.scene, props: r.props, visual: {...v, component: `legacy.${r.scene}`, props: r.props}};
+  }
+  const p = structuredClone(v.props || {});
+  const decls = (item.assets || []).map((a) => (typeof a === 'string' ? {id: a} : a)).filter((a) => a && a.id);
+  const assetSrc = (decl) => {
+    if (!decl) return null;
+    const m = man[`v3_${decl.id}`];
+    if (m) {
+      if (m.fallback === 'none' || !m.out) return null;
+      if (exists(path.join(root, 'public', m.out))) return m.out;
+      return null;
+    }
+    const direct = decl.path || decl.file;
+    if (direct) {
+      const rel = String(direct).replace(/^public\//, '');
+      if (exists(path.join(root, 'public', rel))) return rel;
+    }
+    return null;
+  };
+  const MEDIA = ['media.image', 'media.screenshot', 'media.video'];
+  if (MEDIA.includes(comp)) {
+    const wantVideo = comp === 'media.video';
+    const given = p.src || p.img;
+    const directOk = (s) => typeof s === 'string' && (/^(https?:|data:|\/)/.test(s) || exists(path.join(root, 'public', s)));
+    if (!directOk(given)) {
+      let decl = p.asset ? decls.find((d) => d.id === p.asset) : null;
+      if (!decl) {
+        decl = decls.find((d) => (wantVideo ? d.kind === 'video' || String(d.role || '').startsWith('video') : d.kind !== 'video' && !String(d.kind || '').startsWith('ai_') && d.role !== 'broll')) || decls[0];
+      }
+      const src = assetSrc(decl);
+      if (src) {
+        p.src = src;
+      } else {
+        // 素材缺失/未解析 → 降级为原文引用卡（不阻塞渲染）
+        const snippet = [...String(item.text || '').replace(/\s+/g, ' ')].slice(0, 40).join('').trim() || '…';
+        const cite = p.caption ? [...String(p.caption)].slice(0, 40).join('') : undefined;
+        return {
+          scene: 'text.quote',
+          props: {},
+          visual: {
+            ...v,
+            component: 'text.quote',
+            layout: v.layout || 'center',
+            motion: v.motion || {in: 'fade-up'},
+            props: {text: snippet, ...(cite ? {cite} : {}), _degradedFrom: comp, _degradeReason: decl ? `素材 ${decl.id} 不可用` : '未声明素材'},
+          },
+          degraded: {from: comp, reason: decl ? `素材 ${decl.id} 不可用` : '未声明素材'},
+        };
+      }
+    } else if (p.img && !p.src) {
+      p.src = p.img;
+    }
+  }
+  return {scene: comp, props: {}, visual: {...v, props: p}};
+}
+
 export function runBuild(root, spec, flags = {}) {
   const T = spec.timing;
   const FPS = T.fps || 30;
@@ -303,6 +367,7 @@ export function runBuild(root, spec, flags = {}) {
   let cursor = LEAD;
   const beats = [];
   const captions = [];
+  const isV3 = spec.specVersion === 3 || (spec.beats || []).some((b) => b && b.visual);
 
   spec.beats.forEach((item, i) => {
     const n = i + 1;
@@ -314,10 +379,11 @@ export function runBuild(root, spec, flags = {}) {
     const start = +cursor.toFixed(3);
     const voStart = start;
     const voEnd = +(start + d).toFixed(3);
-    const end = +(voEnd + GAP).toFixed(3);
+    const hold = Number(item.duration) > 0 ? Number(item.duration) : 0;
+    const end = +(Math.max(voEnd, start + hold) + GAP).toFixed(3);
     const transition = i === 0 ? 'none' : TRF > 0 ? item.transition || DEFAULT_TRANSITIONS[(i - 1) % DEFAULT_TRANSITIONS.length] : 'none';
-    const resolved = resolveProps(root, spec, item.scene, item.props, item);
-    beats.push({
+    const resolved = isV3 && item.visual ? resolveVisualProps(root, spec, item) : resolveProps(root, spec, item.scene, item.props, item);
+    const beatOut = {
       id: item.id,
       n,
       start,
@@ -327,10 +393,16 @@ export function runBuild(root, spec, flags = {}) {
       text: item.text,
       dur: d,
       scene: resolved.scene,
-      props: resolved.props,
+      props: resolved.props || {},
       transition,
       trFrames: transition === 'none' ? 0 : TRF,
-    });
+    };
+    if (resolved.visual) {
+      beatOut.visual = resolved.visual;
+      if (resolved.degraded) beatOut.degraded = resolved.degraded;
+      for (const k of ['source', 'assets', 'duration', 'version', 'locked']) if (item[k] !== undefined) beatOut[k] = item[k];
+    }
+    beats.push(beatOut);
 
     const spokenPath = path.join(root, `audio/vo/vo${n}.spoken.txt`);
     const spoken = exists(spokenPath) ? fs.readFileSync(spokenPath, 'utf8').trim() : item.text;
@@ -412,6 +484,7 @@ export function runBuild(root, spec, flags = {}) {
   const total = +(cursor + TAIL).toFixed(3);
   const data = {
     artifactVersion: ARTIFACT_VERSION,
+    ...(isV3 ? {specVersion: 3, v3: true} : {}),
     fps: FPS,
     width: T.width ?? 1080,
     height: T.height ?? 1920,
@@ -430,7 +503,8 @@ export function runBuild(root, spec, flags = {}) {
   completeStage(root, 'build', stageFp, [dataFile], {beats: beats.length, captions: captions.length, totalSec: total});
   log(`timeline: total ${total}s / ${data.totalFrames} frames; beats ${beats.length}; captions ${captions.length}; sfx ${sfx.length}`);
   for (const b of beats) {
-    console.log(`  ${String(b.id).padEnd(8)} ${b.start.toFixed(2)} → ${b.end.toFixed(2)}  ${String(b.scene).padEnd(11)} ${b.transition.padEnd(9)} vo ${b.dur.toFixed(2)}s`);
+    const sc = b.degraded ? `${b.scene}(降级${b.degraded.from})` : b.scene;
+    console.log(`  ${String(b.id).padEnd(8)} ${b.start.toFixed(2)} → ${b.end.toFixed(2)}  ${String(sc).padEnd(11)} ${b.transition.padEnd(9)} vo ${b.dur.toFixed(2)}s`);
   }
   return data;
 }

@@ -18,7 +18,7 @@ import {
 } from 'remotion';
 
 /* ============================ 设计 token（与 fc-kit dark 主题一致） ============================ */
-const C = {
+export const C = {
   bg: '#07090D',
   paper: '#0E1218',
   panel: '#161B24',
@@ -36,12 +36,12 @@ const C = {
   yellow: '#FFE600',
   onAccent: '#04121A',
 } as Record<string, string>;
-const FONT = '"Noto Sans CJK SC", "Noto Sans SC", "PingFang SC", sans-serif';
-const TITLE = '"Smiley Sans Oblique", "Noto Sans CJK SC", sans-serif';
-const SERIF = '"Noto Serif CJK SC", "Noto Serif SC", serif';
-const MONO = '"Noto Sans Mono CJK SC", "DejaVu Sans Mono", monospace';
-const GRAD = 'linear-gradient(135deg,#00C3FF 0%,#95AAFE 52%,#FEA5FE 100%)';
-const gradText: React.CSSProperties = {
+export const FONT = '"Noto Sans CJK SC", "Noto Sans SC", "PingFang SC", sans-serif';
+export const TITLE = '"Smiley Sans Oblique", "Noto Sans CJK SC", sans-serif';
+export const SERIF = '"Noto Serif CJK SC", "Noto Serif SC", serif';
+export const MONO = '"Noto Sans Mono CJK SC", "DejaVu Sans Mono", monospace';
+export const GRAD = 'linear-gradient(135deg,#00C3FF 0%,#95AAFE 52%,#FEA5FE 100%)';
+export const gradText: React.CSSProperties = {
   backgroundImage: GRAD,
   WebkitBackgroundClip: 'text',
   backgroundClip: 'text',
@@ -66,10 +66,10 @@ const COLORS: Record<string, string | null> = {
   o: C.inkSoft,
   G: C.green,
 };
-const col = (v: any, d: string): string => (v == null ? d : COLORS[v] ?? C[v] ?? String(v));
+export const col = (v: any, d: string): string => (v == null ? d : COLORS[v] ?? C[v] ?? String(v));
 
 /* 行内标记：[[g|渐变]] [[c|青]] [[r|红]] [[s|红删除线]] [[y|黄]] [[m|灰]] [[p|粉]] [[b|蓝]] [[k|白]] [[o|浅灰]] [[d|暗]] [[G|绿]]，前缀 * 表加粗，例如 [[*c|LLM]] */
-const rich = (text: any, key = 'x'): React.ReactNode => {
+export const rich = (text: any, key = 'x'): React.ReactNode => {
   const src = String(text ?? '');
   const out: React.ReactNode[] = [];
   const re = /\[\[(\*?)([A-Za-z#0-9]+)\|([\s\S]*?)\]\]/g;
@@ -100,14 +100,14 @@ const rich = (text: any, key = 'x'): React.ReactNode => {
 };
 
 /* ============================ 数学小工具 ============================ */
-const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
-const lin = (t: number, a: number, b: number) => (b <= a ? (t >= b ? 1 : 0) : interpolate(t, [a, b], [0, 1], clamp));
-const easeOut = (t: number, a: number, b: number) =>
+export const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
+export const lin = (t: number, a: number, b: number) => (b <= a ? (t >= b ? 1 : 0) : interpolate(t, [a, b], [0, 1], clamp));
+export const easeOut = (t: number, a: number, b: number) =>
   b <= a ? (t >= b ? 1 : 0) : interpolate(t, [a, b], [0, 1], {...clamp, easing: Easing.out(Easing.cubic)});
-const easeIO = (t: number, a: number, b: number) =>
+export const easeIO = (t: number, a: number, b: number) =>
   b <= a ? (t >= b ? 1 : 0) : interpolate(t, [a, b], [0, 1], {...clamp, easing: Easing.inOut(Easing.cubic)});
-const pop = (t: number, a: number, d = 0.32) => interpolate(t, [a, a + d], [0, 1], {...clamp, easing: Easing.out(Easing.back(1.7))});
-const stampEase = (t: number, a: number) => interpolate(t, [a, a + 0.22], [1.9, 1], {...clamp, easing: Easing.out(Easing.cubic)});
+export const pop = (t: number, a: number, d = 0.32) => interpolate(t, [a, a + d], [0, 1], {...clamp, easing: Easing.out(Easing.back(1.7))});
+export const stampEase = (t: number, a: number) => interpolate(t, [a, a + 0.22], [1.9, 1], {...clamp, easing: Easing.out(Easing.cubic)});
 
 type CamKey = {t: number; x: number; y: number; s: number};
 const camera = (t: number, keys: CamKey[]): {x: number; y: number; s: number} => {
@@ -161,7 +161,7 @@ const SegInner: React.FC<{
   return <AbsoluteFill style={{opacity: op, transform: `translateY(${ty}px)`}}>{children({t, dur})}</AbsoluteFill>;
 };
 
-const Seg: React.FC<{
+export const Seg: React.FC<{
   from: number;
   to: number;
   fadeIn?: number;
@@ -181,7 +181,7 @@ const Seg: React.FC<{
 };
 
 /* ============================ 背景 / 顶栏 / 字幕 / 页脚 / 进度条 ============================ */
-const Bg: React.FC = () => {
+export const Bg: React.FC = () => {
   const frame = useCurrentFrame();
   const dx = Math.sin(frame / 90) * 40;
   const dy = Math.cos(frame / 110) * 30;
@@ -205,7 +205,7 @@ const Bg: React.FC = () => {
   );
 };
 
-const TopBar: React.FC<{meta: any}> = ({meta}) => {
+export const TopBar: React.FC<{meta: any}> = ({meta}) => {
   const frame = useCurrentFrame();
   const brand = meta?.brand || {};
   // brand.name 显式为空串时不显示品牌（undefined 才回落 FC引擎）
@@ -276,7 +276,7 @@ const TopBar: React.FC<{meta: any}> = ({meta}) => {
   );
 };
 
-const ChapterPill: React.FC<{label: string; p: number}> = ({label, p}) => {
+export const ChapterPill: React.FC<{label: string; p: number}> = ({label, p}) => {
   if (!label) return null;
   return (
     <div
@@ -307,7 +307,7 @@ const ChapterPill: React.FC<{label: string; p: number}> = ({label, p}) => {
   );
 };
 
-const Captions: React.FC<{data: any}> = ({data}) => {
+export const Captions: React.FC<{data: any}> = ({data}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const t = frame / fps;
@@ -363,7 +363,7 @@ const Captions: React.FC<{data: any}> = ({data}) => {
   );
 };
 
-const Footer: React.FC<{meta: any}> = ({meta}) => {
+export const Footer: React.FC<{meta: any}> = ({meta}) => {
   const footer = meta?.brand?.footer;
   if (!footer) return null;
   return (
@@ -393,7 +393,7 @@ const Footer: React.FC<{meta: any}> = ({meta}) => {
   );
 };
 
-const Progress: React.FC = () => {
+export const Progress: React.FC = () => {
   const frame = useCurrentFrame();
   const {durationInFrames} = useVideoConfig();
   const p = Math.min(1, frame / Math.max(1, durationInFrames - 1));
@@ -404,7 +404,7 @@ const Progress: React.FC = () => {
   );
 };
 
-const BottomFade: React.FC = () => (
+export const BottomFade: React.FC = () => (
   <div
     style={{
       position: 'absolute',

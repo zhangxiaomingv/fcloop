@@ -1,0 +1,447 @@
+{
+  "registryVersion": 1,
+  "specVersion": 3,
+  "themes": ["dark", "paper", "violet", "gold"],
+  "transitions": ["none", "fade", "push-left", "push-right", "push-up", "zoom", "whip", "wipe"],
+  "layouts": {
+    "presets": {
+      "full": {"x": 0, "y": 0, "w": 1, "h": 1, "align": "center", "anchor": "center"},
+      "center": {"x": 0.04, "y": 0.06, "w": 0.92, "h": 0.88, "align": "center", "anchor": "center"},
+      "left": {"x": 0, "y": 0.05, "w": 0.94, "h": 0.9, "align": "left", "anchor": "center"},
+      "top": {"x": 0, "y": 0, "w": 1, "h": 0.5, "align": "center", "anchor": "top"},
+      "bottom": {"x": 0, "y": 0.5, "w": 1, "h": 0.5, "align": "center", "anchor": "bottom"},
+      "left-half": {"x": 0, "y": 0, "w": 0.49, "h": 1, "align": "left", "anchor": "center"},
+      "right-half": {"x": 0.51, "y": 0, "w": 0.49, "h": 1, "align": "left", "anchor": "center"},
+      "wide": {"x": 0, "y": 0.16, "w": 1, "h": 0.68, "align": "center", "anchor": "center"},
+      "hero": {"x": 0, "y": 0.08, "w": 1, "h": 0.84, "align": "center", "anchor": "center"},
+      "inset": {"x": 0.08, "y": 0.1, "w": 0.84, "h": 0.8, "align": "center", "anchor": "center"},
+      "top-strip": {"x": 0, "y": 0, "w": 1, "h": 0.28, "align": "center", "anchor": "top"},
+      "lower": {"x": 0, "y": 0.4, "w": 1, "h": 0.6, "align": "center", "anchor": "center"},
+      "media": {"x": 0.02, "y": 0.05, "w": 0.96, "h": 0.9, "align": "center", "anchor": "center"}
+    },
+    "areas": {
+      "vertical": {"canvas": {"w": 1080, "h": 1920}, "main": {"x": 54, "y": 230, "w": 972, "h": 1240}},
+      "horizontal": {"canvas": {"w": 1920, "h": 1080}, "main": {"x": 110, "y": 90, "w": 1700, "h": 800}}
+    }
+  },
+  "motion": {
+    "in": ["none", "fade", "fade-up", "slide-up", "slide-left", "slide-right", "zoom-in", "pop", "mask-reveal", "typewriter", "wipe"],
+    "out": ["none", "fade", "slide-up", "slide-down", "zoom-out"]
+  },
+  "assets": {
+    "kinds": ["image", "video", "icon", "chart", "screenshot", "ai_image", "ai_video", "inline"],
+    "roles": ["illustration", "evidence", "decor", "background", "broll"],
+    "aiMediaAllowedRoles": ["illustration", "decor", "background", "broll"],
+    "rule": "AI 生成图片/视频只能作示意/装饰（illustration/decor/background/broll），不得充当事实/数据证据（evidence）"
+  },
+  "legacyPrefix": "legacy.",
+  "components": [
+    {
+      "id": "text.headline",
+      "category": "text",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "主标题大字：一个核心判断/钩子，可带眉标、副句和重点高亮",
+      "intents": ["hook", "point", "explain", "cta"],
+      "propsSchema": {
+        "type": "object",
+        "required": ["text"],
+        "properties": {
+          "text": {"type": "string", "minLength": 1, "maxLength": 80},
+          "highlight": {"type": "string"},
+          "eyebrow": {"type": "string", "maxLength": 24},
+          "sub": {"type": "string", "maxLength": 90},
+          "size": {"enum": ["auto", "lg", "md", "sm"]},
+          "align": {"enum": ["left", "center"]}
+        },
+        "additionalProperties": false
+      },
+      "defaults": {"size": "auto", "align": "left"},
+      "requiresAssets": []
+    },
+    {
+      "id": "text.quote",
+      "category": "text",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "金句/原文引用：衬线大字，突出原文里最有力的一句",
+      "intents": ["quote", "proof", "point"],
+      "propsSchema": {
+        "type": "object",
+        "required": ["text"],
+        "properties": {
+          "text": {"type": "string", "minLength": 1, "maxLength": 120},
+          "hl": {"type": "string"},
+          "cite": {"type": "string", "maxLength": 40},
+          "source": {"type": "string", "maxLength": 60}
+        },
+        "additionalProperties": false
+      },
+      "defaults": {},
+      "requiresAssets": []
+    },
+    {
+      "id": "text.keyword",
+      "category": "text",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "核心关键词巨字：一个概念/术语/数字词占满画面",
+      "intents": ["point", "hook", "explain"],
+      "propsSchema": {
+        "type": "object",
+        "required": ["word"],
+        "properties": {
+          "word": {"type": "string", "minLength": 1, "maxLength": 18},
+          "sub": {"type": "string", "maxLength": 70},
+          "color": {"type": "string"}
+        },
+        "additionalProperties": false
+      },
+      "defaults": {},
+      "requiresAssets": []
+    },
+    {
+      "id": "card.points",
+      "category": "card",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "要点卡片列表：2-6 条并列要点/步骤/原因，逐条入场",
+      "intents": ["point", "explain", "list", "steps"],
+      "propsSchema": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "title": {"type": "string", "maxLength": 40},
+          "intro": {"type": "string", "maxLength": 60},
+          "numbered": {"type": "boolean"},
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "required": ["text"],
+              "properties": {
+                "title": {"type": "string", "maxLength": 24},
+                "text": {"type": "string", "maxLength": 70},
+                "kw": {"type": "string", "maxLength": 16},
+                "icon": {"type": "string"},
+                "tone": {"enum": ["cyan", "blue", "pink", "green", "yellow", "red"]}
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "defaults": {"numbered": true},
+      "requiresAssets": []
+    },
+    {
+      "id": "card.stat",
+      "category": "card",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "数据大字卡：一个关键数字滚动放大，可带单位/标签/对比条",
+      "intents": ["data", "proof"],
+      "propsSchema": {
+        "type": "object",
+        "required": ["value"],
+        "properties": {
+          "value": {"type": ["number", "string"]},
+          "unit": {"type": "string", "maxLength": 12},
+          "prefix": {"type": "string", "maxLength": 12},
+          "label": {"type": "string", "maxLength": 40},
+          "delta": {"type": "string", "maxLength": 30},
+          "note": {"type": "string", "maxLength": 80},
+          "bars": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "required": ["label", "value"],
+              "properties": {
+                "label": {"type": "string"},
+                "value": {"type": "number"},
+                "grow": {"type": "boolean"}
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "defaults": {},
+      "requiresAssets": []
+    },
+    {
+      "id": "card.compare",
+      "category": "card",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "左右对照卡：错误做法 vs 正确做法 / 之前 vs 之后",
+      "intents": ["contrast", "compare"],
+      "propsSchema": {
+        "type": "object",
+        "required": ["left", "right"],
+        "properties": {
+          "title": {"type": "string", "maxLength": 40},
+          "verdict": {"type": "string", "maxLength": 60},
+          "left": {
+            "type": "object",
+            "required": ["label", "items"],
+            "properties": {
+              "label": {"type": "string", "maxLength": 18},
+              "items": {"type": "array", "minItems": 1, "maxItems": 4, "items": {"type": "string", "maxLength": 60}}
+            },
+            "additionalProperties": false
+          },
+          "right": {
+            "type": "object",
+            "required": ["label", "items"],
+            "properties": {
+              "label": {"type": "string", "maxLength": 18},
+              "items": {"type": "array", "minItems": 1, "maxItems": 4, "items": {"type": "string", "maxLength": 60}}
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "defaults": {},
+      "requiresAssets": []
+    },
+    {
+      "id": "chart.bar",
+      "category": "chart",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "条形图：横向柱状对比 2-6 项数据，柱体生长动画",
+      "intents": ["data", "compare"],
+      "propsSchema": {
+        "type": "object",
+        "required": ["series"],
+        "properties": {
+          "title": {"type": "string", "maxLength": 40},
+          "unit": {"type": "string", "maxLength": 10},
+          "max": {"type": "number"},
+          "note": {"type": "string", "maxLength": 60},
+          "series": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "required": ["label", "value"],
+              "properties": {
+                "label": {"type": "string", "maxLength": 20},
+                "value": {"type": "number"},
+                "hl": {"type": "boolean"}
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "defaults": {},
+      "requiresAssets": []
+    },
+    {
+      "id": "code.block",
+      "category": "code",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "代码块窗口：带语言标签/文件名的代码展示，可高亮若干行",
+      "intents": ["demo", "explain", "code"],
+      "propsSchema": {
+        "type": "object",
+        "required": ["code"],
+        "properties": {
+          "lang": {"type": "string", "maxLength": 16},
+          "filename": {"type": "string", "maxLength": 40},
+          "caption": {"type": "string", "maxLength": 60},
+          "code": {"type": "string", "maxLength": 1800},
+          "hl": {"type": "array", "maxItems": 8, "items": {"type": "integer", "minimum": 1}}
+        },
+        "additionalProperties": false
+      },
+      "defaults": {"lang": "js"},
+      "requiresAssets": []
+    },
+    {
+      "id": "code.terminal",
+      "category": "code",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "终端命令行：输入命令并逐行输出结果，可带阶段标签",
+      "intents": ["demo", "steps", "code"],
+      "propsSchema": {
+        "type": "object",
+        "required": ["cmd"],
+        "properties": {
+          "title": {"type": "string", "maxLength": 30},
+          "cmd": {"type": "string", "maxLength": 120},
+          "lines": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "required": ["text"],
+              "properties": {
+                "text": {"type": "string", "maxLength": 90},
+                "tone": {"enum": ["ok", "warn", "dim", "info"]}
+              },
+              "additionalProperties": false
+            }
+          },
+          "stages": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "required": ["label"],
+              "properties": {"label": {"type": "string", "maxLength": 14}, "hot": {"type": "boolean"}},
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "defaults": {},
+      "requiresAssets": []
+    },
+    {
+      "id": "flow.steps",
+      "category": "flow",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "流程图：3-6 个步骤依次连接，展示流程/链路/时间线",
+      "intents": ["steps", "process", "explain"],
+      "propsSchema": {
+        "type": "object",
+        "required": ["steps"],
+        "properties": {
+          "title": {"type": "string", "maxLength": 40},
+          "direction": {"enum": ["auto", "horizontal", "vertical"]},
+          "steps": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "required": ["title"],
+              "properties": {
+                "title": {"type": "string", "maxLength": 20},
+                "text": {"type": "string", "maxLength": 44},
+                "icon": {"type": "string"}
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "defaults": {"direction": "auto"},
+      "requiresAssets": []
+    },
+    {
+      "id": "icon.svg",
+      "category": "icon",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "图标强调卡：一个内置矢量图标 + 关键词/短句，做节奏强调",
+      "intents": ["point", "decor", "emphasis"],
+      "propsSchema": {
+        "type": "object",
+        "required": ["icon"],
+        "properties": {
+          "icon": {"enum": ["check", "spark", "bulb", "alert", "target", "rocket", "clock", "shield", "chart", "users", "code", "ai", "book", "flag", "tool", "heart"]},
+          "label": {"type": "string", "maxLength": 30},
+          "sub": {"type": "string", "maxLength": 60},
+          "tone": {"enum": ["cyan", "blue", "pink", "green", "yellow", "red"]}
+        },
+        "additionalProperties": false
+      },
+      "defaults": {"tone": "cyan"},
+      "requiresAssets": []
+    },
+    {
+      "id": "media.image",
+      "category": "media",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "图片展示：带圆角/浏览器框的配图，配说明文字（需已解析的图片素材）",
+      "intents": ["illustration", "show"],
+      "propsSchema": {
+        "type": "object",
+        "properties": {
+          "asset": {"type": "string"},
+          "src": {"type": "string"},
+          "caption": {"type": "string", "maxLength": 70},
+          "fit": {"enum": ["cover", "contain"]},
+          "frame": {"enum": ["rounded", "browser", "none"]},
+          "focus": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}
+        },
+        "additionalProperties": false
+      },
+      "defaults": {"fit": "cover", "frame": "rounded"},
+      "requiresAssets": ["image"]
+    },
+    {
+      "id": "media.screenshot",
+      "category": "media",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "网页/产品截图：浏览器窗口内展示截图，可指定聚焦区域缩放",
+      "intents": ["show", "proof", "demo"],
+      "propsSchema": {
+        "type": "object",
+        "properties": {
+          "asset": {"type": "string"},
+          "img": {"type": "string"},
+          "src": {"type": "string"},
+          "url": {"type": "string", "maxLength": 60},
+          "caption": {"type": "string", "maxLength": 70},
+          "focus": {
+            "type": "object",
+            "required": ["x", "y"],
+            "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "zoom": {"type": "number"}},
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "defaults": {},
+      "requiresAssets": ["screenshot"]
+    },
+    {
+      "id": "media.video",
+      "category": "media",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "视频片段：静音循环播放的本地/已解析视频素材，可叠说明",
+      "intents": ["broll", "show"],
+      "propsSchema": {
+        "type": "object",
+        "properties": {
+          "asset": {"type": "string"},
+          "src": {"type": "string"},
+          "caption": {"type": "string", "maxLength": 70},
+          "muted": {"type": "boolean"},
+          "loop": {"type": "boolean"}
+        },
+        "additionalProperties": false
+      },
+      "defaults": {"muted": true, "loop": true},
+      "requiresAssets": ["video"]
+    },
+    {
+      "id": "card.cta",
+      "category": "card",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "结尾行动卡：收藏理由 + 搜索关键词/关注按钮（收藏终卡）",
+      "intents": ["cta", "save"],
+      "propsSchema": {
+        "type": "object",
+        "properties": {
+          "headline": {"type": "string", "maxLength": 30},
+          "reason": {"type": "string", "maxLength": 60},
+          "keyword": {"type": "string", "maxLength": 20},
+          "button": {"type": "string", "maxLength": 20},
+          "action": {"type": "string", "maxLength": 30},
+          "brand": {"type": "string", "maxLength": 24}
+        },
+        "additionalProperties": false
+      },
+      "defaults": {},
+      "requiresAssets": []
+    }
+  ]
+}

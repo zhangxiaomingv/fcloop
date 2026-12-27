@@ -5,6 +5,7 @@ import {execFileSync, spawnSync} from 'node:child_process';
 import {KIT_ASSETS, KIT_PIPELINE, ensureDir, exists, ffprobeDur, log, readJson, run, sleep, warn, writeJson} from './common.mjs';
 import {hashInputs, atomicWriteJson, atomicCopy, isStageFresh, beginStage, completeStage} from './state.mjs';
 import {isIntentRef, parseIntent, rankCandidates, normalizeCandidate} from './semantic.mjs';
+import {V3_VERSION} from '../../fc-spec/src/index.mjs';
 
 const UA = 'fc-kit-pipeline/2.0 (video asset fetcher)';
 const ACCEPT_LICENSE = /^(cc0|public domain|pd|cc-zero|pd-self|pd-user)/i;
@@ -528,10 +529,51 @@ export function ensurePublicPools(root, spec) {
   }
 }
 
+/** v3：收集所有 beat.assets 声明（按 id 去重，首次声明优先） */
+export function v3AssetDecls(spec) {
+  const m = new Map();
+  for (const b of spec.beats || []) {
+    for (const a of b.assets || []) {
+      if (a && typeof a === 'object' && a.id && !m.has(a.id)) m.set(a.id, a);
+      else if (typeof a === 'string' && a && !m.has(a)) m.set(a, {id: a});
+    }
+  }
+  return [...m.values()];
+}
+
+export const videoExt = (a) => {
+  const s = String(a.path || a.file || a.url || '').split('?')[0];
+  const e = path.extname(s).slice(1).toLowerCase();
+  return ['mp4', 'webm', 'mov', 'm4v'].includes(e) ? e : 'mp4';
+};
+export const isVideoAsset = (a) => a.kind === 'video' || String(a.role || '').startsWith('video') || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(String(a.path || a.file || a.url || ''));
+
+/** v3：把 beat.assets 展开成合成 spec.assets.images 条目（key = v3_<id>，产物 public/img/v3_<id>.jpg），视频单独返回 */
+export function expandV3Assets(spec, imgs) {
+  const videoDecls = [];
+  if (!(spec.specVersion === V3_VERSION || (spec.beats || []).some((b) => b && b.visual))) return {videoDecls};
+  for (const a of v3AssetDecls(spec)) {
+    const key = `v3_${a.id}`;
+    if (imgs[key]) continue;
+    if (isVideoAsset(a)) {
+      videoDecls.push([key, a]);
+      continue;
+    }
+    const base = {out: key, focus: a.focus, ...(a.w ? {w: Number(a.w)} : {}), ...(a.h ? {h: Number(a.h)} : {})};
+    if (a.path || a.file) imgs[key] = {...base, file: a.path || a.file, license: a.license || 'own', credit: a.credit || ''};
+    else if (a.url) imgs[key] = {...base, url: a.url, headers: a.headers, license: a.license, credit: a.credit};
+    else if (a.commons) imgs[key] = {...base, commons: a.commons, pick: a.pick || 0};
+    else if (a.query || a.prompt) imgs[key] = {...base, intent: String(a.query || a.prompt), keywords: a.keywords, fallback: 'none'};
+    // ai_image / ai_video / screenshot 等执行器 Phase 1 未接入：不进入下载，timeline 会降级
+  }
+  return {videoDecls};
+}
+
 export async function runAssets(root, spec, flags = {}) {
   ensurePublicPools(root, spec);
   const force = !!flags.force;
-  const imgs = spec.assets?.images || {};
+  const imgs = {...(spec.assets?.images || {})};
+  const {videoDecls} = expandV3Assets(spec, imgs);
   const pub = path.join(root, 'public', 'img');
   const srcDir = path.join(pub, 'src');
   ensureDir(srcDir);
@@ -540,9 +582,10 @@ export async function runAssets(root, spec, flags = {}) {
   const manifestFile = path.join(pub, 'manifest.json');
   const manifest = readJson(manifestFile, {});
   const keys = Object.keys(imgs);
-  const stageFp = hashInputs({imgs, W, H, force: false});
+  const vOuts = videoDecls.filter(([k]) => manifest[k]?.out).map(([k, a]) => path.join(root, 'public', 'video', `${k}.${videoExt(a)}`));
+  const stageFp = hashInputs({imgs, v3: videoDecls.map(([k, a]) => [k, a.path || a.file || a.url || '', a.kind || '', a.role || '']), W, H, force: false});
   const outs = keys.filter((k) => manifest[k]?.fallback !== 'none').map((k) => path.join(pub, `${imgs[k]?.out || k}.jpg`));
-  if (!force && isStageFresh(root, 'assets', stageFp, [...outs, manifestFile])) {
+  if (!force && isStageFresh(root, 'assets', stageFp, [...outs, ...vOuts, manifestFile])) {
     log(`assets 已是最新（${keys.length} 张），跳过下载/裁图`);
     return {manifest, processed: 0, skipped: true};
   }
@@ -559,6 +602,8 @@ export async function runAssets(root, spec, flags = {}) {
     const a = imgs[key] || {};
     const outName = a.out || key;
     const outFile = path.join(pub, `${outName}.jpg`);
+    const aw = Number(a.w) || W;
+    const ah = Number(a.h) || H;
     if (a.collage) {
       const cells = [];
       let skipped = null;
@@ -577,14 +622,25 @@ export async function runAssets(root, spec, flags = {}) {
         manifest[key] = {...skipped, fallback: 'none', out: null};
         continue;
       }
-      const fp = hashInputs({type: 'collage', width: W, height: H, cols: a.cols || 2, rows: a.rows || 2, quality: a.quality || 86, cells: cells.map((c) => [c.src, c.mtimeMs, c.size, c.focus])});
+      const fp = hashInputs({type: 'collage', width: aw, height: ah, cols: a.cols || 2, rows: a.rows || 2, quality: a.quality || 86, cells: cells.map((c) => [c.src, c.mtimeMs, c.size, c.focus])});
       if (force || manifest[key]?.fp !== fp || !exists(outFile)) {
         ensureDir(path.dirname(outFile));
-        jobs.push({type: 'collage', out: outFile, width: W, height: H, cols: a.cols || 2, rows: a.rows || 2, quality: a.quality || 86, cells: cells.map((c) => ({src: c.src, focus: c.focus}))});
+        jobs.push({type: 'collage', out: outFile, width: aw, height: ah, cols: a.cols || 2, rows: a.rows || 2, quality: a.quality || 86, cells: cells.map((c) => ({src: c.src, focus: c.focus}))});
       }
       manifest[key] = {out: `img/${outName}.jpg`, type: 'collage', fp, cells: cells.map((c) => ({...c.info, focus: c.focus}))};
     } else {
-      const fetched = await fetchOne(a, path.join(srcDir, key), spec, force, logLines, root);
+      let fetched;
+      try {
+        fetched = await fetchOne(a, path.join(srcDir, key), spec, force, logLines, root);
+      } catch (e) {
+        if (key.startsWith('v3_')) {
+          // v3：单个素材失败不阻断整条流水线，记录降级原因，由 timeline 降级组件
+          manifest[key] = {out: null, fallback: 'none', reason: 'fetch-failed', error: String(e.message).slice(0, 200)};
+          logLines.push(`  ✗ ${key} 素材获取失败，将降级: ${String(e.message).slice(0, 120)}`);
+          continue;
+        }
+        throw e;
+      }
       if (fetched.skip) {
         manifest[key] = {...fetched.info, fallback: 'none', out: null};
         continue;
@@ -593,10 +649,10 @@ export async function runAssets(root, spec, flags = {}) {
       const st = fs.statSync(src);
       const focus = a.focus || [0.5, 0.5];
       const quality = a.quality || 86;
-      const fp = hashInputs({type: 'image', width: W, height: H, focus, quality, src, mtimeMs: st.mtimeMs, size: st.size});
+      const fp = hashInputs({type: 'image', width: aw, height: ah, focus, quality, src, mtimeMs: st.mtimeMs, size: st.size});
       if (force || manifest[key]?.fp !== fp || !exists(outFile)) {
         ensureDir(path.dirname(outFile));
-        jobs.push({type: 'image', src, out: outFile, width: W, height: H, focus, quality});
+        jobs.push({type: 'image', src, out: outFile, width: aw, height: ah, focus, quality});
       }
       manifest[key] = {out: `img/${outName}.jpg`, type: 'image', focus, fp, ...info};
     }
@@ -609,13 +665,50 @@ export async function runAssets(root, spec, flags = {}) {
     }
     logLines.push(...r.stdout.trim().split('\n').filter(Boolean));
   }
+  // ---- v3 视频素材：本地文件/URL 复制到 public/video/，无法获取记 fallback none ----
+  for (const [key, a] of videoDecls) {
+    const ext = videoExt(a);
+    const outRel = `video/${key}.${ext}`;
+    const outAbs = path.join(root, 'public', outRel);
+    try {
+      if (a.path || a.file) {
+        let f = String(a.path || a.file).replace(/^~(?=\/)/, process.env.HOME || '');
+        if (!path.isAbsolute(f)) {
+          const cand = [path.join(root, f), path.join(root, 'public', f)].find(exists);
+          if (cand) f = cand;
+        }
+        if (!exists(f)) throw new Error(`视频素材文件不存在: ${f}`);
+        ensureDir(path.dirname(outAbs));
+        copyIfChanged(f, outAbs);
+        manifest[key] = {out: outRel, type: 'video', source: 'file', file: a.path || a.file, license: a.license || 'own', credit: a.credit || ''};
+      } else if (a.url) {
+        const cache = path.join(srcDir, `${key}.${ext}`);
+        const got = await fetchOne({url: a.url, headers: a.headers, license: a.license, credit: a.credit}, path.join(srcDir, key), spec, force, logLines, root);
+        ensureDir(path.dirname(outAbs));
+        copyIfChanged(got.src, outAbs);
+        manifest[key] = {...got.info, out: outRel, type: 'video'};
+      } else if (a.commons) {
+        const got = await fetchOne({commons: a.commons, pick: a.pick || 0}, path.join(srcDir, key), spec, force, logLines, root);
+        ensureDir(path.dirname(outAbs));
+        copyIfChanged(got.src, outAbs);
+        manifest[key] = {...got.info, out: outRel, type: 'video'};
+      } else {
+        manifest[key] = {out: null, fallback: 'none', reason: String(a.kind || '').startsWith('ai_') ? 'executor-unsupported' : 'no-source'};
+        continue;
+      }
+    } catch (e) {
+      manifest[key] = {out: null, fallback: 'none', reason: 'fetch-failed', error: String(e.message).slice(0, 200)};
+      logLines.push(`  ✗ ${key} 视频素材获取失败，将降级: ${String(e.message).slice(0, 120)}`);
+    }
+  }
   const prev = readJson(manifestFile, null);
   if (JSON.stringify(prev) !== JSON.stringify(manifest)) atomicWriteJson(manifestFile, manifest);
   // BGM / 视频素材存在性
   const bgm = spec.audio?.bgm?.file;
   if (bgm && !exists(path.join(root, 'public', bgm))) warn(`BGM 缺失: public/${bgm}`);
   logLines.forEach((l) => console.log(l));
-  completeStage(root, 'assets', stageFp, [...outs, manifestFile], {processed: jobs.length, total: keys.length});
-  log(`assets 完成: ${keys.length} 张（新处理 ${jobs.length}），清单 public/img/manifest.json`);
+  const vDone = videoDecls.map(([k, a]) => path.join(root, 'public', 'video', `${k}.${videoExt(a)}`)).filter(exists);
+  completeStage(root, 'assets', stageFp, [...outs, ...vDone, manifestFile], {processed: jobs.length, total: keys.length, videos: videoDecls.length});
+  log(`assets 完成: ${keys.length} 张（新处理 ${jobs.length}）${videoDecls.length ? ` + 视频 ${videoDecls.length} 条` : ''}，清单 public/img/manifest.json`);
   return {manifest, processed: jobs.length};
 }

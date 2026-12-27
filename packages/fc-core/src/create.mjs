@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {readArticleFile, articleToProject} from './article.mjs';
+import {articleToV3Project} from './v3.mjs';
 import {runProject} from './ops.mjs';
 import {runBundle, publishFromSpec} from '../pipeline/bundle.mjs';
 import {ensureDir, log, readJson} from '../pipeline/common.mjs';
@@ -41,17 +42,27 @@ export async function createFromArticle(articleArg, flags = {}, {logFn = log} = 
   if (!article.trim()) throw new Error(`文章内容为空: ${articleArg}`);
   logFn(`fc create ${id} · 文章 ${article.length} 字 · 工作目录 ${workDir}`);
 
-  logFn('\n== 文章 → 分镜 / 发布文案（LLM）==');
-  const gen = await articleToProject(workDir, article, {
+  const engine = flags.engine === 'v3' ? 'v3' : 'v2';
+  const genOpts = {
     orientation: flags.orientation && flags.orientation !== true ? String(flags.orientation) : undefined,
     source: flags.source && flags.source !== true ? String(flags.source) : '',
     title: flags.title && flags.title !== true ? String(flags.title) : '',
     model: flags.model && flags.model !== true ? String(flags.model) : undefined,
-    template: flags.template && flags.template !== true ? String(flags.template) : undefined,
-    allowMedia: !!flags.allowMedia,
     log: logFn,
-  });
-  logFn(`✔ spec 已写入: ${gen.project.specFile}`);
+  };
+  let gen;
+  if (engine === 'v3') {
+    logFn('\n== 文章 → 内容分析 → 组件化分镜 / 发布文案（LLM · v3）==');
+    gen = await articleToV3Project(workDir, article, genOpts);
+    logFn(`✔ v3 spec 已写入: ${gen.project.specFile}（analysis: scripts/content-analysis.json · plan: scripts/director-plan.json）`);
+  } else {
+    logFn('\n== 文章 → 分镜 / 发布文案（LLM）==');
+    gen = await articleToProject(workDir, article, {...genOpts, template: flags.template && flags.template !== true ? String(flags.template) : undefined, allowMedia: !!flags.allowMedia});
+    logFn(`✔ spec 已写入: ${gen.project.specFile}`);
+  }
+  if (engine === 'v3') {
+    // 把 --allowMedia 之类的 v2 选项忽略，v3 素材声明由 director 规划
+  }
 
   const runFlags = {
     force: !!flags.force,
@@ -83,7 +94,8 @@ export async function createFromArticle(articleArg, flags = {}, {logFn = log} = 
     article: path.resolve(String(articleArg)) === '-' ? '(stdin)' : path.resolve(String(articleArg)),
     workDir,
     outputDir: deliverDir,
-    title: spec.meta?.title || gen.brief.title,
+    title: spec.meta?.title || gen.brief?.title || '',
+    engine,
     slug: spec.meta?.slug,
     qcOk: run.qc?.ok ?? null,
     runSec: run.sec,

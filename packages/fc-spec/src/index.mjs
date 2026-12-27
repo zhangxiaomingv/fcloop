@@ -14,12 +14,28 @@ import {
   THEME_NAMES,
   TRANSITION_NAMES,
   DEFAULT_TRANSITIONS,
+  REGISTRY_FILE,
+  COMPONENT_REGISTRY,
+  COMPONENTS,
+  COMPONENT_BY_ID,
+  COMPONENT_IDS,
+  LAYOUT_PRESETS,
+  LAYOUT_AREAS,
+  MOTION_IN,
+  MOTION_OUT,
+  ASSET_KINDS,
+  ASSET_ROLES,
+  AI_MEDIA_ALLOWED_ROLES,
+  LEGACY_PREFIX,
+  REGISTRY_THEMES,
+  REGISTRY_TRANSITIONS,
 } from './manifest.mjs';
 import {loadSchema, validateSchema, assertSchema, SCHEMA_DIR} from './schema.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const SPEC_META = readJson(path.resolve(HERE, '..', 'spec-meta.json'));
 export const SPEC_VERSION = SPEC_META.specVersion;
+export const V3_VERSION = 3;
 export const ARTIFACT_VERSION = SPEC_META.artifactVersion;
 export const SUPPORTED_SPEC_VERSIONS = [...SPEC_META.supportedSpecVersions];
 
@@ -33,6 +49,21 @@ export {
   THEME_NAMES,
   TRANSITION_NAMES,
   DEFAULT_TRANSITIONS,
+  REGISTRY_FILE,
+  COMPONENT_REGISTRY,
+  COMPONENTS,
+  COMPONENT_BY_ID,
+  COMPONENT_IDS,
+  LAYOUT_PRESETS,
+  LAYOUT_AREAS,
+  MOTION_IN,
+  MOTION_OUT,
+  ASSET_KINDS,
+  ASSET_ROLES,
+  AI_MEDIA_ALLOWED_ROLES,
+  LEGACY_PREFIX,
+  REGISTRY_THEMES,
+  REGISTRY_TRANSITIONS,
   loadSchema,
   validateSchema,
   assertSchema,
@@ -40,6 +71,7 @@ export {
 };
 
 export const SPEC_SCHEMA_V2 = loadSchema('spec.v2.schema.json');
+export const SPEC_SCHEMA_V3 = loadSchema('spec.v3.schema.json');
 export const SPEC_SCHEMA_V1 = loadSchema('spec.v1.schema.json');
 export const ARTIFACT_SCHEMA_V1 = loadSchema('artifact.v1.schema.json');
 
@@ -85,17 +117,70 @@ export function mergeDeep(base, over) {
   return over === undefined ? base : over;
 }
 
+export function defaultSpecV3() {
+  const s = defaultSpec();
+  s.specVersion = V3_VERSION;
+  s.meta.brand = {name: '', tagline: '', footer: ''};
+  s.meta.orientation = 'vertical';
+  s.pipeline = {engine: 'v3'};
+  return s;
+}
+
+export const isV3Spec = (spec) => !!spec && spec.specVersion === V3_VERSION;
+
+/** v3 visual 归一：layout 字符串→{preset}，motion 字符串→{in}，props 合并组件默认值 */
+function normalizeVisual(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+  const out = {...v};
+  const comp = COMPONENT_BY_ID[v.component];
+  if (typeof out.layout === 'string') out.layout = {preset: out.layout};
+  if (typeof out.motion === 'string') out.motion = {in: out.motion};
+  const props = {...(comp?.defaults || {}), ...(v.props || {})};
+  out.props = props;
+  return out;
+}
+
+function normalizeV3Beat(b, i) {
+  const base = {
+    id: b.id || `b${i + 1}`,
+    text: b.text || '',
+    transition: b.transition,
+    ...(b.voice ? {voice: b.voice} : {}),
+    ...(b.rate ? {rate: b.rate} : {}),
+    ...(b.provider ? {provider: b.provider} : {}),
+    ...(b.tts ? {tts: b.tts} : {}),
+    ...(b.lang ? {lang: b.lang} : {}),
+    ...(b.sfx ? {sfx: b.sfx} : {}),
+    ...(b.duration !== undefined ? {duration: b.duration} : {}),
+    ...(b.version !== undefined ? {version: b.version} : {}),
+    ...(b.locked !== undefined ? {locked: b.locked} : {}),
+    ...(b.source ? {source: b.source} : {}),
+    ...(b.assets ? {assets: b.assets} : {}),
+  };
+  if (b.visual) {
+    const visual = normalizeVisual(b.visual);
+    return {...base, visual, scene: visual.component};
+  }
+  // 兼容 v2 场景 beat 混写
+  return {...base, scene: b.scene || 'auto', props: b.props || {}};
+}
+
 /**
- * 把任意 v2 spec 原始对象补齐默认值并做字段归一 + 场景规划（不校验、不落盘）
+ * 把任意 spec 原始对象补齐默认值并做字段归一（v2 会 + 场景规划）
  * 返回带 autoPlanned 标记的 spec（落盘前用 stripInternal 清理）
  */
 export function materializeSpec(raw, {plan = true} = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('spec 必须是 JSON 对象（数组形态是 v1 旧 vo_spec，请先 fc spec migrate）');
-  const spec = mergeDeep(defaultSpec(), raw);
-  spec.specVersion = raw.specVersion ?? SPEC_VERSION;
+  const ver = raw.specVersion ?? SPEC_VERSION;
+  const spec = mergeDeep(ver === V3_VERSION ? defaultSpecV3() : defaultSpec(), raw);
+  spec.specVersion = ver;
   // 字段级归一：captions.maxChars 优先，其次 timing.maxChars
   spec.captions.maxChars = raw.captions?.maxChars ?? spec.timing.maxChars;
   spec.captions.maxLines = raw.captions?.maxLines ?? spec.timing.maxLines;
+  if (ver === V3_VERSION) {
+    spec.beats = (raw.beats || []).map(normalizeV3Beat);
+    return spec;
+  }
   const mapped = (raw.beats || []).map((b, i) => ({
     id: b.id || `b${i + 1}`,
     scene: b.scene || 'auto',
@@ -118,19 +203,19 @@ export function stripInternal(spec) {
   return {...spec, beats: spec.beats.map(({autoPlanned, ...b}) => b)};
 }
 
-/** 读 scripts/spec.json 并用默认值补齐 */
+/** 读 scripts/spec.json 并用默认值补齐（支持 v2 / v3） */
 export function loadSpec(root, {quiet = false} = {}) {
   const file = path.join(root, 'scripts', 'spec.json');
   if (!exists(file)) throw new Error(`缺少 ${file} —— 运行 fc new <dir> 生成模板，或补写声明式 spec`);
   const raw = readJson(file);
   if (Array.isArray(raw)) throw new Error(`${file} 是旧 v1 vo_spec 数组格式 —— 运行 fc spec migrate ${root} 转为 v${SPEC_VERSION}`);
   if (raw.specVersion === undefined) throw new Error(`${file} 缺少 specVersion（当前规范 v${SPEC_VERSION}）—— 运行 fcx pin <project> 补齐或手动加 "specVersion": ${SPEC_VERSION}`);
-  if (raw.specVersion !== SPEC_VERSION) throw new Error(`${file} specVersion=${raw.specVersion}，当前 kit 只支持 v${SPEC_VERSION}；请迁移后再出片`);
+  if (![SPEC_VERSION, V3_VERSION].includes(raw.specVersion)) throw new Error(`${file} specVersion=${raw.specVersion}，当前 kit 只支持 v${SPEC_VERSION} / v${V3_VERSION}；请迁移后再出片`);
   const spec = materializeSpec(raw);
   const autoN = spec.beats.filter((b) => b.autoPlanned).length;
   const errs = validateSpec(spec);
   if (errs.length) throw new Error('spec.json 校验失败:\n  - ' + errs.join('\n  - '));
-  if (!quiet) log(`spec: ${spec.meta.title} · ${spec.beats.length} beats · theme=${spec.meta.theme} · scenes: ${[...new Set(spec.beats.map((b) => b.scene))].join('/')}${autoN ? `（自动规划 ${autoN} 个）` : ''}`);
+  if (!quiet) log(`spec: ${spec.meta.title} · ${spec.beats.length} beats · v${spec.specVersion} · theme=${spec.meta.theme} · scenes: ${[...new Set(spec.beats.map((b) => b.scene))].join('/')}${autoN ? `（自动规划 ${autoN} 个）` : ''}`);
   return spec;
 }
 
@@ -140,26 +225,138 @@ export function loadSpec(root, {quiet = false} = {}) {
  * @param {{schema?: boolean}} opts
  * @returns {string[]} 错误列表
  */
-export function validateSpec(spec, {schema = true} = {}) {
+function validateLayout(layout, at) {
+  if (layout === undefined) return [];
+  if (typeof layout === 'string') return LAYOUT_PRESETS[layout] ? [] : [`${at} 未知布局 "${layout}"，可选: ${Object.keys(LAYOUT_PRESETS).join(', ')}`];
+  if (!layout || typeof layout !== 'object' || Array.isArray(layout)) return [`${at} 必须是预设名或对象`];
   const errs = [];
-  if (schema) errs.push(...validateSchema(SPEC_SCHEMA_V2, spec));
-  if (spec.specVersion !== SPEC_VERSION) errs.push(`specVersion 必须为 ${SPEC_VERSION}（实际 ${spec.specVersion}）`);
-  if (!Array.isArray(spec.beats) || !spec.beats.length) {
-    errs.push('beats 为空');
-    return errs;
+  if (layout.preset !== undefined && !LAYOUT_PRESETS[layout.preset]) errs.push(`${at}.preset 未知 "${layout.preset}"，可选: ${Object.keys(LAYOUT_PRESETS).join(', ')}`);
+  if (layout.align !== undefined && !['left', 'center', 'right'].includes(layout.align)) errs.push(`${at}.align 必须是 left|center|right（实际 ${JSON.stringify(layout.align)}）`);
+  if (layout.anchor !== undefined && !['top', 'center', 'bottom'].includes(layout.anchor)) errs.push(`${at}.anchor 必须是 top|center|bottom（实际 ${JSON.stringify(layout.anchor)}）`);
+  for (const k of ['x', 'y', 'w', 'h']) {
+    if (layout[k] !== undefined && (typeof layout[k] !== 'number' || layout[k] < 0 || layout[k] > 1)) errs.push(`${at}.${k} 必须是 0..1 的数字`);
   }
+  const base = LAYOUT_PRESETS[layout.preset] || {x: 0, y: 0, w: 1, h: 1};
+  const x = layout.x ?? base.x;
+  const y = layout.y ?? base.y;
+  const w = layout.w ?? base.w;
+  const h = layout.h ?? base.h;
+  if (typeof w === 'number' && typeof h === 'number') {
+    if (w <= 0 || h <= 0) errs.push(`${at} 宽高必须 > 0`);
+    if (typeof x === 'number' && typeof y === 'number' && (x + w > 1.0001 || y + h > 1.0001)) errs.push(`${at} 超出内容区（x+w=${(x + w).toFixed(2)}, y+h=${(y + h).toFixed(2)} 应 ≤ 1）`);
+  }
+  return errs;
+}
+
+function validateMotion(m, at) {
+  if (m === undefined) return [];
+  if (typeof m === 'string') return MOTION_IN.includes(m) ? [] : [`${at} 未知入场动效 "${m}"，可选: ${MOTION_IN.join(', ')}`];
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return [`${at} 必须是动效名或对象`];
+  const errs = [];
+  if (m.in !== undefined && !MOTION_IN.includes(m.in)) errs.push(`${at}.in 未知 "${m.in}"，可选: ${MOTION_IN.join(', ')}`);
+  if (m.out !== undefined && !MOTION_OUT.includes(m.out)) errs.push(`${at}.out 未知 "${m.out}"，可选: ${MOTION_OUT.join(', ')}`);
+  for (const k of ['dur', 'outDur', 'delay', 'stagger']) {
+    if (m[k] !== undefined && (typeof m[k] !== 'number' || m[k] < 0 || m[k] > 5)) errs.push(`${at}.${k} 必须是 0..5 的数字`);
+  }
+  return errs;
+}
+
+function specOrientation(spec) {
+  const meta = spec.meta || {};
+  if (meta.orientation === 'horizontal') return 'horizontal';
+  if (meta.orientation === 'vertical') return 'vertical';
+  return (spec.timing?.width || 0) > (spec.timing?.height || 0) ? 'horizontal' : 'vertical';
+}
+
+function validateV3Beats(spec) {
+  const errs = [];
+  const orient = specOrientation(spec);
   const ids = new Set();
   spec.beats.forEach((b, i) => {
     const tag = `beats[${i}](${b.id})`;
     if (ids.has(b.id)) errs.push(`${tag} id 重复`);
     ids.add(b.id);
-    const sc = SCENE_BY_NAME[b.scene];
-    if (!sc) errs.push(`${tag} 未知场景 "${b.scene}"，可选: ${SCENE_NAMES.join(', ')}`);
     if (!b.text || !String(b.text).trim()) errs.push(`${tag} text 为空`);
-    if (b.transition && b.transition !== 'none' && !TRANSITION_NAMES.includes(b.transition)) errs.push(`${tag} 未知转场 "${b.transition}"`);
-    if (sc && sc.propsSchema && b.props !== undefined) errs.push(...validateSchema(sc.propsSchema, b.props, {path: ['beats', i, 'props']}));
+    if (b.transition && b.transition !== 'none' && !REGISTRY_TRANSITIONS.includes(b.transition)) errs.push(`${tag} 未知转场 "${b.transition}"，可选: ${REGISTRY_TRANSITIONS.join(', ')}`);
+    if (b.duration !== undefined && !(b.duration > 0)) errs.push(`${tag} duration 必须 > 0`);
+    const v = b.visual;
+    if (!v) {
+      // 兼容 v2 场景混写
+      const sc = SCENE_BY_NAME[b.scene];
+      if (!sc) errs.push(`${tag} 既无 visual 也不是已知 v2 场景 "${b.scene}"`);
+      else if (sc.propsSchema && b.props !== undefined) errs.push(...validateSchema(sc.propsSchema, b.props, {path: ['beats', i, 'props']}));
+      return;
+    }
+    if (!v.component || typeof v.component !== 'string') { errs.push(`${tag}.visual.component 缺失`); return; }
+    const compId = v.component;
+    if (compId.startsWith(LEGACY_PREFIX)) {
+      const name = compId.slice(LEGACY_PREFIX.length);
+      const sc = SCENE_BY_NAME[name];
+      if (!sc) { errs.push(`${tag} 未知 legacy 场景 "${name}"，可选: ${SCENE_NAMES.join(', ')}`); return; }
+      if (sc.orientation && sc.orientation !== orient) errs.push(`${tag} ${compId} 是 ${sc.orientation} 场景，与当前画布 ${orient} 不符`);
+      if (v.props !== undefined) errs.push(...validateSchema(sc.propsSchema || {type: 'object'}, v.props, {path: ['beats', i, 'visual', 'props']}));
+      return;
+    }
+    const comp = COMPONENT_BY_ID[compId];
+    if (!comp) { errs.push(`${tag} 未知组件 "${compId}"，可选: ${COMPONENT_IDS.join(', ')}`); return; }
+    if (Array.isArray(comp.orientation) && !comp.orientation.includes(orient)) errs.push(`${tag} 组件 ${compId} 不支持 ${orient} 画布`);
+    const props = v.props || {};
+    errs.push(...validateSchema(comp.propsSchema, props, {path: ['beats', i, 'visual', 'props']}));
+    const needs = comp.requiresAssets || [];
+    if (needs.includes('image') && !props.asset && !props.src) errs.push(`${tag} ${compId} 需要 props.asset 或 props.src`);
+    if (needs.includes('screenshot') && !props.asset && !props.img && !props.src) errs.push(`${tag} ${compId} 需要 props.asset / props.img / props.src`);
+    if (needs.includes('video') && !props.asset && !props.src) errs.push(`${tag} ${compId} 需要 props.asset 或 props.src`);
+    if (props.asset && !(Array.isArray(b.assets) && b.assets.some((a) => a && a.id === props.asset))) {
+      errs.push(`${tag} props.asset="${props.asset}" 未在 beat.assets 中声明`);
+    }
+    errs.push(...validateLayout(v.layout, `beats[${i}].visual.layout`));
+    errs.push(...validateMotion(v.motion, `beats[${i}].visual.motion`));
+    if (Array.isArray(b.assets)) {
+      const localIds = new Set();
+      for (const [j, a] of b.assets.entries()) {
+        const at = `beats[${i}].assets[${j}]`;
+        if (!a || typeof a !== 'object') continue;
+        if (localIds.has(a.id)) errs.push(`${at} 素材 id 重复 "${a.id}"`);
+        localIds.add(a.id);
+        if ((a.kind === 'ai_image' || a.kind === 'ai_video') && a.role === 'evidence') {
+          errs.push(`${at} ${a.kind} 不能作 evidence（AI 生成素材只能作 ${AI_MEDIA_ALLOWED_ROLES.join('/')}）`);
+        }
+      }
+    }
   });
-  if (!THEME_NAMES.includes(spec.meta?.theme || 'dark')) errs.push(`未知主题 "${spec.meta?.theme}"，可选: ${THEME_NAMES.join(', ')}`);
+  return errs;
+}
+
+export function validateSpec(spec, {schema = true} = {}) {
+  const v3 = isV3Spec(spec);
+  const errs = [];
+  if (v3) {
+    if (schema) errs.push(...validateSchema(SPEC_SCHEMA_V3, spec));
+  } else {
+    if (schema) errs.push(...validateSchema(SPEC_SCHEMA_V2, spec));
+    if (spec.specVersion !== SPEC_VERSION) errs.push(`specVersion 必须为 ${SPEC_VERSION}（实际 ${spec.specVersion}）`);
+  }
+  if (!Array.isArray(spec.beats) || !spec.beats.length) {
+    errs.push('beats 为空');
+    return errs;
+  }
+  const ids = new Set();
+  if (v3) {
+    errs.push(...validateV3Beats(spec));
+  } else {
+    spec.beats.forEach((b, i) => {
+      const tag = `beats[${i}](${b.id})`;
+      if (ids.has(b.id)) errs.push(`${tag} id 重复`);
+      ids.add(b.id);
+      const sc = SCENE_BY_NAME[b.scene];
+      if (!sc) errs.push(`${tag} 未知场景 "${b.scene}"，可选: ${SCENE_NAMES.join(', ')}`);
+      if (!b.text || !String(b.text).trim()) errs.push(`${tag} text 为空`);
+      if (b.transition && b.transition !== 'none' && !TRANSITION_NAMES.includes(b.transition)) errs.push(`${tag} 未知转场 "${b.transition}"`);
+      if (sc && sc.propsSchema && b.props !== undefined) errs.push(...validateSchema(sc.propsSchema, b.props, {path: ['beats', i, 'props']}));
+    });
+  }
+  const themeNames = v3 ? REGISTRY_THEMES : THEME_NAMES;
+  if (!themeNames.includes(spec.meta?.theme || 'dark')) errs.push(`未知主题 "${spec.meta?.theme}"，可选: ${themeNames.join(', ')}`);
   const disc = spec.meta?.disclosure;
   if (disc !== undefined) {
     if (!disc || typeof disc !== 'object' || Array.isArray(disc)) errs.push('meta.disclosure 必须是 {marketing: bool, ai: bool}');
@@ -192,10 +389,11 @@ export function validateSpec(spec, {schema = true} = {}) {
   if (meta.docreel !== undefined) errs.push(...validateDocReel(spec, meta.docreel, ids));
   if (meta.search !== undefined || meta.save !== undefined || meta.series !== undefined) {
     const last = spec.beats[spec.beats.length - 1];
-    const want = meta.orientation === 'horizontal' || (spec.width || 0) > (spec.height || 0) ? 'HSaveCard' : 'SaveCard';
-    const hasSave = spec.beats.some((b) => b.scene === 'SaveCard' || b.scene === 'HSaveCard');
+    const isSave = (b) => b.visual?.component === 'card.cta' || b.scene === 'SaveCard' || b.scene === 'HSaveCard';
+    const want = v3 ? 'card.cta' : meta.orientation === 'horizontal' || (spec.width || 0) > (spec.height || 0) ? 'HSaveCard' : 'SaveCard';
+    const hasSave = spec.beats.some(isSave);
     if (!hasSave) errs.push(`声明了 meta.search/save/series 时必须有 ${want} 收藏终卡 beat`);
-    if (last && last.scene !== 'SaveCard' && last.scene !== 'HSaveCard') errs.push(`收藏终卡（${want}）必须放在最后一个 beat（实际最后是 ${last.scene}）`);
+    if (last && !isSave(last)) errs.push(`收藏终卡（${want}）必须放在最后一个 beat（实际最后是 ${last.visual?.component || last.scene}）`);
   }
   return errs;
 }

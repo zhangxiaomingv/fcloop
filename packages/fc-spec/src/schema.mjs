@@ -45,11 +45,29 @@ function matchesType(v, t) {
 export function validateSchema(schema, value, {path: basePath = []} = {}) {
   const errors = [];
   if (!schema || typeof schema !== 'object') return errors;
-  const walk = (s, v, p) => {
+  const rootSchema = schema;
+  const resolveRef = (ref) => {
+    if (typeof ref !== 'string' || !ref.startsWith('#/')) throw new Error(`不支持的 $ref: ${ref}`);
+    let cur = rootSchema;
+    for (const seg of ref.slice(2).split('/')) {
+      cur = cur?.[seg.replace(/~1/g, '/').replace(/~0/g, '~')];
+    }
+    if (!cur) throw new Error(`$ref 解析不到: ${ref}`);
+    return cur;
+  };
+  const walk = (s, v, p, depth = 0) => {
     const at = fmtPath(p);
     if (s === true || s === undefined) return;
     if (s === false) {
       errors.push(`${at}: 不允许出现`);
+      return;
+    }
+    if (typeof s.$ref === 'string') {
+      if (depth > 64) {
+        errors.push(`${at}: $ref 嵌套过深`);
+        return;
+      }
+      walk(resolveRef(s.$ref), v, p, depth + 1);
       return;
     }
     if (s.type !== undefined) {
@@ -99,11 +117,21 @@ export function validateSchema(schema, value, {path: basePath = []} = {}) {
     }
     if (Array.isArray(s.allOf)) for (const sub of s.allOf) walk(sub, v, p);
     if (Array.isArray(s.anyOf)) {
-      const ok = s.anyOf.some((sub) => validateSchema(sub, v, {path: p}).length === 0);
+      const ok = s.anyOf.some((sub) => {
+        const n = errors.length;
+        walk(sub, v, p, depth + 1);
+        const subErrs = errors.splice(n);
+        return subErrs.length === 0;
+      });
       if (!ok) errors.push(`${at}: 不满足任一 anyOf 分支`);
     }
     if (Array.isArray(s.oneOf)) {
-      const n = s.oneOf.filter((sub) => validateSchema(sub, v, {path: p}).length === 0).length;
+      let n = 0;
+      for (const sub of s.oneOf) {
+        const k = errors.length;
+        walk(sub, v, p, depth + 1);
+        if (errors.splice(k).length === 0) n++;
+      }
       if (n !== 1) errors.push(`${at}: oneOf 要求恰好命中 1 个分支（命中 ${n} 个）`);
     }
   };
