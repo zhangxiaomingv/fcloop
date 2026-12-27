@@ -47,9 +47,11 @@ export function runVoice(root, spec, flags = {}) {
   ensureDir(voDir);
   const beats = spec.beats;
   const provider = flags.provider || spec.meta.ttsProvider || 'edge';
-  // 没写 meta.voice 时按引擎给默认；HeyGen 留空 → tts.py 用 DEFAULT_HEYGEN_VOICE（账号克隆音）
-  const defaultVoice = (p) => (p === 'heygen' ? '' : 'zh-CN-YunjianNeural');
-  const voice = spec.meta.voice || defaultVoice(provider);
+  // 没写 meta.voice 时按引擎给默认：只有 edge 用引擎写死的音色，其他 provider 留空 → tts.py 用自己的 DEFAULT_*_VOICE
+  const defaultVoice = (p) => (p === 'edge' ? 'zh-CN-YunjianNeural' : '');
+  // loadSpec 会把 defaultSpec 的 edge 默认音色注进 meta.voice；provider 不是 edge 时别拿它去喂千问/豆包
+  const metaVoice = spec.meta.voice === 'zh-CN-YunjianNeural' && provider !== 'edge' ? '' : (spec.meta.voice || '');
+  const voice = metaVoice || defaultVoice(provider);
   const rate = spec.meta.rate || '+12%';
 
   const voSpec = beats.map((b, i) => {
@@ -57,7 +59,7 @@ export function runVoice(root, spec, flags = {}) {
     return {
       beat: b.id,
       text: b.text,
-      voice: b.voice || (bp === 'heygen' ? '' : voice),
+      voice: b.voice || (bp === provider ? voice : defaultVoice(bp)),
       rate: b.rate || rate,
       provider: bp,
       ...(b.tts ? {tts: b.tts} : {}),
