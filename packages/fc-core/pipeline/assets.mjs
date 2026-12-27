@@ -1,6 +1,8 @@
 // FC Pipeline v2 — 素材层：本地 / URL / Wikimedia Commons → 裁 9:16 → public/img/<key>.jpg + manifest
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import {pathToFileURL} from 'node:url';
 import {execFileSync, spawnSync} from 'node:child_process';
 import {KIT_ASSETS, KIT_PIPELINE, ensureDir, exists, ffprobeDur, log, readJson, run, sleep, warn, writeJson} from './common.mjs';
 import {hashInputs, atomicWriteJson, atomicCopy, isStageFresh, beginStage, completeStage} from './state.mjs';
@@ -354,7 +356,249 @@ function curlToFile(url, file, opts) {
   }
 }
 
+/* ============================ Phase 3 素材执行器 ============================ */
+// screenshot（Chrome headless）/ icon（Lucide SVG 栅格化）/ ai_image（可配置 provider，默认 Pollinations）
+const TONE_HEX = {cyan: '#00C3FF', blue: '#95AAFE', pink: '#FEA5FE', green: '#35C838', yellow: '#FFE600', red: '#FF3B30', white: '#F2F6FA'};
+
+function runChromeShot(target, {width, height, outPng, wait = 4000, proxy = ''}) {
+  const bin = process.env.FC_CHROME_BIN || 'google-chrome';
+  const ud = fs.mkdtempSync(path.join(os.tmpdir(), 'fc-chrome-'));
+  try {
+    fs.rmSync(outPng, {force: true});
+    const args = [
+      '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--hide-scrollbars',
+      '--no-first-run', '--disable-extensions', '--disable-background-networking',
+      `--user-data-dir=${ud}`, `--window-size=${width},${height}`, `--virtual-time-budget=${wait}`,
+      `--screenshot=${outPng}`,
+      ...(proxy ? [`--proxy-server=${proxy}`] : []),
+      target,
+    ];
+    const r = spawnSync(bin, args, {encoding: 'utf8', timeout: Math.max(60000, wait + 45000)});
+    if (r.error) throw new Error(`Chrome 启动失败: ${r.error.message}`);
+    if (!exists(outPng) || fs.statSync(outPng).size < 500) {
+      throw new Error(`Chrome 截图失败 (exit ${r.status}): ${String(r.stderr || '').trim().slice(-200)}`);
+    }
+  } finally {
+    fs.rmSync(ud, {recursive: true, force: true});
+  }
+}
+
+async function pollinationsImage(prompt, {width, height, seed, model}, file, logLines) {
+  const mdl = model || process.env.FC_AI_IMAGE_MODEL || 'flux';
+  const sd = seed ?? 42;
+  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width}&height=${height}&model=${encodeURIComponent(mdl)}&nologo=true&seed=${sd}`;
+  const tmp = `${file}.part-${process.pid}`;
+  const maxAttempts = Math.max(1, Number(process.env.FC_AI_IMAGE_RETRIES || 4));
+  let lastErr = '';
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    fs.rmSync(tmp, {force: true});
+    const r = spawnSync('curl', ['-sS', '--connect-timeout', '20', '--max-time', '150', '-A', UA, '-o', tmp, '-w', '%{http_code}', url], {encoding: 'utf8'});
+    const code = parseInt(String(r.stdout || '').trim(), 10) || 0;
+    if (r.status === 0 && code === 200 && exists(tmp) && fs.statSync(tmp).size > 2000) {
+      fs.renameSync(tmp, file);
+      return;
+    }
+    let body = '';
+    if (exists(tmp)) {
+      try {
+        body = fs.readFileSync(tmp, 'utf8').slice(0, 500);
+      } catch {}
+      fs.rmSync(tmp, {force: true});
+    }
+    const m = /Retry after (\d+)s/i.exec(body);
+    const waitS = m ? Math.min(90, Math.max(2, Number(m[1]))) : code === 402 || code === 429 ? 30 : 5;
+    lastErr = `HTTP ${code || r.status || '?'} ${body.replace(/\s+/g, ' ').slice(0, 160)}`;
+    logLines.push(`  … ai_image 第 ${attempt}/${maxAttempts} 次失败（${lastErr.slice(0, 80)}），${waitS}s 后重试`);
+    if (attempt < maxAttempts) await sleep(waitS * 1000);
+  }
+  throw new Error(`ai_image 生成失败: ${lastErr}`);
+}
+
+function minimaxKey() {
+  if (process.env.MINIMAX_API_KEY) return process.env.MINIMAX_API_KEY;
+  const envFile = path.join(process.env.HOME || '', '.config', 'paishazi', 'minimax.env');
+  if (!exists(envFile)) return '';
+  for (const line of fs.readFileSync(envFile, 'utf8').split('\n')) {
+    const m = /^\s*(?:export\s+)?MINIMAX_API_KEY\s*=\s*["']?([^"'\s]+)/.exec(line);
+    if (m) return m[1];
+  }
+  return '';
+}
+
+async function minimaxVideo(prompt, {model, duration, resolution}, outAbs, logLines) {
+  const key = minimaxKey();
+  if (!key) throw new Error('ai_video minimax: 未找到 MINIMAX_API_KEY');
+  const base = (process.env.MINIMAX_API_BASE || 'https://api.minimaxi.com').replace(/\/$/, '');
+  const hdr = {Authorization: `Bearer ${key}`, 'Content-Type': 'application/json'};
+  const post = async (p, body) => {
+    const res = await fetch(base + p, {method: 'POST', headers: hdr, body: JSON.stringify(body)});
+    return res.json();
+  };
+  const get = async (p) => (await fetch(base + p, {headers: {Authorization: `Bearer ${key}`}})).json();
+  const created = await post('/v1/video_generation', {model: model || 'MiniMax-Hailuo-02', prompt, duration: duration || 6, resolution: resolution || '768P'});
+  const taskId = created?.task_id;
+  if (!taskId) throw new Error(`minimax 创建任务失败: ${JSON.stringify(created).slice(0, 200)}`);
+  logLines.push(`  … ai_video minimax 任务 ${String(taskId).slice(0, 12)}… 生成中`);
+  let fileId = '';
+  for (let i = 0; i < 60; i++) {
+    await sleep(10000);
+    const q = await get(`/v1/query/video_generation?task_id=${encodeURIComponent(taskId)}`);
+    const st = q?.status;
+    if (st === 'Success') {
+      fileId = q.file_id;
+      break;
+    }
+    if (st === 'Fail') throw new Error(`minimax 生成失败: ${JSON.stringify(q).slice(0, 200)}`);
+  }
+  if (!fileId) throw new Error('minimax 生成超时');
+  const fr = await get(`/v1/files/retrieve?file_id=${encodeURIComponent(fileId)}`);
+  const dl = fr?.file?.download_url;
+  if (!dl) throw new Error(`minimax 取下载地址失败: ${JSON.stringify(fr).slice(0, 200)}`);
+  curlToFile(dl, outAbs, {timeout: 300});
+}
+
+/** 执行器统一入口：返回 {src, info}；带 meta 缓存（fp 不变且文件在则跳过） */
+async function execOne(ref, cacheBase, spec, force, logLines, root) {
+  const exec = ref._exec;
+  const specW = spec.timing?.width || 1080;
+  const specH = spec.timing?.height || 1920;
+  const metaFile = cacheBase + '.source.json';
+  if (exec === 'screenshot') {
+    const width = Number(ref.width || ref.w) || 1600;
+    const height = Number(ref.height || ref.h) || 900;
+    const wait = Number(ref.wait) || 5000;
+    const fp = hashInputs({exec, url: ref.url || '', file: ref.file || '', w: ref.w || 0, h: ref.h || 0, wait});
+    const meta = force ? null : readJson(metaFile, null);
+    const file = cacheBase + '.png';
+    if (meta && meta._fp === fp && exists(file)) return {src: file, info: meta.info};
+    let target;
+    let host = '';
+    if (ref.url) {
+      target = ref.url;
+      try {
+        host = new URL(ref.url).host;
+      } catch {}
+    } else {
+      let f = String(ref.file).replace(/^~(?=\/)/, process.env.HOME || '');
+      if (!path.isAbsolute(f)) {
+        const cand = [path.join(root, f), path.join(root, 'public', f)].find(exists);
+        if (cand) f = cand;
+      }
+      if (!exists(f)) throw new Error(`screenshot 页面文件不存在: ${f}`);
+      target = pathToFileURL(f).href;
+    }
+    ensureDir(path.dirname(file));
+    const tmp = `${cacheBase}.part-${process.pid}.png`;
+    runChromeShot(target, {width, height, outPng: tmp, wait, proxy: ref.url ? pickProxy(spec) : ''});
+    fs.renameSync(tmp, file);
+    const info = {source: 'screenshot', provider: 'chrome-headless', url: ref.url || undefined, file: ref.file || undefined, page: target, credit: ref.credit || host, license: ref.license || 'own', capturedAt: new Date().toISOString()};
+    atomicWriteJson(metaFile, {_fp: fp, info});
+    logLines.push(`  ↓ screenshot ${target.slice(0, 70)} (${width}×${height})`);
+    return {src: file, info};
+  }
+  if (exec === 'icon') {
+    const name = String(ref.name || '');
+    const toneName = ref.tone || 'cyan';
+    const color = ref.color || TONE_HEX[toneName] || TONE_HEX.cyan;
+    const bg = ref.bg === 'none' ? 'transparent' : ref.bg || '#161B24';
+    const fp = hashInputs({exec, name, color, bg});
+    const meta = force ? null : readJson(metaFile, null);
+    const file = cacheBase + '.png';
+    if (meta && meta._fp === fp && exists(file)) return {src: file, info: meta.info};
+    const lib = readJson(path.join(KIT_ASSETS, 'icons', 'lucide.json'), {icons: {}});
+    let body = lib.icons?.[name]?.body;
+    let source = 'bundled';
+    if (!body) {
+      try {
+        const res = await fetch(`https://api.iconify.design/lucide.json?icons=${encodeURIComponent(name)}`);
+        if (res.ok) {
+          const j = await res.json();
+          body = j.icons?.[name]?.body;
+          source = 'iconify';
+        }
+      } catch {}
+    }
+    if (!body) throw new Error(`icon 不存在: ${name}（内置 ${Object.keys(lib.icons || {}).length} 个 lucide 图标）`);
+    const size = 640;
+    const htmlFile = `${cacheBase}.part-${process.pid}.html`;
+    ensureDir(path.dirname(htmlFile));
+    fs.writeFileSync(
+      htmlFile,
+      `<!doctype html><html><body style="margin:0;width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center;background:${bg}"><svg xmlns="http://www.w3.org/2000/svg" width="384" height="384" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg></body></html>`,
+    );
+    const tmp = `${cacheBase}.part-${process.pid}.png`;
+    try {
+      runChromeShot(pathToFileURL(htmlFile).href, {width: size, height: size, outPng: tmp, wait: 800});
+      fs.renameSync(tmp, file);
+    } finally {
+      fs.rmSync(htmlFile, {force: true});
+    }
+    const info = {source: 'icon', provider: 'lucide', icon: name, license: 'ISC', credit: 'Lucide Icons', url: `https://lucide.dev/icons/${name}`, tone: toneName};
+    atomicWriteJson(metaFile, {_fp: fp, info});
+    logLines.push(`  ↓ icon ${name} (${toneName}${source === 'iconify' ? ', iconify' : ''})`);
+    return {src: file, info};
+  }
+  if (exec === 'ai_image') {
+    const provider = ref.provider || process.env.FC_AI_IMAGE_PROVIDER || 'pollinations';
+    if (provider !== 'pollinations') throw new Error(`未知 ai_image provider: ${provider}`);
+    const model = ref.model || process.env.FC_AI_IMAGE_MODEL || 'flux';
+    const seed = ref.seed ?? 42;
+    const width = Number(ref.width || ref.w) || (specW > specH ? 1280 : 768);
+    const height = Number(ref.height || ref.h) || (specW > specH ? 720 : 1344);
+    const fp = hashInputs({exec, provider, model, prompt: ref.prompt, seed, width, height});
+    const meta = force ? null : readJson(metaFile, null);
+    const file = cacheBase + '.jpg';
+    if (meta && meta._fp === fp && exists(file)) return {src: file, info: meta.info};
+    ensureDir(path.dirname(file));
+    await pollinationsImage(String(ref.prompt), {width, height, seed, model}, file, logLines);
+    const info = {source: 'ai_image', provider: 'pollinations', model, prompt: String(ref.prompt), seed, width, height, license: 'ai-generated', credit: 'Pollinations.ai', cost: 0, costUnit: 'USD', generatedAt: new Date().toISOString()};
+    atomicWriteJson(metaFile, {_fp: fp, info});
+    logLines.push(`  ↓ ai_image [${provider}/${model}] "${String(ref.prompt).slice(0, 50)}"`);
+    return {src: file, info};
+  }
+  throw new Error(`未知素材执行器: ${exec}`);
+}
+
+/** ai_video 执行器：输出 mp4 到 outAbs */
+async function aiVideoExec(a, key, srcDir, outAbs, root, spec, force, logLines) {
+  const provider = a.provider || process.env.FC_AI_VIDEO_PROVIDER || 'kenburns';
+  const prompt = String(a.prompt || '');
+  const duration = Math.max(2, Math.min(15, Number(a.duration) || 4));
+  const W = spec.timing?.width || 1080;
+  const H = spec.timing?.height || 1920;
+  const metaFile = path.join(srcDir, `${key}.source.json`);
+  const fp = hashInputs({exec: 'ai_video', provider, prompt, duration, W, H, model: a.model || '', seed: a.seed ?? 42});
+  const meta = force ? null : readJson(metaFile, null);
+  if (meta && meta._fp === fp && exists(outAbs)) return meta.info;
+  ensureDir(path.dirname(outAbs));
+  let info;
+  if (provider === 'kenburns') {
+    const sw = Number(a.width) || (W > H ? 1280 : 768);
+    const sh = Number(a.height) || (W > H ? 720 : 1344);
+    const still = await execOne({_exec: 'ai_image', prompt, provider: a.imageProvider, model: a.imageModel, seed: a.seed ?? 42, width: sw, height: sh}, path.join(srcDir, `${key}_still`), spec, force, logLines, root);
+    const tmp = `${outAbs}.part-${process.pid}.mp4`;
+    const vf = `scale=${W * 2}:${H * 2}:force_original_aspect_ratio=increase,crop=${W * 2}:${H * 2},zoompan=z='min(zoom+0.0012,1.30)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:fps=30:s=${W}x${H},format=yuv420p`;
+    const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-loop', '1', '-framerate', '30', '-t', String(duration), '-i', still.src, '-vf', vf, '-t', String(duration), '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-movflags', '+faststart', tmp], {encoding: 'utf8', timeout: 180000});
+    if (r.status !== 0) {
+      fs.rmSync(tmp, {force: true});
+      throw new Error(`kenburns ffmpeg 失败: ${String(r.stderr || r.stdout || '').slice(-300)}`);
+    }
+    fs.renameSync(tmp, outAbs);
+    info = {source: 'ai_video', provider: 'kenburns', motion: 'kenburns', prompt, duration, license: 'ai-generated', credit: 'Ken Burns + ' + (still.info?.credit || 'Pollinations.ai'), stillPrompt: prompt, stillLicense: still.info?.license, cost: 0, costUnit: 'USD', generatedAt: new Date().toISOString()};
+  } else if (provider === 'minimax') {
+    await minimaxVideo(prompt, {model: a.model, duration, resolution: a.resolution}, outAbs, logLines);
+    const costEnv = process.env.FC_AI_VIDEO_COST_USD;
+    info = {source: 'ai_video', provider: 'minimax', model: a.model || 'MiniMax-Hailuo-02', prompt, duration, license: 'ai-generated', credit: 'MiniMax Hailuo', cost: costEnv ? Number(costEnv) : null, costUnit: 'USD', generatedAt: new Date().toISOString()};
+  } else {
+    throw new Error(`未知 ai_video provider: ${provider}`);
+  }
+  atomicWriteJson(metaFile, {_fp: fp, info});
+  logLines.push(`  ↓ ai_video [${provider}] "${prompt.slice(0, 50)}" ${duration}s ${W}×${H}`);
+  return info;
+}
+
 async function fetchOne(ref, cacheBase, spec, force, logLines, root) {
+  if (ref && ref._exec) return execOne(ref, cacheBase, spec, force, logLines, root);
   // 语义意图引用：intent → 候选素材打分 → 达标才下载；不达标 fallback:'none'（不配图，后续降级）
   if (isIntentRef(ref)) {
     const intent = parseIntent(ref);
@@ -546,7 +790,7 @@ export const videoExt = (a) => {
   const e = path.extname(s).slice(1).toLowerCase();
   return ['mp4', 'webm', 'mov', 'm4v'].includes(e) ? e : 'mp4';
 };
-export const isVideoAsset = (a) => a.kind === 'video' || String(a.role || '').startsWith('video') || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(String(a.path || a.file || a.url || ''));
+export const isVideoAsset = (a) => a.kind === 'video' || a.kind === 'ai_video' || String(a.role || '').startsWith('video') || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(String(a.path || a.file || a.url || ''));
 
 /** v3：把 beat.assets 展开成合成 spec.assets.images 条目（key = v3_<id>，产物 public/img/v3_<id>.jpg），视频单独返回 */
 export function expandV3Assets(spec, imgs) {
@@ -555,16 +799,32 @@ export function expandV3Assets(spec, imgs) {
   for (const a of v3AssetDecls(spec)) {
     const key = `v3_${a.id}`;
     if (imgs[key]) continue;
+    const kind = a.kind || '';
+    if (kind === 'ai_video') {
+      if (a.prompt) videoDecls.push([key, {...a, _exec: 'ai_video'}]);
+      continue; // 缺 prompt → 不进入，timeline 降级
+    }
     if (isVideoAsset(a)) {
       videoDecls.push([key, a]);
       continue;
     }
     const base = {out: key, focus: a.focus, ...(a.w ? {w: Number(a.w)} : {}), ...(a.h ? {h: Number(a.h)} : {})};
+    if (kind === 'screenshot') {
+      if (a.url || a.file) imgs[key] = {...base, w: Number(a.w) || 1620, h: Number(a.h) || 1200, _exec: 'screenshot', url: a.url, file: a.file, wait: a.wait, license: a.license || 'own', credit: a.credit};
+      continue;
+    }
+    if (kind === 'icon') {
+      if (a.name) imgs[key] = {...base, w: Number(a.w) || 1024, h: Number(a.h) || 1024, _exec: 'icon', name: a.name, tone: a.tone, color: a.color, bg: a.bg};
+      continue;
+    }
+    if (kind === 'ai_image') {
+      if (a.prompt) imgs[key] = {...base, _exec: 'ai_image', prompt: a.prompt, provider: a.provider, model: a.model, seed: a.seed, role: a.role};
+      continue;
+    }
     if (a.path || a.file) imgs[key] = {...base, file: a.path || a.file, license: a.license || 'own', credit: a.credit || ''};
     else if (a.url) imgs[key] = {...base, url: a.url, headers: a.headers, license: a.license, credit: a.credit};
     else if (a.commons) imgs[key] = {...base, commons: a.commons, pick: a.pick || 0};
     else if (a.query || a.prompt) imgs[key] = {...base, intent: String(a.query || a.prompt), keywords: a.keywords, fallback: 'none'};
-    // ai_image / ai_video / screenshot 等执行器 Phase 1 未接入：不进入下载，timeline 会降级
   }
   return {videoDecls};
 }
@@ -583,7 +843,8 @@ export async function runAssets(root, spec, flags = {}) {
   const manifest = readJson(manifestFile, {});
   const keys = Object.keys(imgs);
   const vOuts = videoDecls.filter(([k]) => manifest[k]?.out).map(([k, a]) => path.join(root, 'public', 'video', `${k}.${videoExt(a)}`));
-  const stageFp = hashInputs({imgs, v3: videoDecls.map(([k, a]) => [k, a.path || a.file || a.url || '', a.kind || '', a.role || '']), W, H, force: false});
+  const declSig = (a) => [a.kind || '', a.role || '', a.path || a.file || a.url || '', a.query || '', a.prompt || '', a.provider || '', a.name || '', a.seed ?? '', a.wait ?? '', a.duration ?? '', a.tone || ''];
+  const stageFp = hashInputs({imgs, v3: videoDecls.map(([k, a]) => [k, ...declSig(a)]), W, H, force: false});
   const outs = keys.filter((k) => manifest[k]?.fallback !== 'none').map((k) => path.join(pub, `${imgs[k]?.out || k}.jpg`));
   if (!force && isStageFresh(root, 'assets', stageFp, [...outs, ...vOuts, manifestFile])) {
     log(`assets 已是最新（${keys.length} 张），跳过下载/裁图`);
@@ -671,7 +932,10 @@ export async function runAssets(root, spec, flags = {}) {
     const outRel = `video/${key}.${ext}`;
     const outAbs = path.join(root, 'public', outRel);
     try {
-      if (a.path || a.file) {
+      if (a._exec === 'ai_video') {
+        const info = await aiVideoExec(a, key, srcDir, outAbs, root, spec, force, logLines);
+        manifest[key] = {...info, out: outRel, type: 'video'};
+      } else if (a.path || a.file) {
         let f = String(a.path || a.file).replace(/^~(?=\/)/, process.env.HOME || '');
         if (!path.isAbsolute(f)) {
           const cand = [path.join(root, f), path.join(root, 'public', f)].find(exists);

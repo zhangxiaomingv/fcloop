@@ -102,8 +102,9 @@ function mockFetch(directorResponses) {
 
 /* ---------------- 注册表 / spec v3 ---------------- */
 
-test('组件注册表：15 个组件 + 版式/动效/主题/转场/素材枚举自洽', () => {
-  assert.equal(COMPONENT_IDS.length, 15);
+test('组件注册表：19 个组件 + 版式/动效/主题/转场/素材枚举自洽', () => {
+  assert.equal(COMPONENT_IDS.length, 19);
+  for (const id of ['chart.line', 'chart.pie', 'anim.counter', 'anim.progress']) assert.ok(COMPONENT_IDS.includes(id), id);
   for (const c of COMPONENTS) {
     assert.equal(c.propsSchema?.type, 'object', c.id);
     assert.ok(Array.isArray(c.requiresAssets), c.id);
@@ -235,7 +236,7 @@ test('writeV3Project：自动 fc new、写入 analysis/plan/publish、改 engine
 
 /* ---------------- assets / timeline ---------------- */
 
-test('expandV3Assets：图片/本地素材转 fetch 声明，视频进 videoDecls，AI 无源跳过', () => {
+test('expandV3Assets：图片/本地素材转 fetch 声明，AI 素材走执行器，视频进 videoDecls，缺源跳过', () => {
   const spec = defaultSpecV3();
   spec.beats = [
     {id: 'b1', text: 'x', visual: {component: 'media.image', props: {asset: 'pic1'}}, assets: [
@@ -243,12 +244,18 @@ test('expandV3Assets：图片/本地素材转 fetch 声明，视频进 videoDecl
       {id: 'url1', kind: 'image', role: 'evidence', url: 'https://example.com/a.png', license: 'own'},
       {id: 'ai1', kind: 'ai_image', role: 'illustration', prompt: '一张图'},
       {id: 'ai2', kind: 'ai_image', role: 'illustration'},
+      {id: 'shot1', kind: 'screenshot', role: 'evidence', url: 'https://example.com/page', credit: 'example.com'},
+      {id: 'shot2', kind: 'screenshot', role: 'evidence'},
+      {id: 'ico1', kind: 'icon', role: 'illustration', name: 'rocket', tone: 'cyan'},
+      {id: 'ico2', kind: 'icon', role: 'illustration'},
       {id: 'vid1', kind: 'video', role: 'broll', path: 'assets/v.mp4'},
+      {id: 'aiv1', kind: 'ai_video', role: 'broll', prompt: '海浪', duration: 4},
+      {id: 'aiv2', kind: 'ai_video', role: 'broll'},
     ]},
     {id: 'b2', text: 'y', visual: {component: 'media.video', props: {asset: 'vid2'}}, assets: [{id: 'vid2', kind: 'video', role: 'broll', url: 'https://example.com/v.webm'}]},
   ];
   const decls = v3AssetDecls(spec);
-  assert.equal(decls.length, 6);
+  assert.equal(decls.length, 12);
   const imgs = {};
   const {videoDecls} = expandV3Assets(spec, imgs);
   assert.equal(imgs.v3_pic1.file, 'assets/x.jpg');
@@ -256,11 +263,21 @@ test('expandV3Assets：图片/本地素材转 fetch 声明，视频进 videoDecl
   assert.equal(imgs.v3_pic1.focus, undefined);
   assert.equal(imgs.v3_url1.url, 'https://example.com/a.png');
   assert.equal(imgs.v3_url1.license, 'own');
-  // ai_image：有 prompt 时退回素材语义检索（fallback none，不命中就降级）；无任何来源时跳过
-  assert.equal(imgs.v3_ai1.intent, '一张图');
-  assert.equal(imgs.v3_ai1.fallback, 'none');
+  // ai_image：有 prompt 走执行器；无 prompt 跳过（timeline 降级）
+  assert.equal(imgs.v3_ai1._exec, 'ai_image');
+  assert.equal(imgs.v3_ai1.prompt, '一张图');
   assert.equal(imgs.v3_ai2, undefined);
-  assert.deepEqual(videoDecls.map(([k]) => k), ['v3_vid1', 'v3_vid2']);
+  // screenshot / icon 执行器
+  assert.equal(imgs.v3_shot1._exec, 'screenshot');
+  assert.equal(imgs.v3_shot1.url, 'https://example.com/page');
+  assert.equal(imgs.v3_shot1.w, 1620);
+  assert.equal(imgs.v3_shot2, undefined);
+  assert.equal(imgs.v3_ico1._exec, 'icon');
+  assert.equal(imgs.v3_ico1.name, 'rocket');
+  assert.equal(imgs.v3_ico2, undefined);
+  assert.deepEqual(videoDecls.map(([k]) => k), ['v3_vid1', 'v3_aiv1', 'v3_vid2']);
+  assert.equal(videoDecls.find(([k]) => k === 'v3_aiv1')[1]._exec, 'ai_video');
+  assert.equal(isVideoAsset({kind: 'ai_video'}), true);
   assert.equal(isVideoAsset({kind: 'video'}), true);
   assert.equal(isVideoAsset({kind: 'image', path: 'a.mp4'}), true);
   assert.equal(isVideoAsset({kind: 'image', path: 'a.jpg'}), false);
@@ -358,8 +375,8 @@ test('runQc v3：合规扫描覆盖 visual.props；media 素材缺失阻断；�
     assert.ok(rep2.items.some((i) => i.level === 'block' && i.msg.includes('v3_pic1') && i.msg.includes('未在 manifest 中解析')));
     process.exitCode = 0;
 
-    // 3) manifest 解析成功且文件足够大 → 不阻断（成片缺失只 warn）
-    const r3 = mk(s2, {v3_pic1: {out: 'img/v3_pic1.jpg', type: 'image'}});
+    // 3) manifest 解析成功且文件足够大 + 有来源/许可 → 不阻断（成片缺失只 warn）
+    const r3 = mk(s2, {v3_pic1: {out: 'img/v3_pic1.jpg', type: 'image', source: 'url', license: 'own'}});
     const rep3 = runQc(r3, s2, {force: true, updateLedger: false});
     assert.equal(rep3.ok, true, rep3.items.filter((i) => i.level === 'block').map((i) => i.msg).join(' | '));
     assert.ok(rep3.items.some((i) => i.level === 'info' && i.msg.includes('素材引用 1 处')));
@@ -370,6 +387,29 @@ test('runQc v3：合规扫描覆盖 visual.props；media 素材缺失阻断；�
     assert.equal(rep4.ok, true, rep4.items.filter((i) => i.level === 'block').map((i) => i.msg).join(' | '));
     assert.ok(rep4.items.some((i) => i.level === 'info' && i.msg.includes('走组件降级')));
     assert.ok(rep4.items.some((i) => i.level === 'info' && i.msg.includes('语义未匹配降级 1 处')));
+
+    // 5) v3 素材缺来源追溯 / 缺 license → block
+    const r5 = mk(s2, {v3_pic1: {out: 'img/v3_pic1.jpg', type: 'image'}});
+    const rep5 = runQc(r5, s2, {force: true, updateLedger: false});
+    assert.equal(rep5.ok, false);
+    assert.ok(rep5.items.some((i) => i.level === 'block' && i.msg.includes('v3_pic1') && i.msg.includes('缺少来源追溯')));
+    assert.ok(rep5.items.some((i) => i.level === 'block' && i.msg.includes('v3_pic1') && i.msg.includes('缺少许可标注')));
+    process.exitCode = 0;
+
+    // 6) AI 素材 role 越权（evidence）→ block；合法 illustration 通过
+    const s6 = JSON.parse(JSON.stringify(s2));
+    s6.beats[1].assets = [{id: 'pic1', kind: 'ai_image', role: 'evidence', prompt: 'a robot'}];
+    const aiEntry = {out: 'img/v3_pic1.jpg', type: 'image', source: 'ai_image', license: 'ai-generated', provider: 'pollinations', prompt: 'a robot'};
+    const r6 = mk(s6, {v3_pic1: aiEntry});
+    const rep6 = runQc(r6, s6, {force: true, updateLedger: false});
+    assert.equal(rep6.ok, false);
+    assert.ok(rep6.items.some((i) => i.level === 'block' && i.msg.includes('用途不合规')));
+    process.exitCode = 0;
+
+    s6.beats[1].assets[0].role = 'illustration';
+    const r6b = mk(s6, {v3_pic1: aiEntry});
+    const rep6b = runQc(r6b, s6, {force: true, updateLedger: false});
+    assert.equal(rep6b.ok, true, rep6b.items.filter((i) => i.level === 'block').map((i) => i.msg).join(' | '));
   } finally {
     fs.rmSync(base, {recursive: true, force: true});
   }

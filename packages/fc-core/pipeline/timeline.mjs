@@ -295,7 +295,7 @@ export function resolveVisualProps(root, spec, item, manifest = null) {
     if (!directOk(given)) {
       let decl = p.asset ? decls.find((d) => d.id === p.asset) : null;
       if (!decl) {
-        decl = decls.find((d) => (wantVideo ? d.kind === 'video' || String(d.role || '').startsWith('video') : d.kind !== 'video' && !String(d.kind || '').startsWith('ai_') && d.role !== 'broll')) || decls[0];
+        decl = decls.find((d) => (wantVideo ? d.kind === 'video' || d.kind === 'ai_video' || String(d.role || '').startsWith('video') : d.kind !== 'video' && d.kind !== 'ai_video')) || decls[0];
       }
       const src = assetSrc(decl);
       if (src) {

@@ -4,6 +4,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {KIT_PIPELINE, ensureDir, exists, ffprobeDur, log, readJson, warn, writeJson} from './common.mjs';
 import {imgRef} from './assets.mjs';
+import {AI_MEDIA_ALLOWED_ROLES} from '../../fc-spec/src/index.mjs';
 import {checkAgainstHistory, fingerprint, registerFingerprint, registerFingerprintChecked} from './diversity.mjs';
 import {coverDuration} from './render.mjs';
 import {hashInputs, sha256File, atomicWriteJson, isStageFresh, beginStage, completeStage, failStage} from './state.mjs';
@@ -85,6 +86,8 @@ function assetsCheck(root, spec, add) {
   let missing = 0;
   let degraded = 0;
   let semanticOk = 0;
+  const v3Decl = new Map();
+  const v3Used = new Set();
   for (const b of spec.beats) {
     if (b.visual) {
       // v3：收集 media.* beat 的素材声明，对照 manifest 检查存在性/降级
@@ -92,6 +95,8 @@ function assetsCheck(root, spec, add) {
         for (const a of b.assets || []) {
           if (!a || typeof a !== 'object' || !a.id) continue;
           const k = `v3_${a.id}`;
+          v3Decl.set(k, a);
+          v3Used.add(k);
           const m = man[k];
           if (!m) {
             missing++;
@@ -139,13 +144,29 @@ function assetsCheck(root, spec, add) {
       continue;
     }
     if (m.intentScore !== undefined) semanticOk++;
+    const isV3 = key.startsWith('v3_');
+    if (isV3) {
+      // v3 素材追溯强制：来源 + 许可缺一不可（缺失 = block）；AI 媒体另查 provider/prompt/role
+      if (!m.source) add('block', `素材 ${key} 缺少来源追溯（manifest.source）`);
+      if (!m.license) add('block', `素材 ${key} 缺少许可标注（manifest.license）`);
+      if (m.source === 'ai_image' || m.source === 'ai_video') {
+        if (!m.provider) add('block', `AI 素材 ${key} 缺少 provider 记录`);
+        if (!m.prompt) add('block', `AI 素材 ${key} 缺少 prompt 记录`);
+        if (m.source === 'ai_image') {
+          const role = v3Decl.get(key)?.role || '';
+          if (!AI_MEDIA_ALLOWED_ROLES.includes(role)) {
+            add('block', `AI 素材 ${key} 用途不合规: role=${role || '未声明'}（只允许 ${AI_MEDIA_ALLOWED_ROLES.join('/')}）`);
+          }
+        }
+      }
+    }
     const cells = m.type === 'collage' ? m.cells : [m];
     cells.forEach((c, i) => {
       if (c.source === 'commons' && !/^(cc0|public domain|pd|cc-zero|pd-self|pd-user)/i.test(c.license || '')) add('block', `素材 ${key} 许可不合规: ${c.license}`);
       if (c.source === 'pexels' && !/pexels/i.test(c.license || '')) add('block', `素材 ${key} 许可标注异常: ${c.license}`);
       if (c.source === 'coverr' && !/coverr/i.test(c.license || '')) add('block', `素材 ${key} 许可标注异常: ${c.license}`);
       if (c.source === 'mixkit' && !/mixkit/i.test(c.license || '')) add('block', `素材 ${key} 许可标注异常: ${c.license}`);
-      if (!c.license) add('warn', `素材 ${key}${m.type === 'collage' ? `#${i + 1}` : ''} 无许可标注`);
+      if (!c.license && !isV3) add('warn', `素材 ${key}${m.type === 'collage' ? `#${i + 1}` : ''} 无许可标注`);
     });
   }
   const vm = readJson(path.join(root, 'public', 'video_manifest.json'), null);

@@ -276,7 +276,14 @@ ${layoutCatalog()}
 4. **最后一个 beat 必须是 card.cta**：text 必须明示「这条视频全程由 AI 生成」并引导「想学 AI 出片，关注我」；props 用 {"headline": "…", "reason": "<收藏理由，≤60 字>", "keyword": "<searchKeyword>", "button": "关注", "action": "想学 AI 出片，关注我"}（reason/keyword 可省略，引擎会用 meta 兜底）。
 5. **如实原文**：画面短文案 / props 里的文字尽量用原文词句，不得编造原文没有的数字、结论、数量；高亮词（highlight/hl）必须是本 beat text 里出现过的原样连续词；props 中所有字符串不要超过注册表里的 maxLength。
 6. **画面多样性**：根据内容意图选组件，不要全片只用一种组件（≥4 个 beat 时至少用 3 种组件；相邻 beat 不要连续 3 次同一组件）；不要连续两 beat 使用完全相同的 props 文案。
-7. **组件与素材**：props 必须符合该组件 props schema（不要写 schema 以外的字段，必填字段必须给）。media.image / media.screenshot / media.video 需要真实素材：只有在文章本身提供了合适素材、或你声明了 assets（引擎尝试解析）时才用；没有把握时不要用 media.* 组件（可用 icon.svg / text.* / card.* / chart.* 替代）。assets 里 props.asset 引用的 id 必须在 beat.assets 中声明。AI 生成素材（ai_image / ai_video）只能用于 role ∈ [${AI_MEDIA_ALLOWED_ROLES.join(', ')}]，绝不能标 evidence。
+7. **组件与素材**：props 必须符合该组件 props schema（不要写 schema 以外的字段，必填字段必须给）。media.image / media.screenshot / media.video 需要真实素材，只有文章本身有素材或你声明了 beat.assets 时才用；没有把握时不要用 media.* 组件（可用 icon.svg / text.* / card.* / chart.* / anim.* 替代）。assets 声明支持的 kind 与字段：
+   - "screenshot"：{"id","kind":"screenshot","url":"https://…（或 file）","role":"evidence|illustration|decor|background|broll","license":"own","credit":"站点名"} —— 引擎用无头浏览器截网页
+   - "icon"：{"id","kind":"icon","name":"lucide 图标名（如 rocket/check/trending-up）","tone":"cyan|blue|pink|green|yellow|red","role":"illustration|decor"} —— 引擎栅格化图标
+   - "ai_image"：{"id","kind":"ai_image","prompt":"英文画面描述（具体主体/构图/风格/光线，不要出现品牌与文字）","role":"illustration|decor|background|broll"} —— AI 生图，role 只能取这四类，不能当 evidence；文章没有现成图片时优先用它配 media.image
+   - "ai_video"：{"id","kind":"ai_video","prompt":"英文动态画面描述","duration":4,"role":"broll|background|illustration|decor"} —— AI 生成短视频（配 media.video，时长 3-6 秒）
+   - "image"/"video"：{"id","kind","path|url|commons","role","license"} —— 本地/远程素材
+   - "chart" / "inline"：内联图形，不需要外部素材
+   有新组件 chart.line（折线趋势）、chart.pie（占比）、anim.counter（数字滚动）、anim.progress（进度条）、media.screenshot（可带 annotations 聚焦标注框）时优先用它们表达数据与演示，画面更有动感。
 8. **合规**：不要出现「最/最优/最佳/顶级/绝对/100%/国家级/唯一/第一」等绝对化用语，不要出现网址、微信、二维码、私信领等导流内容；不要用营销品牌名，只写通用引导（关注我 / 先收藏这一条）。
 9. **输出**：只输出完整 JSON，不要任何解释或代码块标记。
 

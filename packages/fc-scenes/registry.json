@@ -241,6 +241,81 @@
       "requiresAssets": []
     },
     {
+      "id": "chart.line",
+      "category": "chart",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "折线图：1-2 条折线展示 2-8 个阶段点的趋势，路径生长动画，可开面积填充",
+      "intents": ["data", "trend", "compare"],
+      "propsSchema": {
+        "type": "object",
+        "required": ["labels", "series"],
+        "properties": {
+          "title": {"type": "string", "maxLength": 40},
+          "unit": {"type": "string", "maxLength": 10},
+          "max": {"type": "number"},
+          "note": {"type": "string", "maxLength": 60},
+          "area": {"type": "boolean"},
+          "labels": {"type": "array", "minItems": 2, "maxItems": 8, "items": {"type": "string", "maxLength": 10}},
+          "series": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
+            "items": {
+              "type": "object",
+              "required": ["values"],
+              "properties": {
+                "name": {"type": "string", "maxLength": 16},
+                "values": {"type": "array", "minItems": 2, "maxItems": 8, "items": {"type": "number"}},
+                "hl": {"type": "boolean"},
+                "tone": {"type": "string", "enum": ["cyan", "blue", "pink", "green", "yellow", "red"]}
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "defaults": {"area": true},
+      "requiresAssets": []
+    },
+    {
+      "id": "chart.pie",
+      "category": "chart",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "环形/饼图：2-6 个占比扇区逐块展开，显示百分比或原值",
+      "intents": ["data", "proportion", "compare"],
+      "propsSchema": {
+        "type": "object",
+        "required": ["slices"],
+        "properties": {
+          "title": {"type": "string", "maxLength": 40},
+          "unit": {"type": "string", "maxLength": 10},
+          "note": {"type": "string", "maxLength": 60},
+          "donut": {"type": "boolean"},
+          "showValue": {"type": "boolean"},
+          "slices": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "required": ["label", "value"],
+              "properties": {
+                "label": {"type": "string", "maxLength": 16},
+                "value": {"type": "number"},
+                "hl": {"type": "boolean"},
+                "tone": {"type": "string", "enum": ["cyan", "blue", "pink", "green", "yellow", "red"]}
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "defaults": {"donut": true},
+      "requiresAssets": []
+    },
+    {
       "id": "code.block",
       "category": "code",
       "orientation": ["vertical", "horizontal"],
@@ -380,7 +455,7 @@
       "id": "media.screenshot",
       "category": "media",
       "orientation": ["vertical", "horizontal"],
-      "summary": "网页/产品截图：浏览器窗口内展示截图，可指定聚焦区域缩放",
+      "summary": "网页/产品截图：浏览器窗口内展示截图，可指定聚焦区域缩放，并用标注框圈出重点区域",
       "intents": ["show", "proof", "demo"],
       "propsSchema": {
         "type": "object",
@@ -395,6 +470,23 @@
             "required": ["x", "y"],
             "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "zoom": {"type": "number"}},
             "additionalProperties": false
+          },
+          "annotations": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "required": ["x", "y", "w", "h"],
+              "properties": {
+                "x": {"type": "number", "minimum": 0, "maximum": 1},
+                "y": {"type": "number", "minimum": 0, "maximum": 1},
+                "w": {"type": "number", "minimum": 0.02, "maximum": 1},
+                "h": {"type": "number", "minimum": 0.02, "maximum": 1},
+                "label": {"type": "string", "maxLength": 20},
+                "tone": {"type": "string", "enum": ["cyan", "blue", "pink", "green", "yellow", "red"]}
+              },
+              "additionalProperties": false
+            }
           }
         },
         "additionalProperties": false
@@ -421,6 +513,64 @@
       },
       "defaults": {"muted": true, "loop": true},
       "requiresAssets": ["video"]
+    },
+    {
+      "id": "anim.counter",
+      "category": "anim",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "数字滚动：大数字从 0 缓动计数到目标值，可配前后缀、标题与说明",
+      "intents": ["data", "stat", "highlight"],
+      "propsSchema": {
+        "type": "object",
+        "required": ["value"],
+        "properties": {
+          "label": {"type": "string", "maxLength": 30},
+          "prefix": {"type": "string", "maxLength": 6},
+          "suffix": {"type": "string", "maxLength": 8},
+          "value": {"type": "number"},
+          "decimals": {"type": "integer", "minimum": 0, "maximum": 2},
+          "note": {"type": "string", "maxLength": 60},
+          "tone": {"type": "string", "enum": ["cyan", "blue", "pink", "green", "yellow", "red"]},
+          "duration": {"type": "number", "minimum": 0.4, "maximum": 4}
+        },
+        "additionalProperties": false
+      },
+      "defaults": {"tone": "cyan", "duration": 1.4},
+      "requiresAssets": []
+    },
+    {
+      "id": "anim.progress",
+      "category": "anim",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "进度条组：1-4 项百分比进度条依次填充，进度数字同步计数",
+      "intents": ["progress", "steps", "data"],
+      "propsSchema": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "title": {"type": "string", "maxLength": 30},
+          "note": {"type": "string", "maxLength": 60},
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "required": ["label", "value"],
+              "properties": {
+                "label": {"type": "string", "maxLength": 20},
+                "value": {"type": "number", "minimum": 0, "maximum": 100},
+                "hl": {"type": "boolean"},
+                "tone": {"type": "string", "enum": ["cyan", "blue", "pink", "green", "yellow", "red"]}
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "defaults": {},
+      "requiresAssets": []
     },
     {
       "id": "card.cta",

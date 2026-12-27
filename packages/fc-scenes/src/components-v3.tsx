@@ -273,6 +273,175 @@ const ChartBar: React.FC<V3CompProps> = ({p, t, box}) => {
   );
 };
 
+/* ============================ chart.line ============================ */
+const ChartLine: React.FC<V3CompProps> = ({p, t, box}) => {
+  const s = sc(box);
+  const uid = React.useId().replace(/[^a-zA-Z0-9]/g, '');
+  const labels: string[] = (p.labels || []).slice(0, 8).map(String);
+  const series: any[] = (p.series || []).filter((x: any) => x && Array.isArray(x.values)).slice(0, 2);
+  const allVals = series.flatMap((x) => x.values.map(Number)).filter((v: number) => Number.isFinite(v));
+  const rawMax = p.max && p.max > 0 ? Number(p.max) : Math.max(1, ...allVals);
+  const rawMin = Math.min(0, ...allVals);
+  const span = Math.max(1e-6, rawMax - rawMin);
+  const W = 920;
+  const H = 470;
+  const PL = 40;
+  const PR = 40;
+  const PT = 46;
+  const PB = 66;
+  const iw = W - PL - PR;
+  const ih = H - PT - PB;
+  const n = Math.max(2, labels.length);
+  const xAt = (i: number) => PL + (iw * i) / (n - 1);
+  const yAt = (v: number) => PT + ih - ((v - rawMin) / span) * ih;
+  const pDraw = ease(t, 0.25, 1.35);
+  const fmt = (v: number) => (Math.abs(v) >= 10000 ? `${(v / 10000).toFixed(1)}万` : String(Math.round(v * 100) / 100));
+  const palette = [C.cyan, C.pink];
+  const DASH = 2600;
+  const single = series.length === 1;
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 20 * s}}>
+      {p.title ? (
+        <div style={{fontFamily: TITLE, fontWeight: 900, fontSize: 54 * s, color: C.ink}}>
+          {p.title}
+          {p.unit ? <span style={{fontFamily: FONT, fontWeight: 700, fontSize: 30 * s, color: C.muted, marginLeft: 14 * s}}>（{p.unit}）</span> : null}
+        </div>
+      ) : null}
+      <svg viewBox={`0 0 ${W} ${H}`} style={{width: '100%', height: 'auto', overflow: 'visible'}}>
+        <defs>
+          {series.map((se, i) => (
+            <linearGradient key={i} id={`${uid}g${i}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={se.tone ? tone(se.tone) : palette[i % 2]} stopOpacity={0.34} />
+              <stop offset="100%" stopColor={se.tone ? tone(se.tone) : palette[i % 2]} stopOpacity={0} />
+            </linearGradient>
+          ))}
+        </defs>
+        {[0, 0.25, 0.5, 0.75, 1].map((g) => (
+          <line key={g} x1={PL} x2={W - PR} y1={PT + ih * g} y2={PT + ih * g} stroke={C.line} strokeWidth={2} strokeDasharray={g === 1 ? undefined : '6 10'} />
+        ))}
+        {series.map((se, i) => {
+          const color = se.tone ? tone(se.tone) : palette[i % 2];
+          const vals = labels.map((_, k) => Number(se.values[k] ?? se.values[se.values.length - 1]) || 0);
+          const pts = vals.map((v, k) => [xAt(k), yAt(v)] as [number, number]);
+          const d = pts.map((pt, k) => `${k ? 'L' : 'M'}${pt[0].toFixed(1)} ${pt[1].toFixed(1)}`).join(' ');
+          const areaD = `${d} L${pts[pts.length - 1][0].toFixed(1)} ${PT + ih} L${pts[0][0].toFixed(1)} ${PT + ih} Z`;
+          return (
+            <g key={i}>
+              {p.area !== false && i === 0 ? <path d={areaD} fill={`url(#${uid}g${i})`} opacity={pDraw} /> : null}
+              <path d={d} fill="none" stroke={color} strokeWidth={8} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={DASH} strokeDashoffset={DASH * (1 - pDraw)} />
+              {pts.map((pt, k) => {
+                const a = ease(t, 0.85 + k * 0.07, 1.2 + k * 0.07);
+                return (
+                  <g key={k} opacity={a}>
+                    <circle cx={pt[0]} cy={pt[1]} r={11} fill={C.bg} stroke={color} strokeWidth={6} />
+                    {single ? (
+                      <text x={pt[0]} y={pt[1] - 22} textAnchor="middle" fontFamily={FONT} fontWeight={800} fontSize={30} fill={C.inkSoft}>
+                        {fmt(vals[k])}
+                      </text>
+                    ) : null}
+                  </g>
+                );
+              })}
+            </g>
+          );
+        })}
+        {labels.map((lb, k) => (
+          <text key={k} x={xAt(k)} y={H - 16} textAnchor="middle" fontFamily={FONT} fontWeight={700} fontSize={28} fill={C.muted}>
+            {lb}
+          </text>
+        ))}
+      </svg>
+      {series.some((se) => se.name) ? (
+        <div style={{display: 'flex', gap: 30 * s, justifyContent: 'center', flexWrap: 'wrap'}}>
+          {series.map((se, i) => (
+            <div key={i} style={{display: 'flex', alignItems: 'center', gap: 12 * s, fontFamily: FONT, fontWeight: 700, fontSize: 30 * s, color: C.inkSoft}}>
+              <span style={{width: 34 * s, height: 10 * s, borderRadius: 99, background: se.tone ? tone(se.tone) : palette[i % 2]}} />
+              {se.name || `系列${i + 1}`}
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {p.note ? <div style={{fontFamily: FONT, fontWeight: 600, fontSize: 30 * s, color: C.muted, opacity: ease(t, 0.8, 1.2)}}>{p.note}</div> : null}
+    </div>
+  );
+};
+
+/* ============================ chart.pie ============================ */
+const ChartPie: React.FC<V3CompProps> = ({p, t, box}) => {
+  const s = sc(box);
+  const palette = [C.cyan, C.blue, C.pink, C.green, C.yellow, C.red];
+  const slices = (p.slices || [])
+    .slice(0, 6)
+    .map((x: any) => ({...x, v: Math.max(0, Number(x.value) || 0)}))
+    .filter((x: any) => x.v > 0);
+  const total = slices.reduce((a: number, b: any) => a + b.v, 0) || 1;
+  const R = 215;
+  const r0 = p.donut !== false ? 118 : 0;
+  const cx = 250;
+  const cy = 250;
+  const pt = (a: number, rad: number): [number, number] => [cx + Math.cos(a) * rad, cy + Math.sin(a) * rad];
+  const arc = (a0: number, a1: number) => {
+    const large = a1 - a0 > Math.PI ? 1 : 0;
+    const [x0, y0] = pt(a0, R);
+    const [x1, y1] = pt(a1, R);
+    if (r0 > 0) {
+      const [x2, y2] = pt(a1, r0);
+      const [x3, y3] = pt(a0, r0);
+      return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${R} ${R} 0 ${large} 1 ${x1.toFixed(1)} ${y1.toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)} A${r0} ${r0} 0 ${large} 0 ${x3.toFixed(1)} ${y3.toFixed(1)} Z`;
+    }
+    return `M${cx} ${cy} L${x0.toFixed(1)} ${y0.toFixed(1)} A${R} ${R} 0 ${large} 1 ${x1.toFixed(1)} ${y1.toFixed(1)} Z`;
+  };
+  const grow = ease(t, 0.2, 1.35);
+  const sweepEnd = -Math.PI / 2 + grow * Math.PI * 2;
+  let acc = 0;
+  const segs = slices.map((sl: any, i: number) => {
+    const frac = sl.v / total;
+    const a0 = -Math.PI / 2 + acc * Math.PI * 2;
+    acc += frac;
+    const a1 = -Math.PI / 2 + acc * Math.PI * 2;
+    const end = Math.min(a1, sweepEnd);
+    const color = sl.tone ? tone(sl.tone) : palette[i % palette.length];
+    return {sl, i, frac, color, d: end > a0 + 0.002 ? arc(a0, end) : null};
+  });
+  const fmt = (v: number) => (Math.abs(v) >= 10000 ? `${(v / 10000).toFixed(1)}万` : String(Math.round(v * 100) / 100));
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 20 * s}}>
+      {p.title ? (
+        <div style={{fontFamily: TITLE, fontWeight: 900, fontSize: 54 * s, color: C.ink}}>
+          {p.title}
+          {p.unit ? <span style={{fontFamily: FONT, fontWeight: 700, fontSize: 30 * s, color: C.muted, marginLeft: 14 * s}}>（{p.unit}）</span> : null}
+        </div>
+      ) : null}
+      <div style={{display: 'flex', alignItems: 'center', gap: 30 * s}}>
+        <svg viewBox="0 0 500 500" style={{width: '46%', height: 'auto', flex: 'none', overflow: 'visible'}}>
+          {segs.map((sg) => (sg.d ? <path key={sg.i} d={sg.d} fill={sg.color} stroke={C.bg} strokeWidth={4} /> : null))}
+          {r0 > 0 ? (
+            <text x={cx} y={cy + 16} textAnchor="middle" fontFamily={TITLE} fontWeight={900} fontSize={58} fill={C.ink}>
+              {grow > 0.55 ? fmt(total) : ''}
+            </text>
+          ) : null}
+        </svg>
+        <div style={{flex: 1, display: 'flex', flexDirection: 'column', gap: 22 * s}}>
+          {segs.map((sg) => {
+            const a = ease(t, 0.5 + sg.i * 0.12, 0.85 + sg.i * 0.12);
+            return (
+              <div key={sg.i} style={{display: 'flex', alignItems: 'center', gap: 16 * s, opacity: a, transform: `translateX(${(1 - a) * 26}px)`}}>
+                <span style={{width: 22 * s, height: 22 * s, borderRadius: 6 * s, background: sg.color, flex: 'none'}} />
+                <span style={{flex: 1, fontFamily: FONT, fontWeight: 800, fontSize: 34 * s, color: sg.sl.hl ? C.ink : C.inkSoft, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>{sg.sl.label}</span>
+                <span style={{fontFamily: TITLE, fontWeight: 900, fontSize: 40 * s, color: sg.sl.hl ? C.cyan : C.ink}}>
+                  {p.showValue ? `${fmt(sg.sl.v)}${p.unit || ''}` : `${Math.round(sg.frac * 100)}%`}
+                </span>
+                {p.showValue ? <span style={{fontFamily: FONT, fontWeight: 800, fontSize: 28 * s, color: C.muted, width: 90 * s, textAlign: 'right'}}>{Math.round(sg.frac * 100)}%</span> : null}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {p.note ? <div style={{fontFamily: FONT, fontWeight: 600, fontSize: 30 * s, color: C.muted, opacity: ease(t, 0.9, 1.3)}}>{p.note}</div> : null}
+    </div>
+  );
+};
+
 /* ============================ code.block / code.terminal ============================ */
 const WindowBar: React.FC<{s: number; title?: string; chip?: string}> = ({s, title, chip}) => (
   <div style={{display: 'flex', alignItems: 'center', gap: 12 * s, padding: `${18 * s}px ${24 * s}px`, background: C.panel2, borderBottom: `1.5px solid ${C.line}`}}>
@@ -498,6 +667,39 @@ const MediaScreenshot: React.FC<V3CompProps> = ({p, t, box}) => {
         </div>
         <div style={{height: 720 * s, overflow: 'hidden', position: 'relative'}}>
           <Img src={asset(p.src || p.img)} style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${zoom}) translate(${tx}%, ${ty}%)`}} />
+          {Array.isArray(p.annotations) && p.annotations.length ? (
+            <div style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
+              {p.annotations.slice(0, 4).map((an: any, i: number) => {
+                const a = ease(t, 0.55 + i * 0.22, 0.95 + i * 0.22);
+                const col = an.tone ? tone(an.tone) : C.cyan;
+                const x = clamp01(Number(an.x) || 0);
+                const y = clamp01(Number(an.y) || 0);
+                const w = Math.max(0.02, Math.min(1 - x, Number(an.w) || 0.1));
+                const h = Math.max(0.02, Math.min(1 - y, Number(an.h) || 0.1));
+                return (
+                  <div
+                    key={i}
+                    style={{
+                      position: 'absolute',
+                      left: `${x * 100}%`,
+                      top: `${y * 100}%`,
+                      width: `${w * 100}%`,
+                      height: `${h * 100}%`,
+                      border: `${4 * s}px solid ${col}`,
+                      borderRadius: 12 * s,
+                      boxShadow: p.dim === false ? `0 0 0 3px ${col}33` : `0 0 0 3px ${col}33, 0 0 0 4000px rgba(7,9,13,.5)`,
+                      opacity: a,
+                      transform: `scale(${1.12 - 0.12 * a})`,
+                    }}
+                  >
+                    {an.label ? (
+                      <span style={{position: 'absolute', left: -4 * s, top: '100%', marginTop: 8 * s, background: col, color: '#07090D', fontFamily: FONT, fontWeight: 800, fontSize: 26 * s, lineHeight: 1.2, padding: `${4 * s}px ${14 * s}px`, borderRadius: 99, whiteSpace: 'nowrap'}}>{an.label}</span>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
         </div>
       </div>
       {p.caption ? <div style={{fontFamily: FONT, fontWeight: 700, fontSize: 34 * s, color: C.inkSoft, textAlign: 'center'}}>{p.caption}</div> : null}
@@ -518,6 +720,59 @@ const MediaVideo: React.FC<V3CompProps> = ({p, t, box}) => {
           </div>
         ) : null}
       </div>
+    </div>
+  );
+};
+
+/* ============================ anim.* ============================ */
+const AnimCounter: React.FC<V3CompProps> = ({p, t, box}) => {
+  const s = sc(box);
+  const target = Number(p.value) || 0;
+  const dec = Math.max(0, Math.min(2, Math.round(Number(p.decimals) || 0)));
+  const dur = Math.max(0.4, Math.min(4, Number(p.duration) || 1.4));
+  const k = ease(t, 0.12, 0.12 + dur);
+  const cur = target * k;
+  const num = dec ? cur.toFixed(dec) : Math.round(cur).toLocaleString('en-US');
+  const tc = tone(p.tone);
+  const pop = popE(t, 0.05, 0.4);
+  const size = Math.min(240 * s, (box.w * 0.36) / Math.max(1, String(p.prefix || '').length + num.length + String(p.suffix || '').length * 0.6));
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 18 * s}}>
+      {p.label ? <div style={{fontFamily: FONT, fontWeight: 800, fontSize: 40 * s, color: C.inkSoft, opacity: ease(t, 0.02, 0.32)}}>{p.label}</div> : null}
+      <div style={{display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 8 * s, transform: `scale(${0.86 + 0.14 * Math.min(1, pop)})`, opacity: clamp01(t / 0.18)}}>
+        {p.prefix ? <span style={{fontFamily: TITLE, fontWeight: 900, fontSize: size * 0.46, color: tc}}>{p.prefix}</span> : null}
+        <span style={{fontFamily: TITLE, fontWeight: 900, fontSize: size, lineHeight: 1, color: tc, fontVariantNumeric: 'tabular-nums', textShadow: '0 0 46px rgba(0,195,255,.28)'}}>{num}</span>
+        {p.suffix ? <span style={{fontFamily: TITLE, fontWeight: 900, fontSize: size * 0.42, color: C.inkSoft}}>{p.suffix}</span> : null}
+      </div>
+      {p.note ? <div style={{fontFamily: FONT, fontWeight: 600, fontSize: 34 * s, lineHeight: 1.45, color: C.muted, maxWidth: 820 * s, opacity: ease(t, 0.55, 0.95)}}>{p.note}</div> : null}
+    </div>
+  );
+};
+
+const AnimProgress: React.FC<V3CompProps> = ({p, t, box}) => {
+  const s = sc(box);
+  const items: any[] = (p.items || []).slice(0, 4);
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 30 * s, width: '100%'}}>
+      {p.title ? <div style={{fontFamily: TITLE, fontWeight: 900, fontSize: 54 * s, color: C.ink}}>{p.title}</div> : null}
+      {items.map((it: any, i: number) => {
+        const val = Math.max(0, Math.min(100, Number(it.value) || 0));
+        const a = ease(t, 0.18 + i * 0.18, 1.1 + i * 0.18);
+        const cur = Math.round(val * a);
+        const col = it.tone ? tone(it.tone) : C.cyan;
+        return (
+          <div key={i} style={{display: 'flex', flexDirection: 'column', gap: 12 * s, opacity: ease(t, 0.04 + i * 0.1, 0.32 + i * 0.1)}}>
+            <div style={{display: 'flex', alignItems: 'baseline', gap: 16 * s}}>
+              <span style={{flex: 1, fontFamily: FONT, fontWeight: 800, fontSize: 36 * s, color: it.hl ? C.ink : C.inkSoft, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>{it.label}</span>
+              <span style={{fontFamily: TITLE, fontWeight: 900, fontSize: 50 * s, color: it.hl ? C.cyan : C.ink, fontVariantNumeric: 'tabular-nums'}}>{cur}%</span>
+            </div>
+            <div style={{height: 46 * s, borderRadius: 99, background: C.panel2, overflow: 'hidden', position: 'relative', border: `1.5px solid ${C.line}`}}>
+              <div style={{width: `${val * a}%`, height: '100%', borderRadius: 99, background: it.hl ? GRAD : `linear-gradient(90deg, ${col}55, ${col})`}} />
+            </div>
+          </div>
+        );
+      })}
+      {p.note ? <div style={{fontFamily: FONT, fontWeight: 600, fontSize: 30 * s, color: C.muted, opacity: ease(t, 0.9, 1.3)}}>{p.note}</div> : null}
     </div>
   );
 };
@@ -573,6 +828,8 @@ export const V3_COMPONENTS: Record<string, React.FC<V3CompProps>> = {
   'card.stat': Stat,
   'card.compare': Compare,
   'chart.bar': ChartBar,
+  'chart.line': ChartLine,
+  'chart.pie': ChartPie,
   'code.block': CodeBlock,
   'code.terminal': Terminal,
   'flow.steps': Flow,
@@ -580,6 +837,8 @@ export const V3_COMPONENTS: Record<string, React.FC<V3CompProps>> = {
   'media.image': MediaImage,
   'media.screenshot': MediaScreenshot,
   'media.video': MediaVideo,
+  'anim.counter': AnimCounter,
+  'anim.progress': AnimProgress,
   'card.cta': Cta,
 };
 
