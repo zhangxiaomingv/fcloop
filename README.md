@@ -44,12 +44,12 @@
 
 - **一条命令出片**：`fc create article.md` 串起「文章 → LLM 分镜与发布文案 → 配音 → 构建 → 渲染 → 封面 → QC → 交付包」，产物包含 `video.mp4`、`cover.png`、`script.md`、`subtitles.srt`、`publish.md`、`qc-report.json`、`manifest.json`。
 - **声明式 Pipeline v2**：`scripts/spec.json`（spec v2）描述 beats / 场景 / 主题 / 转场；工程通过 `fc pin` 固定 kit 版本、commit 与 spec 版本，升级不破坏旧工程。
-- **Pipeline v3 组件化分镜**：`fc direct` 走「内容分析 → 导演分镜 → 组件注册表 → Compositor 合成」，支持 `chart.line` / `chart.pie` / `anim.*` 等组件与素材声明、降级、强制素材追溯 QC。
+- **Pipeline v3 组件化分镜**：`fc direct` 走「内容分析 → 导演分镜 → 组件注册表 → Compositor 合成」，支持 `chart.line` / `chart.pie` / `anim.*` 等组件与素材声明、降级。
 - **多版式模板**：竖屏观点 `vertical-opinion`、竖屏文章 `vertical-paper`、文档流 `vertical-doc`（DocReel，`meta.docreel.shots` 驱动）、横屏演示 `horizontal-deck`。
 - **多 TTS 供应商**：默认 `edge`（免密钥），可切 `qwen`、`doubao`、`heygen`；自动响度归一化到 -15 LUFS，支持 `pronounce.json` 多音字替换与词级时间轴对齐。
 - **多素材执行器**：`screenshot`（Chrome headless）、`icon`（Lucide）、`ai_image`（默认 Pollinations，可切供应商）、`ai_video`（`kenburns` / `minimax` / `heygen` 数字人无声 B-roll），逐步缓存、可追溯许可。
 - **阶段状态与指纹**：assets → voice → build → preview → render → post → qc 每阶段独立落盘、可续跑、可跳过；改引擎后重跑指纹失效阶段。
-- **自动质检与验收**：`fc qc`（画面/字幕/配音/封面/合规）、`fc accept` 连跑两次验证零重做，`fc selftest` 验证续跑与并发安全。
+- **自动质检与验收**：`fc qc`（合规文案 + 成片技检：分辨率/帧率/音轨/响度/静音/时长）、`fc accept` 连跑两次验证零重做，`fc selftest` 验证续跑与并发安全。
 - **批量与运营**：`fc batch` 批量出片（独立子进程 + 工程锁 + 失败隔离 + 同质化预检）；`fc topic` / `fc metrics` 管理选题与发布后数据周报、A/B 报告。
 - **本地出片台**：`fc-studio` 提供本地 HTTP 服务，零配置直出（默认仅本机访问）。
 

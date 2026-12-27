@@ -340,17 +340,17 @@ test('resolveVisualProps：manifest 定位 src / 缺素材降级 text.quote / �
 
 /* ---------------- QC v3 ---------------- */
 
-test('runQc v3：合规扫描覆盖 visual.props；media 素材缺失阻断；降级不阻断', () => {
+test('runQc v3：精简门禁只保留合规文案 + 成片技检；素材/同质化/SEO 不再阻断', () => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'fc-v3-qc-'));
   try {
-    const mk = (spec, manifest, imgBytes = 9000) => {
+    const mk = (spec, manifest, publish) => {
       const root = path.join(base, `r${Math.random().toString(36).slice(2, 8)}`);
       fs.mkdirSync(path.join(root, 'public', 'img'), {recursive: true});
       fs.mkdirSync(path.join(root, 'scripts'), {recursive: true});
       fs.mkdirSync(path.join(root, 'out'), {recursive: true});
       fs.writeFileSync(path.join(root, 'public', 'img', 'manifest.json'), JSON.stringify(manifest));
-      if (manifest.v3_pic1) fs.writeFileSync(path.join(root, 'public', 'img', 'v3_pic1.jpg'), Buffer.alloc(imgBytes, 1));
       fs.writeFileSync(path.join(root, 'scripts', 'spec.json'), JSON.stringify(spec));
+      if (publish !== undefined) fs.writeFileSync(path.join(root, 'scripts', 'publish.json'), JSON.stringify(publish));
       return root;
     };
 
@@ -364,52 +364,38 @@ test('runQc v3：合规扫描覆盖 visual.props；media 素材缺失阻断；�
     assert.ok(rep1.items.some((i) => i.level === 'block' && i.msg.includes('合规文案命中') && i.msg.includes('全网第一')));
     process.exitCode = 0;
 
-    // 2) media.image 声明了素材但 manifest 没有 → block
+    // 2) 素材 manifest 缺失 / 无来源许可不再阻断；缺 publish.json 与缺成片只 warn
     const s2Plan = JSON.parse(JSON.stringify(PLAN_RAW));
     s2Plan.beats[1] = {id: 'pic', intent: 'explain', text: '现在用 AI 引擎十分钟就能完成。', visual: {component: 'media.image', props: {asset: 'pic1', caption: '流程示意'}, layout: 'center', motion: 'fade'}, assets: [{id: 'pic1', kind: 'image', role: 'illustration', query: '流程'}]};
     const s2 = buildV3Spec(s2Plan, analysisOf(), {orientation: 'vertical', article: ARTICLE}).spec;
     assert.ok(s2);
     const r2 = mk(s2, {});
     const rep2 = runQc(r2, s2, {force: true, updateLedger: false});
-    assert.equal(rep2.ok, false);
-    assert.ok(rep2.items.some((i) => i.level === 'block' && i.msg.includes('v3_pic1') && i.msg.includes('未在 manifest 中解析')));
-    process.exitCode = 0;
+    assert.equal(rep2.ok, true, rep2.items.filter((i) => i.level === 'block').map((i) => i.msg).join(' | '));
+    assert.ok(!rep2.items.some((i) => i.msg.includes('v3_pic1')), '素材检查已不在门禁内');
+    assert.ok(rep2.items.some((i) => i.level === 'warn' && i.msg.includes('缺少 scripts/publish.json')));
+    assert.ok(rep2.items.some((i) => i.level === 'warn' && i.msg.includes('未找到成片')));
 
-    // 3) manifest 解析成功且文件足够大 + 有来源/许可 → 不阻断（成片缺失只 warn）
-    const r3 = mk(s2, {v3_pic1: {out: 'img/v3_pic1.jpg', type: 'image', source: 'url', license: 'own'}});
+    // 3) 缺素材来源许可同样不阻断
+    const r3 = mk(s2, {v3_pic1: {out: 'img/v3_pic1.jpg', type: 'image'}});
     const rep3 = runQc(r3, s2, {force: true, updateLedger: false});
     assert.equal(rep3.ok, true, rep3.items.filter((i) => i.level === 'block').map((i) => i.msg).join(' | '));
-    assert.ok(rep3.items.some((i) => i.level === 'info' && i.msg.includes('素材引用 1 处')));
 
-    // 4) 素材 fallback none（fetch-failed）→ 走组件降级，不阻断
-    const r4 = mk(s2, {v3_pic1: {out: null, fallback: 'none', reason: 'fetch-failed', error: 'HTTP 403'}});
+    // 4) publish.json 为数组时每一项都要扫描（不再只看 [0]）
+    const pub = [{titles: ['正常标题'], description: '正常简介'}, {titles: ['全网第一的 AI 出片工具'], description: '第二条'}, {pinnedComment: '全网第一的评论'}];
+    const r4 = mk(s2, {}, pub);
     const rep4 = runQc(r4, s2, {force: true, updateLedger: false});
-    assert.equal(rep4.ok, true, rep4.items.filter((i) => i.level === 'block').map((i) => i.msg).join(' | '));
-    assert.ok(rep4.items.some((i) => i.level === 'info' && i.msg.includes('走组件降级')));
-    assert.ok(rep4.items.some((i) => i.level === 'info' && i.msg.includes('语义未匹配降级 1 处')));
+    assert.equal(rep4.ok, false);
+    const blocks4 = rep4.items.filter((i) => i.level === 'block');
+    assert.ok(blocks4.some((i) => i.msg.includes('publish.title') && i.msg.includes('全网第一')));
+    assert.ok(blocks4.some((i) => i.msg.includes('publish.pinnedComment') && i.msg.includes('全网第一')));
+    process.exitCode = 0;
 
-    // 5) v3 素材缺来源追溯 / 缺 license → block
-    const r5 = mk(s2, {v3_pic1: {out: 'img/v3_pic1.jpg', type: 'image'}});
-    const rep5 = runQc(r5, s2, {force: true, updateLedger: false});
+    // 5) strict：warn 也视为未通过
+    const r5 = mk(s2, {});
+    const rep5 = runQc(r5, s2, {force: true, updateLedger: false, strict: true});
     assert.equal(rep5.ok, false);
-    assert.ok(rep5.items.some((i) => i.level === 'block' && i.msg.includes('v3_pic1') && i.msg.includes('缺少来源追溯')));
-    assert.ok(rep5.items.some((i) => i.level === 'block' && i.msg.includes('v3_pic1') && i.msg.includes('缺少许可标注')));
     process.exitCode = 0;
-
-    // 6) AI 素材 role 越权（evidence）→ block；合法 illustration 通过
-    const s6 = JSON.parse(JSON.stringify(s2));
-    s6.beats[1].assets = [{id: 'pic1', kind: 'ai_image', role: 'evidence', prompt: 'a robot'}];
-    const aiEntry = {out: 'img/v3_pic1.jpg', type: 'image', source: 'ai_image', license: 'ai-generated', provider: 'pollinations', prompt: 'a robot'};
-    const r6 = mk(s6, {v3_pic1: aiEntry});
-    const rep6 = runQc(r6, s6, {force: true, updateLedger: false});
-    assert.equal(rep6.ok, false);
-    assert.ok(rep6.items.some((i) => i.level === 'block' && i.msg.includes('用途不合规')));
-    process.exitCode = 0;
-
-    s6.beats[1].assets[0].role = 'illustration';
-    const r6b = mk(s6, {v3_pic1: aiEntry});
-    const rep6b = runQc(r6b, s6, {force: true, updateLedger: false});
-    assert.equal(rep6b.ok, true, rep6b.items.filter((i) => i.level === 'block').map((i) => i.msg).join(' | '));
   } finally {
     fs.rmSync(base, {recursive: true, force: true});
   }

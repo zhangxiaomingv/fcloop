@@ -7,6 +7,7 @@
 - 品牌统一：`package.json` 包名改为 `fcloop`，描述与 `homepage`（https://fcloop.com）更新；用户可见文案中的旧品牌字样替换为 **fcloop** / **自媒体内容生产系统**（demo 默认 spec、模板、骨架、场景封面/横屏场景/DocReel、CLI 帮助与测试断言）。
 - 文档：新增 `README.md`（产品页结构）、`CONTRIBUTING.md`、`CHANGELOG.md` 与 `docs/assets/`（logo、演示 GIF、截图、封面、社交预览图）。
 - 保持内部 `fc` 命令、`fc-*` 包名、spec 字段与目录结构不变，保证既有工程兼容。
+- **QC 精简**：`fc qc` 门禁只保留 ① 合规文案（spec + `scripts/publish.json` 全部条目，缺 publish.json 仅 warn）与 ② 成片技检（分辨率/帧率/音轨/时长 ±0.35s/响度偏离 >3 LUFS/长静音）。素材许可、SEO、时间轴、声明、同质化检查不再阻断（函数源码保留，指纹仍静默登记台账）。
 
 ## [2.3.0] — 2026-12-26
 

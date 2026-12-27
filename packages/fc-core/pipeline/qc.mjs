@@ -1,11 +1,12 @@
-// FC Pipeline v2 — 自动质检门禁：合规文案 + 资产许可 + 时间轴 + 成片技检 + 抽帧拼图
+// FC Pipeline v2 — 自动质检门禁（2026-12-27 精简）：只保留 ① 合规文案 + ② 成片技检（分辨率/帧率/音轨/响度/静音/时长）+ 抽帧拼图
+// 其余检查函数（assetsCheck / seoCheck / timelineCheck / disclosureCheck / diversityCheck）保留源码，不再作为默认门禁。
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {KIT_PIPELINE, ensureDir, exists, ffprobeDur, log, readJson, warn, writeJson} from './common.mjs';
 import {imgRef} from './assets.mjs';
 import {AI_MEDIA_ALLOWED_ROLES} from '../../fc-spec/src/index.mjs';
-import {checkAgainstHistory, fingerprint, registerFingerprint, registerFingerprintChecked} from './diversity.mjs';
+import {fingerprint, registerFingerprint} from './diversity.mjs';
 import {coverDuration} from './render.mjs';
 import {hashInputs, sha256File, atomicWriteJson, isStageFresh, beginStage, completeStage, failStage} from './state.mjs';
 
@@ -47,11 +48,14 @@ export function publishStrings(publish) {
     if (typeof s === 'string' && s.trim()) out.push({label, s});
   };
   if (!publish || typeof publish !== 'object') return out;
-  const p = Array.isArray(publish) ? publish[0] : publish;
-  for (const t of Array.isArray(p.titles) ? p.titles : []) add('publish.title', t);
-  add('publish.description', p.description);
-  for (const h of Array.isArray(p.hashtags) ? p.hashtags : []) add('publish.hashtags', h);
-  add('publish.pinnedComment', p.pinnedComment);
+  const list = Array.isArray(publish) ? publish : [publish];
+  for (const p of list) {
+    if (!p || typeof p !== 'object') continue;
+    for (const t of Array.isArray(p.titles) ? p.titles : []) add('publish.title', t);
+    add('publish.description', p.description);
+    for (const h of Array.isArray(p.hashtags) ? p.hashtags : []) add('publish.hashtags', h);
+    add('publish.pinnedComment', p.pinnedComment);
+  }
   return out;
 }
 
@@ -409,13 +413,11 @@ export function runQc(root, spec, flags = {}) {
     console.log(`  ${tag} ${msg}`);
   };
   try {
+    // 只保留两类门禁：① 合规文案（spec + 发布文案）；② 成片技检（见下方 videoCheck）
     compliance(spec, add, publish ? publishStrings(publish) : []);
-    assetsCheck(root, spec, add);
-    seoCheck(spec, add);
+    if (!publish) add('warn', '缺少 scripts/publish.json：发布标题/简介/话题/置顶评论未做合规扫描');
     const data = readJson(path.join(root, 'src', 'data.generated.json'), null);
-    timelineCheck(spec, data, add);
-    disclosureCheck(spec, add);
-    const fp = diversityCheck(root, spec, add, !!flags.allowSimilar);
+    const fp = fingerprint(spec);
 
     let report = {ok: true, file: null, items: items.slice()};
     if (target) {
@@ -429,14 +431,14 @@ export function runQc(root, spec, flags = {}) {
     } else {
       add('warn', '未找到成片（out/*-final.mp4 或 *-raw.mp4），跳过技检；先跑 fc render/post');
     }
-    let blocks = items.filter((i) => i.level === 'block');
-    let warns = items.filter((i) => i.level === 'warn');
+    const blocks = items.filter((i) => i.level === 'block');
+    const warns = items.filter((i) => i.level === 'warn');
+    // 指纹仍登记进全局台账（不比对、不阻断），保留历史供以后恢复同质化检查
     if (blocks.length === 0 && flags.updateLedger !== false) {
-      const res = registerFingerprintChecked(fp, root, {allowSimilar: !!flags.allowSimilar});
-      if (!res.ok) {
-        for (const it of res.conflicts) add('block', `同质化红线（并发登记时发现）：${it.msg}`);
-        blocks = items.filter((i) => i.level === 'block');
-        warns = items.filter((i) => i.level === 'warn');
+      try {
+        registerFingerprint(fp, root);
+      } catch (e) {
+        warn(`同质化台账登记失败（不影响 QC）: ${e.message}`);
       }
     }
     report.ok = blocks.length === 0 && !(flags.strict && warns.length);
