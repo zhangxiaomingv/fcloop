@@ -38,7 +38,7 @@
   <img src="docs/assets/cover.png" alt="fcloop 自动生成封面" width="240" />
 </p>
 
-在线观看与实测对比见官网：[fcloop.com](https://fcloop.com) · [实录](https://fcloop.com/demo.html) · [对比](https://fcloop.com/compare.html)
+在线观看与实测对比见官网：[fcloop.com](https://fcloop.com) · [实录](https://fcloop.com/demo) · [对比](https://fcloop.com/compare)
 
 ## 核心特性
 
@@ -261,4 +261,4 @@ node bin/fc.mjs metrics ab hook
 
 - 官网：<https://fcloop.com>
 - GitHub：<https://github.com/zhangxiaomingv/fcloop>
-- 实录：<https://fcloop.com/demo.html> · 实测对比：<https://fcloop.com/compare.html>
+- 实录：<https://fcloop.com/demo> · 实测对比：<https://fcloop.com/compare>
