@@ -1,6 +1,6 @@
 import React from 'react';
 import {AbsoluteFill, Img, staticFile, useCurrentFrame} from 'remotion';
-import {T} from './theme.config';
+import {T, alpha} from './theme.config';
 import {enter, progress} from './anim';
 import {DisclosureChip} from './BrandHeader';
 
@@ -28,7 +28,7 @@ export const BrandOutro: React.FC<{disclosure?: {marketing?: boolean; ai?: boole
   return (
     <AbsoluteFill
       style={{
-        background: `radial-gradient(820px 620px at 78% 8%, rgba(232,221,201,0.55), transparent 62%), ${C.beige}`,
+        background: `radial-gradient(820px 620px at 78% 8%, ${alpha(C.sand, 0.55)}, transparent 62%), ${C.beige}`,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -46,7 +46,7 @@ export const BrandOutro: React.FC<{disclosure?: {marketing?: boolean; ai?: boole
           overflow: 'hidden',
           opacity: logoP,
           transform: `scale(${logoScale.toFixed(4)})`,
-          boxShadow: '0 20px 46px rgba(37,37,37,0.12)',
+          boxShadow: `0 20px 46px ${alpha(C.ink, 0.12)}`,
         }}
       >
         <Img src={staticFile(T.brand.logoFile)} style={{width: '100%', height: '100%', objectFit: 'cover', display: 'block'}} />

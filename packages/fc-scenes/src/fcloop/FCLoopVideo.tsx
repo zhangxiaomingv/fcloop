@@ -1,6 +1,6 @@
 import React from 'react';
 import {AbsoluteFill, Audio, Sequence, staticFile, useVideoConfig} from 'remotion';
-import {T} from './theme.config';
+import {T, applyBrandKit} from './theme.config';
 import {FCLoopLayout} from './FCLoopLayout';
 
 /**
@@ -13,6 +13,8 @@ import {FCLoopLayout} from './FCLoopLayout';
 export const FCLoopVideo: React.FC<{data?: any}> = ({data}) => {
   const {fps} = useVideoConfig();
   const D = data;
+  // 品牌色系统：每条视频按 meta.brandKit 换肤；缺省即默认暖米橙
+  applyBrandKit(D?.meta?.brandKit);
   if (!D) return <AbsoluteFill style={{background: T.color.beige}} />;
   const beats: any[] = Array.isArray(D.beats) ? D.beats : [];
   const allCaps: any[] = Array.isArray(D.captions) ? D.captions : [];

@@ -1,6 +1,6 @@
 import React from 'react';
 import {Img, Loop, OffthreadVideo, interpolate, staticFile} from 'remotion';
-import {T, CLAMP_OPT} from './theme.config';
+import {T, CLAMP_OPT, alpha} from './theme.config';
 import {easeOut, enter, progress, staggerEnter} from './anim';
 import {HighlightText} from './HighlightText';
 
@@ -90,7 +90,7 @@ const PointsStage: React.FC<StageProps> = (p) => {
               padding: items.length >= 4 ? '17px 26px' : '28px 32px',
               borderRadius: R.card,
               background: C.sandSoft,
-              border: `1px solid ${active ? 'rgba(244,119,50,0.28)' : 'rgba(37,37,37,0.06)'}`,
+              border: `1px solid ${active ? alpha(C.orange, 0.28) : C.lineSoft}`,
               ...st,
             }}
           >
@@ -209,13 +209,13 @@ const ArticleStage: React.FC<StageProps> = (p) => {
                   width: i === active ? 12 : 8,
                   height: i === active ? 12 : 8,
                   borderRadius: '50%',
-                  background: i <= active ? C.orange : 'rgba(37,37,37,0.18)',
+                  background: i <= active ? C.orange : alpha(C.ink, 0.18),
                   transition: 'none',
                   flex: '0 0 auto',
                 }}
               />
               {i < paras.length - 1 ? (
-                <span style={{flex: 1, width: 2, background: i < active ? 'rgba(244,119,50,0.45)' : C.line, margin: '6px 0'}} />
+                <span style={{flex: 1, width: 2, background: i < active ? alpha(C.orange, 0.45) : C.line, margin: '6px 0'}} />
               ) : null}
             </React.Fragment>
           ))}
@@ -232,7 +232,7 @@ const ArticleStage: React.FC<StageProps> = (p) => {
                   position: 'relative',
                   padding: '12px 18px 12px 20px',
                   borderRadius: 14,
-                  background: isActive ? 'rgba(232,221,201,0.62)' : 'transparent',
+                  background: isActive ? alpha(C.sand, 0.62) : 'transparent',
                   ...st,
                 }}
               >
@@ -266,14 +266,14 @@ const DemoStage: React.FC<StageProps> = (p) => {
   const zoom = 1 + 0.028 * progress(f, 0, dur, (n) => n);
   const callouts: any[] = spec.callouts || [];
   return (
-    <div style={{height: '100%', display: 'flex', flexDirection: 'column', background: '#FFFDF9'}}>
+    <div style={{height: '100%', display: 'flex', flexDirection: 'column', background: C.surfaceBright}}>
       {/* 浏览器窗口顶栏 */}
       <div
         style={{
           height: chromeH,
           flex: '0 0 auto',
           background: C.sandSoft,
-          borderBottom: '1px solid rgba(37,37,37,0.08)',
+          borderBottom: `1px solid ${alpha(C.ink, 0.08)}`,
           display: 'flex',
           alignItems: 'center',
           padding: '0 22px',
@@ -282,7 +282,7 @@ const DemoStage: React.FC<StageProps> = (p) => {
       >
         <div style={{display: 'flex', gap: 9}}>
           {[0, 1, 2].map((i) => (
-            <span key={i} style={{width: 12, height: 12, borderRadius: '50%', background: 'rgba(37,37,37,0.18)', display: 'block'}} />
+            <span key={i} style={{width: 12, height: 12, borderRadius: '50%', background: alpha(C.ink, 0.18), display: 'block'}} />
           ))}
         </div>
         <div
@@ -294,8 +294,8 @@ const DemoStage: React.FC<StageProps> = (p) => {
             height: 32,
             padding: '0 22px',
             borderRadius: 12,
-            background: 'rgba(255,255,255,0.72)',
-            border: '1px solid rgba(37,37,37,0.07)',
+            background: alpha(C.surface, 0.72),
+            border: `1px solid ${alpha(C.ink, 0.07)}`,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -330,7 +330,7 @@ const DemoStage: React.FC<StageProps> = (p) => {
         ) : null}
       </div>
       {/* 截屏区域 */}
-      <div style={{position: 'relative', flex: 1, minHeight: 0, overflow: 'hidden', background: spec.imageBg || '#F5F0E6'}}>
+      <div style={{position: 'relative', flex: 1, minHeight: 0, overflow: 'hidden', background: spec.imageBg || C.bg}}>
         {spec.image ? (
           <Img
             src={staticFile(spec.image)}
@@ -366,11 +366,11 @@ const DemoStage: React.FC<StageProps> = (p) => {
                 display: 'flex',
                 alignItems: 'center',
                 gap: 10,
-                background: 'rgba(251,248,241,0.96)',
+                background: alpha(C.surface, 0.96),
                 borderRadius: R.pill,
                 padding: '10px 18px 10px 14px',
                 boxShadow: T.shadow.cardLift,
-                border: '1px solid rgba(37,37,37,0.08)',
+                border: `1px solid ${alpha(C.ink, 0.08)}`,
                 fontSize: 21,
                 fontWeight: F.weight.bold,
                 color: C.ink,
@@ -433,8 +433,8 @@ const TerminalStage: React.FC<StageProps> = (p) => {
         style={{
           height: bodyTop,
           flex: '0 0 auto',
-          background: 'rgba(255,255,255,0.04)',
-          borderBottom: '1px solid rgba(245,240,230,0.09)',
+          background: alpha(C.bg, 0.05),
+          borderBottom: `1px solid ${alpha(C.bg, 0.09)}`,
           display: 'flex',
           alignItems: 'center',
           padding: '0 22px',
@@ -443,7 +443,7 @@ const TerminalStage: React.FC<StageProps> = (p) => {
       >
         <div style={{display: 'flex', gap: 9}}>
           {[0, 1, 2].map((i) => (
-            <span key={i} style={{width: 12, height: 12, borderRadius: '50%', background: 'rgba(245,240,230,0.22)', display: 'block'}} />
+            <span key={i} style={{width: 12, height: 12, borderRadius: '50%', background: alpha(C.bg, 0.22), display: 'block'}} />
           ))}
         </div>
         <div
@@ -452,7 +452,7 @@ const TerminalStage: React.FC<StageProps> = (p) => {
             left: '50%',
             transform: 'translateX(-50%)',
             fontSize: 18,
-            color: 'rgba(245,240,230,0.55)',
+            color: alpha(C.bg, 0.55),
             letterSpacing: '0.02em',
             whiteSpace: 'nowrap',
           }}
@@ -460,7 +460,7 @@ const TerminalStage: React.FC<StageProps> = (p) => {
           {spec.title || '终端'}
         </div>
         {spec.cwd ? (
-          <span style={{marginLeft: 'auto', fontSize: 17, color: 'rgba(245,240,230,0.42)'}}>{spec.cwd}</span>
+          <span style={{marginLeft: 'auto', fontSize: 17, color: alpha(C.bg, 0.42)}}>{spec.cwd}</span>
         ) : null}
       </div>
       {/* 终端正文 */}
@@ -474,7 +474,7 @@ const TerminalStage: React.FC<StageProps> = (p) => {
             const shown = isCmd ? x.text.slice(0, Math.max(1, Math.round(pr * x.text.length))) : x.text;
             const op = isCmd ? 1 : progress(f, x.at, 6);
             const color =
-              x.type === 'ok' ? '#F5F0E6' : x.type === 'dim' ? 'rgba(245,240,230,0.48)' : x.type === 'comment' ? 'rgba(245,240,230,0.42)' : isCmd ? '#FBF8F1' : 'rgba(245,240,230,0.84)';
+              x.type === 'ok' ? C.bg : x.type === 'dim' ? alpha(C.bg, 0.48) : x.type === 'comment' ? alpha(C.bg, 0.42) : isCmd ? C.surface : alpha(C.bg, 0.84);
             const isCursorLine = i === cursorLineIdx || (i === visiblePlan.length - 1 && f >= visiblePlan[visiblePlan.length - 1].at + visiblePlan[visiblePlan.length - 1].durLine);
             return (
               <div key={i} style={{height: lineH, display: 'flex', alignItems: 'center', fontSize: fs, lineHeight: 1, whiteSpace: 'pre', opacity: op}}>
@@ -603,7 +603,7 @@ const RepoStage: React.FC<StageProps> = (p) => {
             flexDirection: 'column',
             gap: 9,
             justifyContent: 'center',
-            border: '1px solid rgba(37,37,37,0.05)',
+            border: `1px solid ${alpha(C.ink, 0.05)}`,
           }}
         >
           {tree.slice(0, 9).map((n, i) => {
@@ -646,7 +646,7 @@ const ChartStage: React.FC<StageProps> = (p) => {
           {/* Y 轴参考线 */}
           <div style={{position: 'relative', flex: 1, minWidth: 0}}>
             {[0, 0.25, 0.5, 0.75, 1].map((g) => (
-              <div key={g} style={{position: 'absolute', left: 0, right: 0, bottom: `${g * 100}%`, height: 1, background: g === 0 ? 'rgba(37,37,37,0.22)' : 'rgba(37,37,37,0.07)'}} />
+              <div key={g} style={{position: 'absolute', left: 0, right: 0, bottom: `${g * 100}%`, height: 1, background: g === 0 ? alpha(C.ink, 0.22) : alpha(C.ink, 0.07)}} />
             ))}
             <div style={{position: 'absolute', inset: 0, display: 'flex', alignItems: 'flex-end', gap: spec.gap ?? 22, padding: '0 12px'}}>
               {data.map((d, i) => {
@@ -679,7 +679,7 @@ const ChartStage: React.FC<StageProps> = (p) => {
                         height: `${hPct}%`,
                         minHeight: 4,
                         borderRadius: '10px 10px 4px 4px',
-                        background: hl ? C.orange : 'rgba(37,37,37,0.78)',
+                        background: hl ? C.orange : alpha(C.ink, 0.78),
                       }}
                     />
                     <div style={{height: 38, display: 'flex', alignItems: 'center', fontSize: 21, fontWeight: hl ? F.weight.bold : F.weight.medium, color: hl ? C.ink : C.inkSoft, whiteSpace: 'nowrap'}}>
@@ -721,7 +721,7 @@ const LineChart: React.FC<{spec: any; f: number; w: number; h: number}> = ({spec
     <div style={{flex: 1, minHeight: 0, position: 'relative', marginTop: 12}}>
       <svg viewBox={`0 0 ${vw} ${vh}`} style={{width: '100%', height: '100%', display: 'block', overflow: 'visible'}}>
         {[0, 0.5, 1].map((g) => (
-          <line key={g} x1={padL} x2={vw - padR} y1={padT + g * (vh - padT - padB)} y2={padT + g * (vh - padT - padB)} stroke="rgba(37,37,37,0.10)" strokeWidth="1.5" />
+          <line key={g} x1={padL} x2={vw - padR} y1={padT + g * (vh - padT - padB)} y2={padT + g * (vh - padT - padB)} stroke={alpha(C.ink, 0.10)} strokeWidth="1.5" />
         ))}
         <path d={path} fill="none" stroke={C.ink} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={totalLen} strokeDashoffset={totalLen * (1 - pr)} />
         {pts.map((pt) => {
@@ -763,7 +763,7 @@ const MediaStage: React.FC<StageProps> = (p) => {
             flex: '0 0 auto',
             background: C.sandSoft,
             boxShadow: T.shadow.cardLift,
-            border: '1px solid rgba(37,37,37,0.08)',
+            border: `1px solid ${alpha(C.ink, 0.08)}`,
             ...enter(f, {start: 2, dur: D.stage, shift: 22}),
           }}
         >
@@ -802,7 +802,7 @@ const MediaStage: React.FC<StageProps> = (p) => {
   // 横屏素材：满窗展示 + 底部信息条
   const zoom = 1 + 0.03 * progress(f, 0, dur, (n) => n);
   return (
-    <div style={{position: 'relative', height: '100%', background: spec.imageBg || '#EFE6D6', overflow: 'hidden'}}>
+    <div style={{position: 'relative', height: '100%', background: spec.imageBg || C.sandDeep, overflow: 'hidden'}}>
       {spec.video ? (
         <Loop durationInFrames={Math.max(1, Math.round(Number(spec.videoFrames) || dur))} layout="none">
           <OffthreadVideo
@@ -838,11 +838,11 @@ const MediaStage: React.FC<StageProps> = (p) => {
             left: 26,
             ...(spec.chipPos === 'top' ? {top: 26} : {bottom: 26}),
             maxWidth: '78%',
-            background: 'rgba(251,248,241,0.95)',
+            background: alpha(C.surface, 0.95),
             borderRadius: R.card,
             padding: '16px 24px',
             boxShadow: T.shadow.cardLift,
-            border: '1px solid rgba(37,37,37,0.07)',
+            border: `1px solid ${alpha(C.ink, 0.07)}`,
             ...enter(f, {start: 10, dur: D.card, shift: 16}),
           }}
         >
@@ -925,7 +925,7 @@ const FeaturesStage: React.FC<StageProps> = (p) => {
                 flexDirection: 'column',
                 justifyContent: 'flex-start',
                 gap: 10,
-                border: '1px solid rgba(37,37,37,0.05)',
+                border: `1px solid ${alpha(C.ink, 0.05)}`,
                 minHeight: 0,
                 position: 'relative',
                 overflow: 'hidden',
@@ -952,7 +952,7 @@ const FeaturesStage: React.FC<StageProps> = (p) => {
                   fontSize: items.length <= 3 ? 96 : 64,
                   fontWeight: F.weight.heavy,
                   lineHeight: 1,
-                  color: 'rgba(37,37,37,0.07)',
+                  color: alpha(C.ink, 0.07),
                   fontVariantNumeric: 'tabular-nums',
                   letterSpacing: '-2px',
                   pointerEvents: 'none',
@@ -1003,7 +1003,7 @@ const FlowStage: React.FC<StageProps> = (p) => {
                   justifyContent: 'center',
                   fontSize: 25,
                   fontWeight: F.weight.heavy,
-                  border: on ? 'none' : '2px solid rgba(37,37,37,0.10)',
+                  border: on ? 'none' : `2px solid ${alpha(C.ink, 0.10)}`,
                   fontFamily: F.brand,
                 }}
               >
@@ -1037,11 +1037,11 @@ const CodeStage: React.FC<StageProps> = (p) => {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          borderBottom: '1px solid rgba(245,240,230,0.09)',
-          background: 'rgba(255,255,255,0.04)',
+          borderBottom: `1px solid ${alpha(C.bg, 0.09)}`,
+          background: alpha(C.bg, 0.05),
         }}
       >
-        <span style={{fontSize: 19, color: 'rgba(245,240,230,0.72)'}}>{spec.filename || 'code'}</span>
+        <span style={{fontSize: 19, color: alpha(C.bg, 0.72)}}>{spec.filename || 'code'}</span>
         {spec.lang ? <span style={{fontSize: 16, color: C.orange, letterSpacing: '0.06em'}}>{String(spec.lang).toUpperCase()}</span> : null}
       </div>
       <div style={{flex: 1, padding: '22px 26px', overflow: 'hidden', display: 'flex', flexDirection: 'column', justifyContent: 'center'}}>
@@ -1060,14 +1060,14 @@ const CodeStage: React.FC<StageProps> = (p) => {
                 lineHeight: 1,
                 whiteSpace: 'pre',
                 borderRadius: 6,
-                background: isHl ? 'rgba(244,119,50,0.14)' : 'transparent',
+                background: isHl ? alpha(C.orange, 0.14) : 'transparent',
                 borderLeft: isHl ? `4px solid ${C.orange}` : '4px solid transparent',
                 paddingLeft: 10,
                 ...enter(f, {start: at, dur: 10, shift: 8}),
               }}
             >
-              <span style={{width: 42, flex: '0 0 auto', color: 'rgba(245,240,230,0.32)', textAlign: 'right', marginRight: 20}}>{i + 1}</span>
-              <span style={{color: isComment ? 'rgba(245,240,230,0.45)' : isHl ? '#FBF8F1' : 'rgba(245,240,230,0.86)'}}>
+              <span style={{width: 42, flex: '0 0 auto', color: alpha(C.bg, 0.32), textAlign: 'right', marginRight: 20}}>{i + 1}</span>
+              <span style={{color: isComment ? alpha(C.bg, 0.45) : isHl ? C.surface : alpha(C.bg, 0.86)}}>
                 <HighlightText text={ln} hl={spec.hl} mode="color" color={C.orange} />
               </span>
             </div>

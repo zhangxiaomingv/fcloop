@@ -42,7 +42,7 @@ export const DisclosureChip: React.FC<{disclosure?: {marketing?: boolean; ai?: b
             letterSpacing: '0.02em',
             color: C.muted,
             background: C.surface,
-            border: '1px solid rgba(37,37,37,0.12)',
+            border: `1px solid ${C.line}`,
             borderRadius: 999,
             padding: '5px 12px',
             whiteSpace: 'nowrap',

@@ -1,6 +1,6 @@
 import React from 'react';
 import {useCurrentFrame} from 'remotion';
-import {T, getStageRect} from './theme.config';
+import {T, alpha, getStageRect} from './theme.config';
 import {enter, progress} from './anim';
 
 /**
@@ -86,7 +86,7 @@ export const SubtitlePanel: React.FC<SubtitlePanelProps> = ({beat, caps, fps}) =
         borderRadius: `0 0 ${L.radius}px ${L.radius}px`,
         background: C.sandSoft,
         boxShadow: T.shadow.panel,
-        border: '1px solid rgba(37,37,37,0.05)',
+        border: `1px solid ${alpha(C.ink, 0.05)}`,
         padding: `${L.padTop}px ${L.padRight}px ${L.padBottom}px ${L.padLeft}px`,
         display: 'flex',
         alignItems: 'center',
@@ -165,7 +165,7 @@ export const SubtitlePanel: React.FC<SubtitlePanelProps> = ({beat, caps, fps}) =
           fontFamily: T.font.brand,
           fontSize: 17,
           fontWeight: T.font.weight.bold,
-          color: 'rgba(37,37,37,0.22)',
+          color: alpha(C.ink, 0.22),
           letterSpacing: '0.04em',
           fontVariantNumeric: 'tabular-nums',
           opacity: capP,

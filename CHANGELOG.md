@@ -8,6 +8,7 @@
 - 文档：新增 `README.md`（产品页结构）、`CONTRIBUTING.md`、`CHANGELOG.md` 与 `docs/assets/`（logo、演示 GIF、截图、封面、社交预览图）。
 - 保持内部 `fc` 命令、`fc-*` 包名、spec 字段与目录结构不变，保证既有工程兼容。
 - **QC 精简**：`fc qc` 门禁只保留 ① 合规文案（spec + `scripts/publish.json` 全部条目，缺 publish.json 仅 warn）与 ② 成片技检（分辨率/帧率/音轨/时长 ±0.35s/响度偏离 >3 LUFS/长静音）。素材许可、SEO、时间轴、声明、同质化检查不再阻断（函数源码保留，指纹仍静默登记台账）。
+- **品牌色系统**：`meta.brandKit`（`{id,name,colors:{bg,surface,ink,accent}}`）驱动 fcloop 成片与封面换肤，其余色阶由 4 个核心色推导；内置 5 套预设（暖米橙 / 极简白蓝 / 森林绿 / 樱花粉 / 暗夜金），缺省/非法即默认暖米橙。fcloop 组件硬编码色值已全部 token 化。站点 `/app` 表单新增品牌色选择：多套自定义可保存（localStorage），每条视频选一套并记住上次选择。
 
 ## [2.3.0] — 2026-12-26
 

@@ -10,6 +10,10 @@
  * 配色配比目标：暖米色 ≈70% / 墨色+暖灰 ≈20% / 品牌橙 ≈10%（只做点缀）。
  */
 
+import {DEFAULT_BRAND_KIT, deriveChrome, paletteFor, resolveBrandKit} from './brand';
+export type {BrandCore, BrandKit} from './brand';
+export {BRAND_PRESETS, DEFAULT_BRAND_KIT, alpha, normalizeHex, resolveBrandKit} from './brand';
+
 export type FCLoopTheme = typeof FCLOOP_THEME;
 
 const CLAMP = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
@@ -22,6 +26,7 @@ export const FCLOOP_THEME = {
     // 品牌主色（来自设计规范，不要随意改色相）
     beige: '#F5F0E6', // 暖米色：画布主背景（≈70%）
     sand: '#E8DDC9', // 浅沙色：次级面 / 分隔 / 卡片底
+    sandDeep: '#EFE6D6', // 素材占位底
     ink: '#252525', // 深墨色：标题 / 正文 / 大块内容（≈20%）
     orange: '#F47732', // 品牌橙：仅用于关键词、进度、小面积点缀（≈10%）
     warmGray: '#858078', // 暖灰：辅助图形 / 非关键信息
@@ -30,6 +35,7 @@ export const FCLOOP_THEME = {
     bg: '#F5F0E6',
     sandSoft: '#EDE3D1', // 字幕面板 / 浅底卡片
     surface: '#FBF8F1', // 内容窗口 / 卡片纸面
+    surfaceBright: '#FFFDF9', // 演示窗口纸面
     inkSoft: '#4A4640', // 正文次级
     muted: '#6E685F', // 小字辅助（对米色 4.85:1）
     dim: 'rgba(37,37,37,0.44)',
@@ -223,6 +229,26 @@ export const CLAMP_OPT = CLAMP;
 
 /** 仅暴露给组件使用的便捷引用（对象引用稳定） */
 export const T = FCLOOP_THEME;
+
+const DEFAULT_COLOR = {...FCLOOP_THEME.color};
+const DEFAULT_SHADOW = {...FCLOOP_THEME.shadow};
+const DEFAULT_BORDER = {...FCLOOP_THEME.border};
+
+/**
+ * 应用品牌色系统（spec.meta.brandKit）：原地改写 T.color / T.shadow / T.border。
+ * 模块级 `const C = T.color` 持有同一对象引用，因此换肤对全部组件生效。
+ * 不传 / 非法 → 复位到默认暖米橙。
+ */
+export function applyBrandKit(input?: any) {
+  const kit = resolveBrandKit(input);
+  const color = paletteFor(kit, DEFAULT_COLOR as any);
+  Object.assign(FCLOOP_THEME.color as any, color);
+  const isDefault = color.bg === DEFAULT_COLOR.bg && color.ink === DEFAULT_COLOR.ink && color.orange === DEFAULT_COLOR.orange;
+  const chrome = isDefault ? {shadow: DEFAULT_SHADOW, border: DEFAULT_BORDER} : deriveChrome(color.ink);
+  Object.assign(FCLOOP_THEME.shadow as any, chrome.shadow);
+  Object.assign(FCLOOP_THEME.border as any, chrome.border);
+  return kit || DEFAULT_BRAND_KIT;
+}
 /** 4:3 内容窗口的实际矩形（px）；字幕面板的 top 由它的底边（bottom）动态推导 */
 export const getStageRect = (s: {x: number; y: number; w: number; h: number} = FCLOOP_THEME.layout.stage) => ({
   x: s.x,

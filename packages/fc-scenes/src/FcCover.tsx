@@ -1,12 +1,15 @@
 import React from 'react';
 import {AbsoluteFill, staticFile, useCurrentFrame} from 'remotion';
 import {getTheme} from './themes/index';
+import {fcloopCoverColors} from './themes/fcloop';
 
 /** 通用封面 1080×1920：深底左对齐大字，单一青色强调（meta.cover 驱动） */
 export const FcCover: React.FC<{data?: any}> = ({data}) => {
   useCurrentFrame();
   const meta = data?.meta || {};
-  const {C, FONT, TITLE_FONT} = getTheme(meta.theme);
+  const {C: baseC, FONT, TITLE_FONT} = getTheme(meta.theme);
+  // fcloop 品牌色系统：封面跟随 meta.brandKit 换色；缺省保持默认
+  const C = meta.theme === 'fcloop' && meta.brandKit ? fcloopCoverColors(meta.brandKit) : baseC;
   const cover = meta.cover || {};
   const brand = meta.brand || {};
   const brandName = brand.name === undefined ? 'fcloop' : brand.name;

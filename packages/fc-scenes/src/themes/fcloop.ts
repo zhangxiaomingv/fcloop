@@ -1,4 +1,5 @@
 import type {CSSProperties} from 'react';
+import {alpha, isDefaultKit, paletteFor, resolveBrandKit, type BrandColorTokens} from '../fcloop/brand';
 
 /**
  * fcloop 主题：暖米色 + 深墨 + 品牌橙
@@ -7,6 +8,7 @@ import type {CSSProperties} from 'react';
  */
 export const C = {
   bg: '#F5F0E6',
+  beige: '#F5F0E6',
   paper: '#FBF8F1',
   ink: '#252525',
   inkSoft: '#4A4640',
@@ -41,6 +43,75 @@ export const C = {
 };
 
 export const FONT = '"Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif';
+
+const COVER_BASE_TOKENS: BrandColorTokens = {
+  beige: '#F5F0E6',
+  sand: '#E8DDC9',
+  sandDeep: '#EFE6D6',
+  ink: '#252525',
+  orange: '#F47732',
+  warmGray: '#858078',
+  bg: '#F5F0E6',
+  sandSoft: '#EDE3D1',
+  surface: '#FBF8F1',
+  surfaceBright: '#FFFDF9',
+  inkSoft: '#4A4640',
+  muted: '#6E685F',
+  dim: 'rgba(37,37,37,.42)',
+  line: 'rgba(37,37,37,.12)',
+  lineSoft: 'rgba(37,37,37,.06)',
+  orangeText: '#D9571A',
+  orangeInk: '#C94E12',
+  orangeSoft: 'rgba(244,119,50,.16)',
+  orangeTrack: 'rgba(244,119,50,.22)',
+  onOrange: '#252525',
+  track: 'rgba(37,37,37,.12)',
+  done: 'rgba(37,37,37,.34)',
+  white: '#FFFFFF',
+};
+
+/** 封面用色：按 meta.brandKit 换肤；缺省 / 非法 / 默认预设 → 原样返回默认 C */
+export function fcloopCoverColors(brandKit?: any) {
+  const kit = resolveBrandKit(brandKit);
+  if (!kit || isDefaultKit(kit)) return C;
+  const p = paletteFor(kit, COVER_BASE_TOKENS);
+  return {
+    ...C,
+    bg: p.bg,
+    beige: p.bg,
+    paper: p.surface,
+    panel: p.surface,
+    panel2: p.sandSoft,
+    ink: p.ink,
+    inkSoft: p.inkSoft,
+    muted: p.muted,
+    dim: alpha(p.ink, 0.42),
+    line: alpha(p.ink, 0.12),
+    lineSoft: alpha(p.ink, 0.06),
+    yellow: p.orange,
+    yellowDeep: p.orangeText,
+    red: p.orangeText,
+    orange: p.orange,
+    blue: p.inkSoft,
+    green: p.inkSoft,
+    amber: p.orange,
+    amberDeep: p.orangeText,
+    cyan: p.inkSoft,
+    onAccent: p.onOrange,
+    onRed: p.surface,
+    capHl: p.orangeInk,
+    capSpoken: p.orange,
+    capInk: p.ink,
+    capStroke: p.bg,
+    divider: alpha(p.ink, 0.18),
+    barText: alpha(p.ink, 0.86),
+    chipBg: p.orangeSoft,
+    glow: `radial-gradient(900px 640px at 88% -4%, ${alpha(p.sand, 0.6)}, transparent 62%), radial-gradient(760px 560px at 0% 104%, ${alpha(p.sand, 0.45)}, transparent 64%)`,
+    glowShadow: alpha(p.ink, 0.12),
+    grad: `linear-gradient(135deg, ${p.orange} 0%, ${p.orangeText} 100%)`,
+    gradGreen: `linear-gradient(109deg, ${p.orangeText} 0%, ${p.orange} 100%)`,
+  };
+}
 /** fcloop 统一用现代中文无衬线，不用得意黑做标题 */
 export const TITLE_FONT = FONT;
 export const SERIF = FONT;

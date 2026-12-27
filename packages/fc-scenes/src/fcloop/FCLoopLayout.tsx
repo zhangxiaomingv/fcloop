@@ -1,6 +1,6 @@
 import React from 'react';
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
-import {T} from './theme.config';
+import {T, alpha} from './theme.config';
 import {BrandHeader} from './BrandHeader';
 import {VideoStage} from './VideoStage';
 import {SubtitlePanel} from './SubtitlePanel';
@@ -51,7 +51,7 @@ export const FCLoopLayout: React.FC<FCLoopLayoutProps> = ({data, beat, beatIndex
   return (
     <AbsoluteFill
       style={{
-        background: `radial-gradient(900px 640px at 88% -4%, rgba(232,221,201,0.55), transparent 62%), radial-gradient(760px 560px at 0% 104%, rgba(232,221,201,0.42), transparent 64%), ${T.color.beige}`,
+        background: `radial-gradient(900px 640px at 88% -4%, ${alpha(T.color.sand, 0.55)}, transparent 62%), radial-gradient(760px 560px at 0% 104%, ${alpha(T.color.sand, 0.42)}, transparent 64%), ${T.color.beige}`,
         fontFamily: T.font.sans,
         color: T.color.ink,
         overflow: 'hidden',
