@@ -458,6 +458,110 @@ async function minimaxVideo(prompt, {model, duration, resolution}, outAbs, logLi
   curlToFile(dl, outAbs, {timeout: 300});
 }
 
+/* ---- HeyGen（ai_video provider: heygen）：数字人口播片段，管线里当无声 B-roll 用 ---- */
+// key：HEYGEN_API_KEY 或 ~/.heygen_key（HEYGEN_KEY_FILE 可覆盖）；relay 走 RELAY_KEY / ~/.config/ai-relay/relay-key。
+// 默认经 relay.geoloopos.com/heygen 中转（国内直连 api.heygen.com 不通），可用 HEYGEN_API_BASE 覆盖。
+const HEYGEN_DEFAULT_VOICE = 'd0eeb7e24a7a4eafb3eca93d815764bc'; // 与 tts.py 一致：账号里的克隆音
+const HEYGEN_USD_PER_SEC = {avatar_iii: 0.017, avatar_iv: 0.0373}; // 实测反推的单价上界，仅作估算
+
+function readSecretFile(file) {
+  try {
+    return fs.readFileSync(String(file).replace(/^~(?=\/)/, process.env.HOME || ''), 'utf8').trim();
+  } catch {
+    return '';
+  }
+}
+function heygenKey() {
+  return (process.env.HEYGEN_API_KEY || '').trim() || readSecretFile(process.env.HEYGEN_KEY_FILE || '~/.heygen_key');
+}
+function heygenRelayKey() {
+  return (process.env.RELAY_KEY || '').trim() || readSecretFile(process.env.HEYGEN_RELAY_KEY_FILE || '~/.config/ai-relay/relay-key');
+}
+
+/** 归一化 HeyGen 建片参数（decl > env > 默认）；导出供测试 */
+export function heygenVideoConfig(a, W, H, env = process.env) {
+  return {
+    avatarId: String(a.avatarId || a.avatar || env.FC_HEYGEN_AVATAR_ID || '').trim(),
+    voiceId: String(a.voiceId || a.voice || env.FC_HEYGEN_VOICE_ID || HEYGEN_DEFAULT_VOICE).trim(),
+    engine: String(a.engine || env.FC_HEYGEN_ENGINE || 'avatar_iii').trim(),
+    resolution: String(a.resolution || env.FC_HEYGEN_RESOLUTION || '720p').trim(),
+    aspectRatio: String(a.aspectRatio || (W > H ? '16:9' : W < H ? '9:16' : '1:1')),
+  };
+}
+
+async function heygenApi(base, pathname, {key, relayKey, method = 'GET', body, idempotencyKey} = {}) {
+  const headers = {'X-Api-Key': key, 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36'};
+  if (relayKey) headers['x-relay-key'] = relayKey;
+  if (body) headers['Content-Type'] = 'application/json';
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
+  const res = await fetch(base + pathname, {method, headers, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(60000)});
+  const txt = await res.text();
+  let json = null;
+  try {
+    json = JSON.parse(txt);
+  } catch {}
+  if (!res.ok) {
+    const msg = json?.error?.message || json?.error || json?.message || txt;
+    throw new Error(`HeyGen ${method} ${pathname} HTTP ${res.status}: ${String(msg).replace(/\s+/g, ' ').slice(0, 200)}`);
+  }
+  return json || {};
+}
+
+/** 建片 → 轮询 → 下载 → 静音并裁到目标时长。返回 {videoId, runtime, rawDur, cost}；绝不保留 video_page_url */
+export async function heygenVideo(prompt, cfg, {duration, caption, idempotencyKey}, outAbs, logLines) {
+  const key = heygenKey();
+  if (!key) throw new Error('ai_video heygen: 未找到 HEYGEN_API_KEY（或 ~/.heygen_key）');
+  if (!cfg.avatarId) throw new Error('ai_video heygen: 缺少 avatarId（HeyGen look id，不是 group id；可在素材声明写 avatarId 或设 FC_HEYGEN_AVATAR_ID）');
+  const base = String(process.env.HEYGEN_API_BASE || 'https://relay.geoloopos.com/heygen').replace(/\/$/, '');
+  const relayKey = heygenRelayKey();
+  const body = {type: 'avatar', avatar_id: cfg.avatarId, voice_id: cfg.voiceId, script: prompt, aspect_ratio: cfg.aspectRatio, resolution: cfg.resolution, engine: {type: cfg.engine}};
+  if (caption) body.caption = typeof caption === 'object' ? caption : {file_format: 'srt', style: 'default'};
+  const created = await heygenApi(base, '/v3/videos', {key, relayKey, method: 'POST', body, idempotencyKey});
+  const cd = created?.data && !Array.isArray(created.data) ? created.data : created;
+  const videoId = cd?.id || cd?.video_id;
+  if (!videoId) throw new Error(`HeyGen 建片失败: ${JSON.stringify(created).slice(0, 200)}`);
+  logLines.push(`  … ai_video heygen 任务 ${String(videoId).slice(0, 12)}… 渲染中`);
+  const pollMs = Math.max(10, Number(process.env.FC_HEYGEN_POLL_MS) || 10000);
+  const timeoutMs = Math.max(1000, Number(process.env.FC_HEYGEN_TIMEOUT_MS) || 20 * 60 * 1000);
+  const t0 = Date.now();
+  let done = null;
+  while (Date.now() - t0 < timeoutMs) {
+    await sleep(pollMs);
+    const q = await heygenApi(base, `/v3/videos/${encodeURIComponent(videoId)}`, {key, relayKey});
+    const d = q?.data && !Array.isArray(q.data) ? q.data : q;
+    const st = String(d?.status || '').toLowerCase();
+    if (st === 'completed' || st === 'complete' || st === 'success') {
+      done = d;
+      break;
+    }
+    if (st === 'failed' || st === 'error') {
+      const msg = d?.error?.message || d?.error_message || d?.error || st;
+      throw new Error(`HeyGen 渲染失败: ${String(msg).slice(0, 200)}`);
+    }
+  }
+  if (!done) throw new Error(`HeyGen 渲染超时（${Math.round(timeoutMs / 1000)}s）video=${videoId}`);
+  if (!done.video_url) throw new Error(`HeyGen 已完成但没有 video_url（video=${videoId}）`);
+  ensureDir(path.dirname(outAbs));
+  const raw = `${outAbs}.heygen.raw-${process.pid}.mp4`;
+  try {
+    curlToFile(done.video_url, raw, {timeout: 300});
+    const rawDur = ffprobeDur(raw) || Number(done.duration) || duration;
+    const runtime = Math.min(duration, rawDur);
+    const args = ['-y', '-loglevel', 'error', '-i', raw, '-t', String(runtime), '-an'];
+    if (rawDur > duration + 0.05) args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p');
+    else args.push('-c:v', 'copy');
+    args.push('-movflags', '+faststart', outAbs);
+    const rr = spawnSync('ffmpeg', args, {encoding: 'utf8', timeout: 300000});
+    if (rr.status !== 0) throw new Error(`heygen ffmpeg 处理失败: ${String(rr.stderr || rr.stdout || '').slice(-300)}`);
+    const rateEnv = process.env.FC_HEYGEN_COST_USD_PER_SEC;
+    const rate = rateEnv !== undefined && rateEnv !== '' ? Number(rateEnv) : (HEYGEN_USD_PER_SEC[cfg.engine] ?? null);
+    const cost = rate !== null && Number.isFinite(rate) ? +(rate * rawDur).toFixed(4) : null;
+    return {videoId, runtime: +runtime.toFixed(2), rawDur: +rawDur.toFixed(2), cost};
+  } finally {
+    fs.rmSync(raw, {force: true});
+  }
+}
+
 /** 执行器统一入口：返回 {src, info}；带 meta 缓存（fp 不变且文件在则跳过） */
 async function execOne(ref, cacheBase, spec, force, logLines, root) {
   const exec = ref._exec;
@@ -568,7 +672,8 @@ async function aiVideoExec(a, key, srcDir, outAbs, root, spec, force, logLines) 
   const W = spec.timing?.width || 1080;
   const H = spec.timing?.height || 1920;
   const metaFile = path.join(srcDir, `${key}.source.json`);
-  const fp = hashInputs({exec: 'ai_video', provider, prompt, duration, W, H, model: a.model || '', seed: a.seed ?? 42});
+  const hgCfg = provider === 'heygen' ? heygenVideoConfig(a, W, H) : null;
+  const fp = hashInputs({exec: 'ai_video', provider, prompt, duration, W, H, model: a.model || '', seed: a.seed ?? 42, ...(hgCfg ? {avatarId: hgCfg.avatarId, voiceId: hgCfg.voiceId, engine: hgCfg.engine, resolution: hgCfg.resolution, aspectRatio: hgCfg.aspectRatio, caption: a.caption || null} : {})});
   const meta = force ? null : readJson(metaFile, null);
   if (meta && meta._fp === fp && exists(outAbs)) return meta.info;
   ensureDir(path.dirname(outAbs));
@@ -590,6 +695,10 @@ async function aiVideoExec(a, key, srcDir, outAbs, root, spec, force, logLines) 
     await minimaxVideo(prompt, {model: a.model, duration, resolution: a.resolution}, outAbs, logLines);
     const costEnv = process.env.FC_AI_VIDEO_COST_USD;
     info = {source: 'ai_video', provider: 'minimax', model: a.model || 'MiniMax-Hailuo-02', prompt, duration, license: 'ai-generated', credit: 'MiniMax Hailuo', cost: costEnv ? Number(costEnv) : null, costUnit: 'USD', generatedAt: new Date().toISOString()};
+  } else if (provider === 'heygen') {
+    // 确定性 Idempotency-Key：同一组输入 24h 内重试不会重复扣费（HeyGen 24h 重放返回同一 video）
+    const r = await heygenVideo(prompt, hgCfg, {duration, caption: a.caption, idempotencyKey: `fc-${fp.slice(0, 32)}`}, outAbs, logLines);
+    info = {source: 'ai_video', provider: 'heygen', engine: hgCfg.engine, model: hgCfg.engine, prompt, duration: r.runtime, requestedDuration: duration, sourceDuration: r.rawDur, resolution: hgCfg.resolution, aspectRatio: hgCfg.aspectRatio, videoId: r.videoId, avatarId: hgCfg.avatarId, voiceId: hgCfg.voiceId, muted: true, license: 'ai-generated', credit: `HeyGen ${hgCfg.engine}`, cost: r.cost, costUnit: 'USD', costEstimated: r.cost !== null, generatedAt: new Date().toISOString()};
   } else {
     throw new Error(`未知 ai_video provider: ${provider}`);
   }
@@ -844,7 +953,7 @@ export async function runAssets(root, spec, flags = {}) {
   const manifest = readJson(manifestFile, {});
   const keys = Object.keys(imgs);
   const vOuts = videoDecls.filter(([k]) => manifest[k]?.out).map(([k, a]) => path.join(root, 'public', 'video', `${k}.${videoExt(a)}`));
-  const declSig = (a) => [a.kind || '', a.role || '', a.path || a.file || a.url || '', a.query || '', a.prompt || '', a.provider || '', a.name || '', a.seed ?? '', a.wait ?? '', a.duration ?? '', a.tone || ''];
+  const declSig = (a) => [a.kind || '', a.role || '', a.path || a.file || a.url || '', a.query || '', a.prompt || '', a.provider || '', a.name || '', a.seed ?? '', a.wait ?? '', a.duration ?? '', a.tone || '', a.avatarId || a.avatar || '', a.voiceId || a.voice || '', a.engine || '', a.resolution || '', a.aspectRatio || '', a.caption || ''];
   const stageFp = hashInputs({imgs, v3: videoDecls.map(([k, a]) => [k, ...declSig(a)]), W, H, force: false});
   const outs = keys.filter((k) => manifest[k]?.fallback !== 'none').map((k) => path.join(pub, `${imgs[k]?.out || k}.jpg`));
   if (!force && isStageFresh(root, 'assets', stageFp, [...outs, ...vOuts, manifestFile])) {

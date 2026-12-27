@@ -8,11 +8,13 @@ provider:
   edge    默认，edge-tts（免费）
   doubao  火山引擎豆包语音合成（需 VOLC_APPID / VOLC_ACCESS_TOKEN）
   qwen    本机 Qwen3-TTS（qwentts.cpp GGUF，免费离线）；词级时间轴用 faster-whisper 对齐
+  heygen  HeyGen 系统声音/克隆音 TTS（按秒计费，~/.heygen_key；经 relay 出网，白送逐字时间轴）
 
 输出: out_dir/vo1.mp3, out_dir/vo1.words.json ...
 """
 import asyncio
 import base64
+import http.client
 import json
 import os
 import socket
@@ -52,6 +54,18 @@ QWEN_TTS_CODEC = os.environ.get(
 )
 QWEN_ASR_MODEL = os.environ.get("QWEN_ASR_MODEL", "medium")
 _QWEN_ASR = {}
+
+# HeyGen TTS（POST /v3/voices/speech）：国内直连不通，默认走 relay.geoloopos.com 中转；
+# key 读环境变量 HEYGEN_API_KEY，其次 ~/.heygen_key（HEYGEN_KEY_FILE 可覆盖）。
+HEYGEN_TTS_URL = os.environ.get(
+    "HEYGEN_TTS_URL", "https://relay.geoloopos.com/heygen/v3/voices/speech"
+)
+HEYGEN_KEY_FILE = os.environ.get("HEYGEN_KEY_FILE", "~/.heygen_key")
+HEYGEN_RELAY_KEY_FILE = os.environ.get(
+    "HEYGEN_RELAY_KEY_FILE", "~/.config/ai-relay/relay-key"
+)
+# 账号里的真人分身克隆音
+DEFAULT_HEYGEN_VOICE = "d0eeb7e24a7a4eafb3eca93d815764bc"
 
 # 本机 DNS 可能只返回 IPv6（不可达），urllib 会一直卡住；强制优先 IPv4，与 curl 行为一致
 _gai = socket.getaddrinfo
@@ -282,6 +296,123 @@ def synth_doubao(i, item, out_dir):
     return _request_doubao(i, req, out_dir)
 
 
+def heygen_key():
+    key = os.environ.get("HEYGEN_API_KEY", "").strip()
+    if key:
+        return key
+    path = os.path.expanduser(HEYGEN_KEY_FILE)
+    try:
+        with open(path) as f:
+            key = f.read().strip()
+    except OSError:
+        raise RuntimeError(f"HeyGen 配音缺少 key：设置 HEYGEN_API_KEY 或写入 {path}（chmod 600）")
+    if not key:
+        raise RuntimeError(f"HeyGen 配音 key 为空：{path}")
+    return key
+
+
+def heygen_relay_key():
+    key = os.environ.get("RELAY_KEY", "").strip()
+    if key:
+        return key
+    try:
+        with open(os.path.expanduser(HEYGEN_RELAY_KEY_FILE)) as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def synth_heygen(i, item, out_dir):
+    """HeyGen 系统声音/克隆音。返回 audio_url + word_timestamps（逐字，含 <start>/<end> 哨兵）。"""
+    text = item["text"]
+    if len(text) > 5000:
+        raise RuntimeError(f"HeyGen 第 {i + 1} 句超过 5000 字上限")
+    voice = item.get("voice") or DEFAULT_HEYGEN_VOICE
+    body = {"text": text, "voice_id": voice}
+    if item.get("rate") is not None:
+        body["speed"] = round(rate_to_speed(item.get("rate")), 3)
+    headers = {
+        "Content-Type": "application/json",
+        "X-Api-Key": heygen_key(),
+        # Cloudflare 会对 urllib 默认 UA 返回 403 error code 1010
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
+    }
+    relay = heygen_relay_key()
+    if relay:
+        headers["x-relay-key"] = relay
+
+    last_err = None
+    payload = None
+    for attempt in range(1, 4):
+        req = urllib.request.Request(
+            HEYGEN_TTS_URL,
+            data=json.dumps(body).encode("utf-8"),
+            headers=headers,
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=90) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode("utf-8", "replace")[:300]
+            raise RuntimeError(f"HeyGen 第 {i + 1} 句请求失败 HTTP {e.code}: {detail}")
+        except (urllib.error.URLError, TimeoutError, socket.timeout, ConnectionError, http.client.HTTPException) as e:
+            last_err = e
+            if attempt < 3:
+                print(f"  vo{i + 1} heygen 第 {attempt} 次网络失败（{e}），重试…", flush=True)
+                time.sleep(1.5 * attempt)
+    if payload is None:
+        raise RuntimeError(f"HeyGen 第 {i + 1} 句网络失败: {last_err}")
+
+    d = payload.get("data") if isinstance(payload.get("data"), dict) else payload
+    audio_url = d.get("audio_url")
+    ts = d.get("word_timestamps") or []
+    if not audio_url:
+        raise RuntimeError(f"HeyGen 第 {i + 1} 句没有返回 audio_url: {json.dumps(d, ensure_ascii=False)[:300]}")
+
+    audio = None
+    for attempt in range(1, 4):
+        try:
+            dl_req = urllib.request.Request(
+                audio_url,
+                headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36"},
+            )
+            with urllib.request.urlopen(dl_req, timeout=90) as resp:
+                audio = resp.read()
+            break
+        except (urllib.error.URLError, TimeoutError, socket.timeout, ConnectionError, http.client.HTTPException) as e:
+            last_err = e
+            if attempt < 3:
+                time.sleep(1.0 * attempt)
+    if not audio:
+        raise RuntimeError(f"HeyGen 第 {i + 1} 句音频下载失败: {last_err}")
+    with open(os.path.join(out_dir, f"vo{i + 1}.mp3"), "wb") as f:
+        f.write(audio)
+
+    words = []
+    for w in ts:
+        if not isinstance(w, dict):
+            continue
+        t = str(w.get("word") or "").strip()
+        start = w.get("start")
+        end = w.get("end")
+        if not t or (t.startswith("<") and t.endswith(">")):
+            continue
+        if start is None or end is None or float(end) <= float(start):
+            continue
+        words.append(
+            {
+                "text": t,
+                "start": round(float(start), 3),
+                "dur": round(float(end) - float(start), 3),
+            }
+        )
+    if not words:
+        raise RuntimeError(f"HeyGen 第 {i + 1} 句没有返回词级时间轴")
+    write_words(i, out_dir, words)
+
+
 def _qwen_asr_words(mp3, prompt):
     """faster-whisper 本地转写，拿词级时间轴（原句作为 initial_prompt 纠正同音字）。"""
     import numpy as np
@@ -418,6 +549,8 @@ async def main(spec_path, out_dir, provider):
             await asyncio.to_thread(synth_qwen, i, item, out_dir)
         elif p == "edge":
             await synth_edge(i, item, out_dir)
+        elif p == "heygen":
+            await asyncio.to_thread(synth_heygen, i, item, out_dir)
         else:
             raise RuntimeError(f"未知配音引擎: {p}")
         changed = f" [读音: {spoken}]" if spoken != spec[i]["text"] else ""
@@ -426,6 +559,6 @@ async def main(spec_path, out_dir, provider):
 
 if __name__ == "__main__":
     if len(sys.argv) not in (3, 4):
-        sys.exit("用法: tts.py spec.json out_dir [edge|doubao|qwen]")
+        sys.exit("用法: tts.py spec.json out_dir [edge|doubao|qwen|heygen]")
     provider = sys.argv[3] if len(sys.argv) == 4 else os.environ.get("TTS_PROVIDER", "edge")
     asyncio.run(main(sys.argv[1], sys.argv[2], provider))

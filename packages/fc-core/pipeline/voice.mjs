@@ -47,18 +47,23 @@ export function runVoice(root, spec, flags = {}) {
   ensureDir(voDir);
   const beats = spec.beats;
   const provider = flags.provider || spec.meta.ttsProvider || 'edge';
-  const voice = spec.meta.voice || 'zh-CN-YunjianNeural';
+  // 没写 meta.voice 时按引擎给默认；HeyGen 留空 → tts.py 用 DEFAULT_HEYGEN_VOICE（账号克隆音）
+  const defaultVoice = (p) => (p === 'heygen' ? '' : 'zh-CN-YunjianNeural');
+  const voice = spec.meta.voice || defaultVoice(provider);
   const rate = spec.meta.rate || '+12%';
 
-  const voSpec = beats.map((b, i) => ({
-    beat: b.id,
-    text: b.text,
-    voice: b.voice || voice,
-    rate: b.rate || rate,
-    provider: b.provider || provider,
-    ...(b.tts ? {tts: b.tts} : {}),
-    ...(b.lang ? {lang: b.lang} : {}),
-  }));
+  const voSpec = beats.map((b, i) => {
+    const bp = b.provider || provider;
+    return {
+      beat: b.id,
+      text: b.text,
+      voice: b.voice || (bp === 'heygen' ? '' : voice),
+      rate: b.rate || rate,
+      provider: bp,
+      ...(b.tts ? {tts: b.tts} : {}),
+      ...(b.lang ? {lang: b.lang} : {}),
+    };
+  });
   const pronFiles = [path.join(KIT_SCRIPTS, 'pronounce.json'), path.join(root, 'scripts', 'pronounce.json')].filter((f) => exists(f));
   const rulesHash = hashInputs(pronFiles.map((f) => [f, sha256File(f)]));
   const beatFp = (i) => hashInputs({...voSpec[i], rulesHash});

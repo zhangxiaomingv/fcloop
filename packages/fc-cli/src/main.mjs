@@ -107,7 +107,7 @@ const HELP = `fc / fcx — FC Pipeline v2（声明式 spec → 一条命令出�
   fc bundle  <p> [--bundleDir=<dir>]  把已出片工程打包成交付目录（不改视频；默认 <cwd>/output/<工程名>）
 
   fc assets  <p> [--force]   素材层：下载/缓存/裁图 + 许可清单（同一素材不重复下载）
-  fc voice   <p> [--force] [--provider edge|qwen|doubao]
+  fc voice   <p> [--force] [--provider edge|qwen|doubao|heygen]
                              TTS + 自动响度归一化（文本/音色/语速变化才重做）
   fc build   <p>             时间轴/字幕/转场/SFX/BGM 包络 → src/data.generated.json
   fc preview <p> [--beat a,b]  渲染代表帧 + 拼图 → out/preview/sheet.jpg

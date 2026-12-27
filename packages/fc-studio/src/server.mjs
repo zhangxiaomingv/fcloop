@@ -10,7 +10,7 @@ export const DEFAULT_HOST = '127.0.0.1';
 export const DEFAULT_PORT = 8790;
 
 const BOOL_FLAGS = ['force', 'allowSimilar', 'allowKitMismatch', 'resume', 'noDeliver', 'frames', 'strict'];
-const PROVIDERS = ['edge', 'qwen', 'doubao'];
+const PROVIDERS = ['edge', 'qwen', 'doubao', 'heygen'];
 
 /** 校验 POST /run 的 flags（白名单 + 类型）；返回 {flags, error} */
 export function validateRunFlags(input) {
