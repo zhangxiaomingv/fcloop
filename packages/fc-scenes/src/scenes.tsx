@@ -2,6 +2,7 @@ import React from 'react';
 import {AbsoluteFill, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig, Video} from 'remotion';
 import {THEME as T} from './themes/active';
 import {makeUI, pop, popS, slam} from './ui';
+import {FCLoopStageContent} from './fcloop/stages';
 
 const {C, FONT, TITLE_FONT, MONO} = T;
 const ui = makeUI(T);
@@ -576,6 +577,19 @@ const SaveCard: SceneFC = ({p, D}) => {
 };
 
 /* ============================ 注册表 ============================ */
+/** FCLoop 场景：完整三段式版式由 FcVideo 路由到 FCLoopVideo；此处提供卡片流兜底（只画内容舞台） */
+const FCLoop: SceneFC = ({b, caps, D, p}) => {
+  const f = useCurrentFrame();
+  const fps = D?.fps || 30;
+  const dur = Math.max(1, Math.round(((b.end - b.start) || 1) * fps));
+  const spec = p?.stage || {type: 'points', items: []};
+  return (
+    <div style={{width: '100%', height: '100%', padding: 40, boxSizing: 'border-box', fontFamily: '"Noto Sans CJK SC", sans-serif'}}>
+      <FCLoopStageContent spec={spec} b={b} caps={caps} f={f} dur={dur} fps={fps} w={972} h={860} />
+    </div>
+  );
+};
+
 export const SCENE_REGISTRY: Record<string, SceneFC> = {
   HookText,
   PointsImage,
@@ -588,4 +602,5 @@ export const SCENE_REGISTRY: Record<string, SceneFC> = {
   Chapter,
   Broll,
   SaveCard,
+  FCLoop,
 };

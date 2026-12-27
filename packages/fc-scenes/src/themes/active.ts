@@ -4,8 +4,9 @@ import * as dark from './dark';
 import * as paper from './paper';
 import * as violet from './violet';
 import * as gold from './gold';
+import * as fcloop from './fcloop';
 
-export const THEME_MAP: Record<string, any> = {dark, paper, violet, gold};
+export const THEME_MAP: Record<string, any> = {dark, paper, violet, gold, fcloop};
 export const THEME_NAMES = Object.keys(THEME_MAP);
 
 function copyInto(dst: any, src: any) {

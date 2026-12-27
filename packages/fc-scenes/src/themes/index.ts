@@ -3,8 +3,9 @@ import * as dark from './dark';
 import * as paper from './paper';
 import * as violet from './violet';
 import * as gold from './gold';
+import * as fcloop from './fcloop';
 
-export const THEMES: Record<string, any> = {dark, paper, violet, gold};
+export const THEMES: Record<string, any> = {dark, paper, violet, gold, fcloop};
 export const THEME_NAMES = Object.keys(THEMES);
 
 export function getTheme(name?: string): any {

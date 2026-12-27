@@ -6,6 +6,7 @@ import {SCENE_REGISTRY} from './scenes';
 import {H_SCENE_REGISTRY, HBackground, HTopBar, HCaptions, HCamera} from './scenes-h';
 import {DocReel} from './DocReel';
 import {Compositor} from './Compositor';
+import {FCLoopVideo} from './fcloop/FCLoopVideo';
 
 const {C, FONT, TITLE_FONT, MONO} = T;
 const ui = makeUI(T);
@@ -384,6 +385,10 @@ const BeatShell: React.FC<{dur: number; fadeOut: boolean; first: boolean; childr
 
 /* ============================ 主合成入口：meta.docreel.shots 存在 → 文档流 DocReel；否则卡片流 FcCard ============================ */
 export const FcVideo: React.FC<{data?: any}> = ({data}) => {
+  // fcloop 视觉系统：meta.theme === 'fcloop' 或使用 FCLoop 场景（竖屏）→ 三段式 FCLoopVideo
+  const isFCLoop = data?.meta?.theme === 'fcloop' || (Array.isArray(data?.beats) && data.beats.some((b: any) => b && b.scene === 'FCLoop'));
+  const isWide = (data?.width || 1080) > (data?.height || 1920);
+  if (isFCLoop && !isWide) return <FCLoopVideo data={data} />;
   // Pipeline v3：specVersion 3 / 任一 beat 带 visual → 组件化 Compositor
   const isV3 = data?.specVersion === 3 || data?.v3 === true || (Array.isArray(data?.beats) && data.beats.some((b: any) => b && b.visual));
   if (isV3) return <Compositor data={data} />;

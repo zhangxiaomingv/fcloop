@@ -1,7 +1,7 @@
 {
   "registryVersion": 1,
   "specVersion": 3,
-  "themes": ["dark", "paper", "violet", "gold"],
+  "themes": ["dark", "paper", "violet", "gold", "fcloop"],
   "transitions": ["none", "fade", "push-left", "push-right", "push-up", "zoom", "whip", "wipe"],
   "layouts": {
     "presets": {

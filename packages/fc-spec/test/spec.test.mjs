@@ -27,9 +27,9 @@ function tmpProject(specRaw, cfg = {}) {
 test('元数据与场景表一致', () => {
   assert.equal(SPEC_VERSION, 2);
   assert.equal(ARTIFACT_VERSION, 1);
-  assert.equal(SCENE_NAMES.length, 26);
+  assert.equal(SCENE_NAMES.length, 27);
   assert.equal(VERTICAL_SCENES.length + HORIZONTAL_SCENES.length, SCENE_NAMES.length);
-  assert.deepEqual(THEME_NAMES, ['dark', 'paper', 'violet', 'gold']);
+  assert.deepEqual(THEME_NAMES, ['dark', 'paper', 'violet', 'gold', 'fcloop']);
   assert.ok(TRANSITION_NAMES.includes('fade'));
   assert.ok(Array.isArray(DEFAULT_TRANSITIONS) && DEFAULT_TRANSITIONS.includes('fade'));
   for (const n of SCENE_NAMES) assert.ok(SCENE_BY_NAME[n], `缺场景 ${n}`);

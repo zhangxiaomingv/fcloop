@@ -12,6 +12,10 @@ export const FcCover: React.FC<{data?: any}> = ({data}) => {
   const brandName = brand.name === undefined ? 'fcloop' : brand.name;
   const lines: any[] = cover.lines?.length ? cover.lines : [{text: cover.title || meta.title || '标题', size: 150}];
   const isH = (data?.width || 1080) > (data?.height || 1920);
+  // fcloop：关键词用橙色块强调即可，不再叠加斜线（保持干净）
+  const isFcloop = meta.theme === 'fcloop';
+  // 2026-12-27：fcloop 封面不放 FC logo 图，只留字标；meta.brand.showLogo 可覆盖
+  const showLogo = brand.showLogo === undefined ? !isFcloop : brand.showLogo !== false;
   const pad = isH ? '118px 140px' : '275px 90px 275px';
   return (
     <AbsoluteFill style={{background: C.bg, fontFamily: FONT, color: C.ink, overflow: 'hidden'}}>
@@ -20,7 +24,7 @@ export const FcCover: React.FC<{data?: any}> = ({data}) => {
         <div style={{display: 'flex', alignItems: 'center', gap: 20}}>
           {brandName !== '' && (
             <>
-              <img src={staticFile('fc-mark.png')} style={{width: 72, height: 72, borderRadius: 18, display: 'block'}} />
+              {showLogo && <img src={staticFile('fc-mark.png')} style={{width: 72, height: 72, borderRadius: 18, display: 'block'}} />}
               <span style={{fontFamily: TITLE_FONT, fontWeight: 900, fontSize: 50, color: C.ink, letterSpacing: '.01em'}}>{brandName}</span>
             </>
           )}
@@ -77,7 +81,7 @@ export const FcCover: React.FC<{data?: any}> = ({data}) => {
                     {text.split(hl)[0]}
                     <span style={{display: 'inline-block', background: C.yellow, color: C.onAccent, padding: '0 .05em', borderRadius: 18, lineHeight: 1.08}}>{hl}</span>
                     {text.split(hl).slice(1).join(hl)}
-                    {isLast && (
+                    {isLast && !isFcloop && (
                       <span style={{position: 'absolute', left: '-3%', right: '-4%', top: '76%', height: 14, background: C.red, borderRadius: 8, transform: 'rotate(-2deg)', boxShadow: `0 0 24px ${C.glowShadow}`}} />
                     )}
                   </>
