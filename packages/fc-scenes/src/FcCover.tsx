@@ -9,7 +9,7 @@ export const FcCover: React.FC<{data?: any}> = ({data}) => {
   const {C, FONT, TITLE_FONT} = getTheme(meta.theme);
   const cover = meta.cover || {};
   const brand = meta.brand || {};
-  const brandName = brand.name === undefined ? 'FC引擎' : brand.name;
+  const brandName = brand.name === undefined ? 'fcloop' : brand.name;
   const lines: any[] = cover.lines?.length ? cover.lines : [{text: cover.title || meta.title || '标题', size: 150}];
   const isH = (data?.width || 1080) > (data?.height || 1920);
   const pad = isH ? '118px 140px' : '275px 90px 275px';

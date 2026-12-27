@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// FC Pipeline v2 统一入口（薄 CLI 层）：fc <cmd> <project> [--flags] [--json]
+// fcloop / fc Pipeline v2 统一入口（薄 CLI 层）：fc <cmd> <project> [--flags] [--json]
 // 所有业务逻辑在 fc-core / fc-spec / fc-templates；本文件只做参数解析、打印与退出码。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -58,12 +58,12 @@ import {
 import {specValidate, specMigrate, specSchema} from '../../fc-spec/src/commands.mjs';
 import {listTemplates, getTemplate} from '../../fc-templates/src/index.mjs';
 
-const HELP = `fc / fcx — FC Pipeline v2（声明式 spec → 一条命令出成片）
+const HELP = `fc / fcx — fcloop 自媒体内容生产系统（fc 引擎 · Pipeline v2，声明式 spec → 一条命令出成片）
 （bash 内建命令 fc 会抢占同名命令，交互里请用 fcx 或 ~/fc-kit/bin/fc.mjs；脚本里用绝对路径）
 
 用法: fcx <command> <project-dir> [flags]    全局加 --json 输出机器可读结果（日志走 stderr）
 
-  生产主版本：fc-kit ${versionInfo().version} · spec v${versionInfo().specVersion}（版本/commit/依赖锁定见 fc version）
+  生产主版本：fcloop ${versionInfo().version} · spec v${versionInfo().specVersion}（版本/commit/依赖锁定见 fc version）
 
   fc new <dir> [--template <id>] [--name 标题] [--slug fc-demo] [--modules <node_modules>]
                              新建工程脚手架（fc-templates/skeleton，自动固定 kit 版本）

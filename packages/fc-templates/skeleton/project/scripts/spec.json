@@ -3,10 +3,10 @@
   "meta": {
     "title": "新作品",
     "slug": "fc-demo",
-    "deliverName": "FC引擎_新作品",
+    "deliverName": "fcloop_新作品",
     "category": "观点",
-    "tag": "FC引擎",
-    "brand": {"name": "FC引擎", "tagline": "自动化内容生产引擎", "footer": "抖音搜索「FC引擎」· 看更多"},
+    "tag": "fcloop",
+    "brand": {"name": "fcloop", "tagline": "自媒体内容生产系统", "footer": "抖音搜索「fcloop」· 看更多"},
     "voice": "zh-CN-YunjianNeural",
     "rate": "+12%",
     "disclosure": {"marketing": true, "ai": false},
@@ -17,10 +17,10 @@
         {"text": "一条 spec 出片", "hl": "一条 spec", "size": 118}
       ],
       "footerA": "写下你的想法 ——",
-      "footerB": "剩下的交给 FC 引擎",
-      "footerSub": "抖音搜索「FC引擎」"
+      "footerB": "剩下的交给 fcloop",
+      "footerSub": "抖音搜索「fcloop」"
     },
-    "deliver": {"dir": "~/桌面/video", "file": "FC引擎_新作品_竖屏.mp4", "cover": "FC引擎_新作品_竖屏_封面.png"}
+    "deliver": {"dir": "~/桌面/video", "file": "fcloop_新作品_竖屏.mp4", "cover": "fcloop_新作品_竖屏_封面.png"}
   },
   "timing": {"fps": 30, "width": 1080, "height": 1920, "lead": 0.3, "gap": 0.12, "tail": 1.2, "maxUnits": 11, "maxChars": 13, "maxLines": 2, "holdMax": 3.6, "trFrames": 8},
   "captions": {"emphasis": ["三件事", "一句话"], "maxChars": 13, "maxLines": 2},
@@ -65,7 +65,7 @@
         "pill": "新人起步",
         "title": "关注我",
         "lines": [{"t": "用一句话，生成一条完整视频", "hl": "一句话", "kw": "一句话"}],
-        "button": "抖音搜索「FC引擎」",
+        "button": "抖音搜索「fcloop」",
         "flash": true
       }
     }

@@ -11,13 +11,13 @@
     "meta": {
       "title": "横屏知识解说",
       "slug": "fc-h-deck",
-      "deliverName": "FC引擎_横屏知识解说",
+      "deliverName": "fcloop_横屏知识解说",
       "category": "观点",
       "tag": "16:9 验收样片",
       "brand": {
-        "name": "FC引擎",
-        "tagline": "自动化内容生产引擎",
-        "footer": "FC引擎 · 验收样片"
+        "name": "fcloop",
+        "tagline": "自媒体内容生产系统",
+        "footer": "fcloop · 验收样片"
       },
       "voice": "zh-CN-YunxiNeural",
       "rate": "+15%",
@@ -41,7 +41,7 @@
         ],
         "footerA": "横屏验收样片 ——",
         "footerB": "声明式 spec · 可重复构建",
-        "footerSub": "FC引擎 · 16:9 验收"
+        "footerSub": "fcloop · 16:9 验收"
       },
       "deliver": {
         "dir": "out/deliver",
@@ -95,7 +95,7 @@
         "text": "一句需求，怎么变成一条成片？答案是：先写清楚 spec，再让流水线执行。",
         "props": {
           "index": "01",
-          "tag": "FC引擎 · 横屏验收",
+          "tag": "fcloop · 横屏验收",
           "lines": [
             {
               "text": "一句需求",
@@ -156,7 +156,7 @@
               "hl": "一样"
             }
           ],
-          "by": "FC 引擎 · 可重复构建"
+          "by": "fcloop · 可重复构建"
         }
       },
       {
@@ -208,7 +208,7 @@
             }
           ],
           "highlight": 3,
-          "source": "验收样例 · FC引擎（非真实统计）",
+          "source": "验收样例 · fcloop（非真实统计）",
           "date": "2026-12-25",
           "note": "验收演示数据，仅演示图表样式"
         }
@@ -216,7 +216,7 @@
       {
         "id": "cta",
         "scene": "HCta",
-        "text": "把规范写进 spec，把质量交给流水线。关注 FC引擎，看更多可复现的出片案例。",
+        "text": "把规范写进 spec，把质量交给流水线。关注 fcloop，看更多可复现的出片案例。",
         "props": {
           "kicker": "最后一句",
           "lines": [
@@ -230,7 +230,7 @@
               "size": 118
             }
           ],
-          "button": "关注 FC引擎",
+          "button": "关注 fcloop",
           "sub": "横屏知识解说 · 验收样片"
         }
       }

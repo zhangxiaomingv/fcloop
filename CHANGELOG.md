@@ -1,0 +1,41 @@
+# 更新日志（Changelog）
+
+本项目对外品牌为 **fcloop**（fcloop 自媒体内容生产系统），内部命令与包名沿用 `fc` / `fc-*`。版本号对应 `fc-kit.json` 的 `version`（当前 2.3.0）与 `package.json`。
+
+## 未发布（品牌升级 · 2026-12-27）
+
+- 品牌统一：`package.json` 包名改为 `fcloop`，描述与 `homepage`（https://fcloop.com）更新；用户可见文案中的旧品牌字样替换为 **fcloop** / **自媒体内容生产系统**（demo 默认 spec、模板、骨架、场景封面/横屏场景/DocReel、CLI 帮助与测试断言）。
+- 文档：新增 `README.md`（产品页结构）、`CONTRIBUTING.md`、`CHANGELOG.md` 与 `docs/assets/`（logo、演示 GIF、截图、封面、社交预览图）。
+- 保持内部 `fc` 命令、`fc-*` 包名、spec 字段与目录结构不变，保证既有工程兼容。
+
+## [2.3.0] — 2026-12-26
+
+- **fc-kit v2.3.0**：文档流正式版 DocReel（`meta.docreel` 数据驱动）与 `vertical-doc` 模板。
+- 文章直出链路默认走 `vertical-doc` 生成 `meta.docreel.shots`；默认 `brand` 置空，可隐藏品牌。
+- `vertical-doc` 模板去掉营销品牌字样，`DocReel` 支持 `brand` 置空隐藏品牌。
+- 文章分镜强制口播/引用逐字摘自原文，防止改写原文与数字。
+- 基线改进：DocReel 章节/折行/终端表现与长句字号自适应。
+
+## [2.2.0] — 2026-12-26
+
+- **fc-kit v2.2.0**：文章→分镜→出片→交付包一条命令（`fc create`）；`fc direct` 接入 Pipeline v3 草稿。
+- 新增横屏场景（`horizontal-deck`、`H*` 场景）与竖屏新模板 `vertical-paper`、`vertical-opinion`。
+- 新增选题库（`fc topic`）、发布后指标（`fc metrics`）与语义层/合规模板。
+
+## [2.1.0] — 2026-12-25
+
+- **fc-kit v2.1.0**：拆分为 8 个包：`fc-spec` / `fc-scenes` / `fc-templates` / `fc-assets` / `fc-core` / `fc-cli` / `fc-brain` / `fc-studio`。
+- 统一 CLI 入口 `fc` / `fcx`；修复 `artifact v1 captions[].beat` 为 beat id 字符串、`brand.name` 显式为空时隐藏 logo/名称。
+
+## [2.0.0] — 2026-12-25
+
+- **fc-kit v2.0.0**：唯一生产主版本。spec v2 声明式分镜、版本/依赖锁定（`deps.lock.json`）、阶段状态与指纹（可续跑/零重做）、批量隔离（`fc batch`）。
+- Pipeline 阶段：assets → voice → build → preview → render → post → qc；`fc accept` 与 `fc selftest` 验收工具。
+
+## Pipeline v3（2026-12-27，当前随 2.3.0 主线迭代）
+
+- `fa0a9a0` Pipeline v3 MVP：组件化分镜（registry / Compositor）、LLM 内容分析 + 导演、素材声明与降级、QC/CLI 支持。
+- `7403441` 修复 Compositor 末 beat 延续到 totalSec，修复尾部停留帧仅剩背景。
+- `6a2d3c8` Phase 3 素材执行器：`screenshot`（Chrome headless）、`icon`（Lucide）、`ai_image`、`ai_video`（`kenburns` / `minimax` / `heygen`）；新增 `chart.line` / `chart.pie` / `anim.*` 组件与素材追溯强制 QC。
+- `3fca72e` icon 栅格化时把 `currentColor` 替换为 `tone` 色；Chrome 截图支持透明底。
+- `c44bacc` HeyGen 接入：`ai_video` 的 `heygen` provider（数字人无声 B-roll，建片→轮询→下载→静音裁切，按秒估算成本，不落 `video_page_url`）+ TTS `heygen` provider（`/v3/voices/speech`，词级时间轴）。

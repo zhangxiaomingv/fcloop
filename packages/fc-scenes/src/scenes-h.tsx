@@ -119,7 +119,7 @@ export const HTopBar: React.FC<{meta: any; beats?: any[]}> = ({meta, beats}) => 
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const brand = meta.brand || {};
-  const brandName = brand.name === undefined ? 'FC引擎' : brand.name;
+  const brandName = brand.name === undefined ? 'fcloop' : brand.name;
   const d = meta.disclosure || {};
   const labels = [d.marketing && '含营销信息', d.ai && 'AI 生成'].filter(Boolean) as string[];
   if (T.kind === 'paper') {

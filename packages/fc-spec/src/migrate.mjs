@@ -42,7 +42,7 @@ export function migrateSpecData(raw, {to = SPEC_VERSION} = {}) {
 
   // 旧 v1 字段兼容：theme 缺失/未知时回落 dark（materializeSpec 默认值已兜底）
   const spec = materializeSpec(obj);
-  if (spec.meta && typeof spec.meta.deliverName !== 'string') spec.meta.deliverName = `FC引擎_${spec.meta.title}`;
+  if (spec.meta && typeof spec.meta.deliverName !== 'string') spec.meta.deliverName = `fcloop_${spec.meta.title}`;
   const errs = validateSpec(spec);
   if (errs.length) throw new Error('迁移后 spec 校验失败:\n  - ' + errs.join('\n  - '));
   return {spec: stripInternal(spec), report: {fromVersion, toVersion: SPEC_VERSION, changes}};

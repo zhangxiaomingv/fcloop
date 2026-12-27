@@ -116,7 +116,7 @@ export async function newProject(args, flags = {}) {
     if (spec.specVersion === undefined) spec.specVersion = SPEC_VERSION;
     if (flags.name) {
       spec.meta.title = flags.name;
-      spec.meta.deliverName = `FC引擎_${flags.name}`;
+      spec.meta.deliverName = `fcloop_${flags.name}`;
     }
     if (flags.slug) {
       spec.meta.slug = flags.slug;

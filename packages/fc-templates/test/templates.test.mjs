@@ -21,7 +21,7 @@ test('listTemplates 返回 4 个数据模板且都可实例化为合法 spec', (
     const spec = applyTemplate(tpl, {name: `测试 ${meta.id}`, slug: `test-${meta.id}`});
     assert.equal(spec.meta.title, `测试 ${meta.id}`);
     assert.equal(spec.meta.slug, `test-${meta.id}`);
-    assert.equal(spec.meta.deliverName, `FC引擎_测试 ${meta.id}`);
+    assert.equal(spec.meta.deliverName, `fcloop_测试 ${meta.id}`);
     assert.deepEqual(validateSpec(materializeSpec(spec)), []);
     assert.ok(spec.beats.length >= 3);
     if (meta.orientation === 'horizontal') {

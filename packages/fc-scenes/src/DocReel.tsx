@@ -208,8 +208,8 @@ export const Bg: React.FC = () => {
 export const TopBar: React.FC<{meta: any}> = ({meta}) => {
   const frame = useCurrentFrame();
   const brand = meta?.brand || {};
-  // brand.name 显式为空串时不显示品牌（undefined 才回落 FC引擎）
-  const brandName = brand.name === undefined ? 'FC引擎' : brand.name;
+  // brand.name 显式为空串时不显示品牌（undefined 才回落 fcloop）
+  const brandName = brand.name === undefined ? 'fcloop' : brand.name;
   const d = meta?.disclosure || {};
   const labels: string[] = [];
   if (d.marketing) labels.push('含营销信息');
@@ -1515,7 +1515,7 @@ const ShotDocSave: React.FC<ShotProps> = ({p, t, R}) => {
   const filesAt = R(p.filesAt);
   const files: any[] = p.files || [];
   // brand 显式传 null/false 或 name 为空串时不显示品牌行
-  const brandRaw = p.brand === undefined ? {name: 'FC引擎', tagline: '· 自动化内容生产引擎'} : p.brand;
+  const brandRaw = p.brand === undefined ? {name: 'fcloop', tagline: '· 自媒体内容生产系统'} : p.brand;
   const brand = brandRaw && brandRaw.name === '' ? null : brandRaw;
   return (
     <AbsoluteFill>

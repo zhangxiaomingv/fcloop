@@ -66,7 +66,7 @@ export const DisclosureBadge: React.FC<{meta: any; style?: React.CSSProperties; 
 /* ============================ 顶部 / 底部品牌条 ============================ */
 const TopBar: React.FC<{meta: any}> = ({meta}) => {
   const brand = meta.brand || {};
-  const brandName = brand.name === undefined ? 'FC引擎' : brand.name;
+  const brandName = brand.name === undefined ? 'fcloop' : brand.name;
   const red = meta.category || '观点';
   const mono = meta.tag || '';
   return (

@@ -71,7 +71,7 @@ export function applyTemplate(tpl, {name, slug} = {}) {
   const spec = JSON.parse(JSON.stringify(tpl.spec));
   if (name) {
     spec.meta.title = name;
-    spec.meta.deliverName = `FC引擎_${name}`;
+    spec.meta.deliverName = `fcloop_${name}`;
     if (spec.meta.cover) spec.meta.cover.title = name;
   }
   if (slug) spec.meta.slug = slug;

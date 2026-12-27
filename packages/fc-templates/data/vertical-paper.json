@@ -11,13 +11,13 @@
     "meta": {
       "title": "纸感观点短片",
       "slug": "fc-paper",
-      "deliverName": "FC引擎_纸感观点短片",
+      "deliverName": "fcloop_纸感观点短片",
       "category": "观点",
       "tag": "观点",
       "brand": {
-        "name": "FC引擎",
-        "tagline": "自动化内容生产引擎",
-        "footer": "抖音搜索「FC引擎」· 看更多"
+        "name": "fcloop",
+        "tagline": "自媒体内容生产系统",
+        "footer": "抖音搜索「fcloop」· 看更多"
       },
       "voice": "zh-CN-YunjianNeural",
       "rate": "+12%",
@@ -39,13 +39,13 @@
           }
         ],
         "footerA": "写下你的想法 ——",
-        "footerB": "剩下的交给 FC 引擎",
-        "footerSub": "抖音搜索「FC引擎」"
+        "footerB": "剩下的交给 fcloop",
+        "footerSub": "抖音搜索「fcloop」"
       },
       "deliver": {
         "dir": "~/桌面/video",
-        "file": "FC引擎_新作品_竖屏.mp4",
-        "cover": "FC引擎_新作品_竖屏_封面.png"
+        "file": "fcloop_新作品_竖屏.mp4",
+        "cover": "fcloop_新作品_竖屏_封面.png"
       },
       "theme": "paper"
     },
@@ -153,7 +153,7 @@
               "kw": "一句话"
             }
           ],
-          "button": "抖音搜索「FC引擎」",
+          "button": "抖音搜索「fcloop」",
           "flash": true
         }
       }

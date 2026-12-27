@@ -75,11 +75,11 @@ test('index.ts 导出 FcVideo/FcCover/注册表，package.json 入口指向 src/
   }
 });
 
-test('brand.name 显式为空时隐藏 logo 与名称；未定义才回落 FC引擎', () => {
+test('brand.name 显式为空时隐藏 logo 与名称；未定义才回落 fcloop', () => {
   for (const f of ['FcVideo.tsx', 'FcCover.tsx', 'scenes-h.tsx']) {
     const code = src(f);
-    assert.ok(code.includes("brand.name === undefined ? 'FC引擎' : brand.name"), `${f} 缺 brandName 回落逻辑`);
+    assert.ok(code.includes("brand.name === undefined ? 'fcloop' : brand.name"), `${f} 缺 brandName 回落逻辑`);
     assert.ok(code.includes("brandName !== ''"), `${f} 缺无品牌隐藏分支`);
-    assert.ok(!/brand\.name \|\| 'FC引擎'/.test(code), `${f} 仍有空串回落 FC引擎`);
+    assert.ok(!/brand\.name \|\| 'fcloop'/.test(code), `${f} 仍有空串回落 fcloop`);
   }
 });

@@ -927,7 +927,7 @@ export function briefToSpec(brief, {orientation, template} = {}) {
   const brandIn = brief.brand && typeof brief.brand === 'object' ? brief.brand : {};
   const base = defaultSpec();
   const mergedBrand = {...base.meta.brand, ...brandIn};
-  // brand.name 为空时不继承 defaultSpec 里的 FC引擎 默认品牌
+  // brand.name 为空时不继承 defaultSpec 里的 fcloop 默认品牌
   const brand = String(mergedBrand.name || '').trim() ? mergedBrand : {name: '', tagline: brandIn.tagline || '', footer: brandIn.footer || ''};
   const theme = brief.theme || conf.theme;
   const deliverName = brief.deliverName || title;
@@ -953,7 +953,7 @@ export function briefToSpec(brief, {orientation, template} = {}) {
       ...base.meta.cover,
       title: searchTitle,
       lines: coverLines,
-      // 没填品牌时不要继承 defaultSpec 里的「抖音搜索「FC引擎」」落款
+      // 没填品牌时不要继承 defaultSpec 里的「抖音搜索「fcloop」」落款
       ...(String(brand.name || '').trim() ? {} : {footerSub: ''}),
       ...(brief.cover || {}),
     },
