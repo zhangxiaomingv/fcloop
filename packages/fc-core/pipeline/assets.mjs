@@ -368,6 +368,7 @@ function runChromeShot(target, {width, height, outPng, wait = 4000, proxy = ''})
     const args = [
       '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--hide-scrollbars',
       '--no-first-run', '--disable-extensions', '--disable-background-networking',
+      '--default-background-color=00000000',
       `--user-data-dir=${ud}`, `--window-size=${width},${height}`, `--virtual-time-budget=${wait}`,
       `--screenshot=${outPng}`,
       ...(proxy ? [`--proxy-server=${proxy}`] : []),
@@ -501,7 +502,7 @@ async function execOne(ref, cacheBase, spec, force, logLines, root) {
     const toneName = ref.tone || 'cyan';
     const color = ref.color || TONE_HEX[toneName] || TONE_HEX.cyan;
     const bg = ref.bg === 'none' ? 'transparent' : ref.bg || '#161B24';
-    const fp = hashInputs({exec, name, color, bg});
+    const fp = hashInputs({exec, name, color, bg, v: 2});
     const meta = force ? null : readJson(metaFile, null);
     const file = cacheBase + '.png';
     if (meta && meta._fp === fp && exists(file)) return {src: file, info: meta.info};
@@ -524,7 +525,7 @@ async function execOne(ref, cacheBase, spec, force, logLines, root) {
     ensureDir(path.dirname(htmlFile));
     fs.writeFileSync(
       htmlFile,
-      `<!doctype html><html><body style="margin:0;width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center;background:${bg}"><svg xmlns="http://www.w3.org/2000/svg" width="384" height="384" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg></body></html>`,
+      `<!doctype html><html><body style="margin:0;width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center;background:${bg};color:${color}"><svg xmlns="http://www.w3.org/2000/svg" style="color:${color}" width="384" height="384" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body.replaceAll('currentColor', color)}</svg></body></html>`,
     );
     const tmp = `${cacheBase}.part-${process.pid}.png`;
     try {
