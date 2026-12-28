@@ -20,7 +20,7 @@
       "media": {"x": 0.02, "y": 0.05, "w": 0.96, "h": 0.9, "align": "center", "anchor": "center"}
     },
     "areas": {
-      "vertical": {"canvas": {"w": 1080, "h": 1920}, "main": {"x": 54, "y": 230, "w": 972, "h": 1240}},
+      "vertical": {"canvas": {"w": 1080, "h": 1920}, "main": {"x": 54, "y": 230, "w": 972, "h": 966}},
       "horizontal": {"canvas": {"w": 1920, "h": 1080}, "main": {"x": 110, "y": 90, "w": 1700, "h": 800}}
     }
   },

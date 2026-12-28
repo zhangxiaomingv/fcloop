@@ -22,7 +22,7 @@
 - 使用内联 style；所有尺寸随 `box.w` / `box.h` 缩放；文字不溢出，中文字符宽度按字号估算；不硬编码品牌 logo 或外链图片。
 - 第 0 帧和最后一帧都有确定画面；入场动画用秒作时间轴，例如 `interpolate(t, [0, Math.min(dur, 0.6)], [0, 1], {extrapolateLeft:'clamp', extrapolateRight:'clamp'})`（0.6 秒内淡入）；spring 的 frame 也用秒换算，例如 `spring({frame: Math.max(0, t - 0.2) * fps, fps})`。
 - 渲染时组件根节点 `width: '100%', height: '100%'`，不要自己定位到屏幕外；外层引擎会处理安全区与容器。
-- 如果提供 `box` 可能缺省，用安全值（竖屏例如 `const bw = box?.w || 972; const bh = box?.h || 1240;`）；尺寸按 box 比例缩放，字号不要小于 14。
+- 如果提供 `box` 可能缺省，用安全值（竖屏例如 `const bw = box?.w || 972; const bh = box?.h || 966;`）；尺寸按 box 比例缩放，字号不要小于 14。
 - 颜色可用视觉色板里的颜色或与之协调的深浅色；根容器 background 可透明或主题底色，避免把画面挡成纯色。
 - props 必须全部从 `p` 读取，并为每个 props 提供稳定兜底，不能假设字段一定存在。
 - 不要引用未在 propsSchema 声明且 additionalProperties:false 之外的字段。

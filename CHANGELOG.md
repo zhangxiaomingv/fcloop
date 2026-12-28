@@ -2,6 +2,12 @@
 
 本项目对外品牌为 **fcloop**（fcloop 自媒体内容生产系统），内部命令与包名沿用 `fc` / `fc-*`。版本号对应 `fc-kit.json` 的 `version`（当前 2.4.0）与 `package.json`。
 
+## [2.4.1] — 2026-12-28
+
+- **竖屏手机界面适配**：`LAYOUT_AREAS.vertical.main` 由 `{x:54,y:230,w:972,h:1240}` 改为 `{x:54,y:230,w:972,h:966}`（y 230–1196），与 fcloop 手机安全区对齐；`registry.json`、知识库与提示词同步。
+- 竖屏常驻 UI 重排：字幕移入 1196–1432 字幕带（bottom 488，左右留白 54 / 132，避开抖音右侧互动按钮列）；进度条收进字幕带底部（bottom 488，左右 54 / 132）；底部渐变改为 1196→1432；落款（brand.footer）由底部移到顶行右侧。横屏版式不变。
+- 顶部不再默认显示 FC logo 与「含营销信息 / AI 生成」角标（`meta.brand.showLogo` / `meta.brand.showDisclosure` 显式置 true 才显示），符合 fcloop 视觉基准。
+
 ## [2.4.0] — 2026-12-28
 
 - **FC AI Director · spec v4**：新增 `fc produce <article.md|-> <project>`。内容分析 → 五域知识库导演（创意方向 / 叙事 / 视觉语言 / 运镜 / 质量控制）→ spec v4 确定性校验与编译 → Remotion 工程师 LLM 生成 `gen.*` 动态组件 → 静态扫描 / esbuild 编译 / still 探针 / 自动降级 → `fc run` 出片。

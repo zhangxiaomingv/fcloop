@@ -27,8 +27,10 @@ export const LAYOUT_PRESETS: Record<string, any> = {
   lower: {x: 0, y: 0.4, w: 1, h: 0.6, align: 'center', anchor: 'center'},
   media: {x: 0.02, y: 0.05, w: 0.96, h: 0.9, align: 'center', anchor: 'center'},
 };
+// 竖屏手机端安全区（与 fcloop/theme.config.ts 一致）：顶部 0–358 平台头图区，内容区 230–1196，
+// 字幕带 1196–1432，底部 1432–1920（488px）留给抖音/视频号底部 UI；右侧互动按钮列留 132px。
 export const LAYOUT_AREAS: Record<string, any> = {
-  vertical: {canvas: {w: 1080, h: 1920}, main: {x: 54, y: 230, w: 972, h: 1240}},
+  vertical: {canvas: {w: 1080, h: 1920}, main: {x: 54, y: 230, w: 972, h: 966}},
   horizontal: {canvas: {w: 1920, h: 1080}, main: {x: 110, y: 90, w: 1700, h: 800}},
 };
 export const LEGACY_PREFIX = 'legacy.';

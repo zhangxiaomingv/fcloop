@@ -205,15 +205,40 @@ export const Bg: React.FC = () => {
   );
 };
 
+/* 竖屏手机端安全区（与 fcloop/theme.config.ts 一致）：
+   顶部 0–358 平台头图区；内容区 230–1196；字幕带 1196–1432；底部 1432–1920（488px）留给抖音/视频号底部 UI；
+   右侧互动按钮列留 132px，正文右边界 ≤ x 948。横屏保持原版式。 */
+const VSAFE = {
+  captionBottom: 488,
+  captionPadLeft: 54,
+  captionPadRight: 132,
+  captionMaxWidth: 894,
+  footerTop: 124,
+  footerRight: 48,
+  progressBottom: 488,
+  fadeHeight: 724, // 1196 → 1920
+};
+const useVertical = () => {
+  const {width, height} = useVideoConfig();
+  return height > width;
+};
+
 export const TopBar: React.FC<{meta: any}> = ({meta}) => {
   const frame = useCurrentFrame();
   const brand = meta?.brand || {};
   // brand.name 显式为空串时不显示品牌（undefined 才回落 fcloop）
   const brandName = brand.name === undefined ? 'fcloop' : brand.name;
+  // 2026-12-27 起：视频不放 FC logo（只留字标），也不出「含营销信息 / AI 生成」角标；
+  // 需要时用 meta.brand.showLogo=true / meta.brand.showDisclosure=true 显式打开。
+  const showLogo = brand.showLogo === true;
+  const showDisclosure = brand.showDisclosure === true;
   const d = meta?.disclosure || {};
   const labels: string[] = [];
-  if (d.marketing) labels.push('含营销信息');
-  if (d.ai) labels.push('AI 生成');
+  if (showDisclosure) {
+    if (d.marketing) labels.push('含营销信息');
+    if (d.ai) labels.push('AI 生成');
+  }
+  if (!brandName && !labels.length) return null;
   const blink = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(frame / 7));
   return (
     <div
@@ -230,7 +255,7 @@ export const TopBar: React.FC<{meta: any}> = ({meta}) => {
     >
       {brandName ? (
         <div style={{display: 'flex', alignItems: 'center', gap: 18}}>
-          <Img src={staticFile('fc-mark.png')} style={{width: 56, height: 56, borderRadius: 15, display: 'block'}} />
+          {showLogo ? <Img src={staticFile('fc-mark.png')} style={{width: 56, height: 56, borderRadius: 15, display: 'block'}} /> : null}
           <div style={{display: 'flex', alignItems: 'baseline', gap: 14}}>
             <span style={{fontFamily: FONT, fontWeight: 900, fontSize: 34, color: C.ink, letterSpacing: 1}}>
               {brandName}
@@ -239,7 +264,7 @@ export const TopBar: React.FC<{meta: any}> = ({meta}) => {
           </div>
         </div>
       ) : null}
-      <div style={{display: 'flex', alignItems: 'center', gap: 12}}>
+      <div style={{display: 'flex', alignItems: 'center', gap: 12, marginLeft: 'auto'}}>
         {labels.map((l) => (
           <span
             key={l}
@@ -310,6 +335,7 @@ export const ChapterPill: React.FC<{label: string; p: number}> = ({label, p}) =>
 export const Captions: React.FC<{data: any}> = ({data}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
+  const vertical = useVertical();
   const t = frame / fps;
   const cap = (data.captions || []).find((c: any) => t >= c.start - 0.03 && t <= c.end + 0.08);
   if (!cap) return null;
@@ -321,10 +347,10 @@ export const Captions: React.FC<{data: any}> = ({data}) => {
         position: 'absolute',
         left: 0,
         right: 0,
-        bottom: 176,
+        bottom: vertical ? VSAFE.captionBottom : 176,
         display: 'flex',
         justifyContent: 'center',
-        padding: '0 50px',
+        padding: vertical ? `0 ${VSAFE.captionPadRight}px 0 ${VSAFE.captionPadLeft}px` : '0 50px',
       }}
     >
       <div
@@ -336,7 +362,7 @@ export const Captions: React.FC<{data: any}> = ({data}) => {
           textAlign: 'center',
           color: '#fff',
           letterSpacing: 1,
-          maxWidth: 1000,
+          maxWidth: vertical ? VSAFE.captionMaxWidth : 1000,
           textShadow: '0 4px 0 #05070B, 0 0 18px rgba(0,0,0,.92), 0 0 40px rgba(0,0,0,.6)',
         }}
       >
@@ -364,21 +390,22 @@ export const Captions: React.FC<{data: any}> = ({data}) => {
 };
 
 export const Footer: React.FC<{meta: any}> = ({meta}) => {
+  const vertical = useVertical();
   const footer = meta?.brand?.footer;
   if (!footer) return null;
+  // 竖屏底部 488px 是平台 UI 安全区：落款移到顶行右侧，与章节条同行
   return (
     <div
       style={{
         position: 'absolute',
-        left: 0,
-        right: 0,
-        bottom: 44,
+        ...(vertical
+          ? {top: VSAFE.footerTop, right: VSAFE.footerRight, left: 'auto', justifyContent: 'flex-end'}
+          : {left: 0, right: 0, bottom: 44, justifyContent: 'center'}),
         display: 'flex',
-        justifyContent: 'center',
         alignItems: 'center',
         gap: 12,
         fontFamily: FONT,
-        fontSize: 27,
+        fontSize: vertical ? 24 : 27,
         fontWeight: 700,
         letterSpacing: 2,
         color: 'rgba(226,236,246,.60)',
@@ -396,27 +423,41 @@ export const Footer: React.FC<{meta: any}> = ({meta}) => {
 export const Progress: React.FC = () => {
   const frame = useCurrentFrame();
   const {durationInFrames} = useVideoConfig();
+  const vertical = useVertical();
   const p = Math.min(1, frame / Math.max(1, durationInFrames - 1));
+  // 竖屏进度条收进字幕带底部（y≈1426–1432），避开平台底部 UI 与右侧按钮列
   return (
-    <div style={{position: 'absolute', left: 0, right: 0, bottom: 0, height: 6, background: 'rgba(255,255,255,.08)'}}>
+    <div
+      style={
+        vertical
+          ? {position: 'absolute', left: VSAFE.captionPadLeft, right: VSAFE.captionPadRight, bottom: VSAFE.progressBottom, height: 6, borderRadius: 3, overflow: 'hidden', background: 'rgba(255,255,255,.08)'}
+          : {position: 'absolute', left: 0, right: 0, bottom: 0, height: 6, background: 'rgba(255,255,255,.08)'}
+      }
+    >
       <div style={{height: 6, width: `${p * 100}%`, background: GRAD}} />
     </div>
   );
 };
 
-export const BottomFade: React.FC = () => (
-  <div
-    style={{
-      position: 'absolute',
-      left: 0,
-      right: 0,
-      bottom: 0,
-      height: 640,
-      background: 'linear-gradient(180deg, rgba(7,9,13,0) 0%, rgba(7,9,13,.80) 52%, #07090D 100%)',
-      pointerEvents: 'none',
-    }}
-  />
-);
+export const BottomFade: React.FC = () => {
+  const vertical = useVertical();
+  // 竖屏：渐变从内容区底（y1196）开始，34%（y1442）起全底色，底部 488px 保持干净留白
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        height: vertical ? VSAFE.fadeHeight : 640,
+        background: vertical
+          ? 'linear-gradient(180deg, rgba(7,9,13,0) 0%, rgba(7,9,13,.88) 22%, #07090D 34%, #07090D 100%)'
+          : 'linear-gradient(180deg, rgba(7,9,13,0) 0%, rgba(7,9,13,.80) 52%, #07090D 100%)',
+        pointerEvents: 'none',
+      }}
+    />
+  );
+};
 
 /* ============================ 文档舞台与标注 ============================ */
 const DocStage: React.FC<{
