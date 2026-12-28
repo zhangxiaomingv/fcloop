@@ -434,14 +434,16 @@
       "id": "media.image",
       "category": "media",
       "orientation": ["vertical", "horizontal"],
-      "summary": "图片展示：带圆角/浏览器框的配图，配说明文字（需已解析的图片素材）",
-      "intents": ["illustration", "show"],
+      "summary": "图片展示：带圆角/浏览器框的配图，配说明文字和左上角场景标签（tag，如「真实场景」「示意图」）（需已解析的图片素材）",
+      "intents": ["illustration", "show", "proof", "scene"],
       "propsSchema": {
         "type": "object",
         "properties": {
           "asset": {"type": "string"},
           "src": {"type": "string"},
           "caption": {"type": "string", "maxLength": 70},
+          "tag": {"type": "string", "maxLength": 16},
+          "tone": {"type": "string", "enum": ["cyan", "blue", "pink", "green", "yellow", "red"]},
           "fit": {"enum": ["cover", "contain"]},
           "frame": {"enum": ["rounded", "browser", "none"]},
           "focus": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}
@@ -498,14 +500,16 @@
       "id": "media.video",
       "category": "media",
       "orientation": ["vertical", "horizontal"],
-      "summary": "视频片段：静音循环播放的本地/已解析视频素材，可叠说明",
-      "intents": ["broll", "show"],
+      "summary": "视频片段：静音循环播放的本地/已解析视频素材，可叠说明与左上角场景标签（tag）",
+      "intents": ["broll", "show", "scene"],
       "propsSchema": {
         "type": "object",
         "properties": {
           "asset": {"type": "string"},
           "src": {"type": "string"},
           "caption": {"type": "string", "maxLength": 70},
+          "tag": {"type": "string", "maxLength": 16},
+          "tone": {"type": "string", "enum": ["cyan", "blue", "pink", "green", "yellow", "red"]},
           "muted": {"type": "boolean"},
           "loop": {"type": "boolean"}
         },
@@ -587,6 +591,206 @@
           "button": {"type": "string", "maxLength": 20},
           "action": {"type": "string", "maxLength": 30},
           "brand": {"type": "string", "maxLength": 24}
+        },
+        "additionalProperties": false
+      },
+      "defaults": {},
+      "requiresAssets": []
+    },
+    {
+      "id": "data.kpi",
+      "category": "data",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "多指标仪表盘：2-4 个 KPI 卡片并列，每卡含标签、滚动大数字/单位、涨跌标签与说明，一屏塞下多个关键数据",
+      "intents": ["data", "proof", "compare", "overview"],
+      "propsSchema": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "title": {"type": "string", "maxLength": 32},
+          "note": {"type": "string", "maxLength": 60},
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "required": ["label", "value"],
+              "properties": {
+                "label": {"type": "string", "maxLength": 20},
+                "value": {"type": ["number", "string"], "maxLength": 16},
+                "unit": {"type": "string", "maxLength": 8},
+                "prefix": {"type": "string", "maxLength": 6},
+                "delta": {"type": "string", "maxLength": 16},
+                "note": {"type": "string", "maxLength": 24},
+                "tone": {"type": "string", "enum": ["cyan", "blue", "pink", "green", "yellow", "red"]}
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "defaults": {},
+      "requiresAssets": []
+    },
+    {
+      "id": "card.case",
+      "category": "card",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "案例拆解卡：案例标签 + 标题 + 1-4 行「标签→内容」（背景/做法/结果），右侧结果数字卡滚动计数",
+      "intents": ["case", "proof", "explain", "story"],
+      "propsSchema": {
+        "type": "object",
+        "required": ["title", "rows"],
+        "properties": {
+          "tag": {"type": "string", "maxLength": 10},
+          "title": {"type": "string", "maxLength": 30},
+          "note": {"type": "string", "maxLength": 50},
+          "rows": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "required": ["label", "text"],
+              "properties": {
+                "label": {"type": "string", "maxLength": 6},
+                "text": {"type": "string", "maxLength": 60},
+                "tone": {"type": "string", "enum": ["cyan", "blue", "pink", "green", "yellow", "red"]}
+              },
+              "additionalProperties": false
+            }
+          },
+          "result": {
+            "type": "object",
+            "required": ["value"],
+            "properties": {
+              "value": {"type": ["number", "string"], "maxLength": 16},
+              "unit": {"type": "string", "maxLength": 8},
+              "label": {"type": "string", "maxLength": 20}
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "defaults": {},
+      "requiresAssets": []
+    },
+    {
+      "id": "diagram.balance",
+      "category": "diagram",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "天平权衡图：左右两侧各有标题、要点与权重，横梁按权重倾斜，表达取舍/利弊/成本对比",
+      "intents": ["compare", "tradeoff", "explain", "contrast"],
+      "propsSchema": {
+        "type": "object",
+        "required": ["left", "right"],
+        "properties": {
+          "title": {"type": "string", "maxLength": 30},
+          "verdict": {"type": "string", "maxLength": 30},
+          "note": {"type": "string", "maxLength": 50},
+          "left": {
+            "type": "object",
+            "required": ["label"],
+            "properties": {
+              "label": {"type": "string", "maxLength": 12},
+              "items": {"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 14}},
+              "weight": {"type": "number", "minimum": 1, "maximum": 100},
+              "tone": {"type": "string", "enum": ["cyan", "blue", "pink", "green", "yellow", "red"]}
+            },
+            "additionalProperties": false
+          },
+          "right": {
+            "type": "object",
+            "required": ["label"],
+            "properties": {
+              "label": {"type": "string", "maxLength": 12},
+              "items": {"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 14}},
+              "weight": {"type": "number", "minimum": 1, "maximum": 100},
+              "tone": {"type": "string", "enum": ["cyan", "blue", "pink", "green", "yellow", "red"]}
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "defaults": {},
+      "requiresAssets": []
+    },
+    {
+      "id": "diagram.hub",
+      "category": "diagram",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "枢纽辐射图：中心节点（总部/系统/平台）向外连接 2-8 个外围节点，逐条连线、逐点弹出，适合系统架构/渠道/生态关系",
+      "intents": ["explain", "structure", "relation", "system"],
+      "propsSchema": {
+        "type": "object",
+        "required": ["center", "nodes"],
+        "properties": {
+          "title": {"type": "string", "maxLength": 30},
+          "note": {"type": "string", "maxLength": 50},
+          "center": {
+            "type": "object",
+            "required": ["label"],
+            "properties": {
+              "label": {"type": "string", "maxLength": 10},
+              "sub": {"type": "string", "maxLength": 14},
+              "tone": {"type": "string", "enum": ["cyan", "blue", "pink", "green", "yellow", "red"]}
+            },
+            "additionalProperties": false
+          },
+          "nodes": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "required": ["label"],
+              "properties": {
+                "label": {"type": "string", "maxLength": 10},
+                "sub": {"type": "string", "maxLength": 12},
+                "tone": {"type": "string", "enum": ["cyan", "blue", "pink", "green", "yellow", "red"]}
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "defaults": {},
+      "requiresAssets": []
+    },
+    {
+      "id": "grid.matrix",
+      "category": "grid",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "矩阵网格：4-12 个格子按行列排布，高亮若干格并呼吸发光、角落显示「高亮 x/y」，适合门店/用户/样本分布、清单盘点",
+      "intents": ["overview", "distribution", "list", "data"],
+      "propsSchema": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "title": {"type": "string", "maxLength": 30},
+          "note": {"type": "string", "maxLength": 50},
+          "cols": {"type": "integer", "minimum": 2, "maximum": 4},
+          "items": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "required": ["label"],
+              "properties": {
+                "label": {"type": "string", "maxLength": 8},
+                "sub": {"type": "string", "maxLength": 6},
+                "hl": {"type": "boolean"},
+                "tone": {"type": "string", "enum": ["cyan", "blue", "pink", "green", "yellow", "red"]}
+              },
+              "additionalProperties": false
+            }
+          }
         },
         "additionalProperties": false
       },

@@ -7,8 +7,8 @@
 每个片子先确定三层：
 
 1. **视觉气质**：主题固定 `fcloop` 墨绿基准（背景 `#20332F`、卡片 `#273E39`、浅字 `#EEF5F2`、品牌青 `#139C82` 点缀、亮青字 `#35C7A9` / `#2AB89C`、分割线 `rgba(238,245,242,0.12)`；只用深底浅字，不用浅色底/紫色霓虹）+ 字体层级 + 留白密度 + 颜色语义（主色用于结论/数字，辅助色用于对比）。
-2. **画面语法**：同一类意图固定使用同一类组件（例如数据用 `card.stat` / `chart.*` / `anim.counter`；步骤用 `flow.steps` / `anim.progress`；对照用 `card.compare`）。
-3. **组件选择**：从 `packages/fc-scenes/registry.json` 的 19 个内置组件里选；确实表达不了时才提出生成 `gen.*` 组件。
+2. **画面语法**：同一类意图固定使用同一类组件（例如数据用 `card.stat` / `data.kpi` / `chart.*` / `anim.counter`；步骤用 `flow.steps` / `anim.progress`；对照用 `card.compare` / `diagram.balance`；结构关系用 `diagram.hub`；分布盘点用 `grid.matrix`）。
+3. **组件选择**：从 `packages/fc-scenes/registry.json` 的 24 个内置组件里选；确实表达不了时才提出生成 `gen.*` 组件。
 
 ## 2. 内置组件选择速查
 
@@ -17,10 +17,15 @@
 | 开场观点大字 | `text.headline` | `text.keyword` |
 | 金句/原文引用 | `text.quote` | `text.headline` |
 | 单个核心数字 | `card.stat` | `anim.counter` |
+| 多个并列指标（2-4 个） | `data.kpi` | `card.stat` + `chart.bar` |
+| 案例拆解（背景/做法/结果） | `card.case` | `card.points` |
 | 多指标对比/趋势 | `chart.bar` / `chart.line` | `chart.pie` |
 | 清单/要点 | `card.points` | `icon.svg` + `card.points` |
 | 步骤/SOP | `flow.steps` | `anim.progress` |
 | 左右对照 | `card.compare` | `chart.bar` |
+| 取舍/权衡/利弊 | `diagram.balance` | `card.compare` |
+| 枢纽/系统/渠道关系 | `diagram.hub` | `flow.steps` |
+| 分布/盘点/矩阵（4-12 格） | `grid.matrix` | `card.points` |
 | 代码/命令 | `code.block` / `code.terminal` | `text.quote` |
 | 截图/实拍/AI 画面 | `media.screenshot` / `media.image` / `media.video` | `icon.svg` |
 | 收尾 CTA | `card.cta` | 无（强制） |
@@ -38,18 +43,22 @@
 - 竖屏默认内容区约为 1080×1920 画布中 `{x:54,y:230,w:972,h:966}`（y 230–1196）；y 1196–1432 为字幕带，底部 488px（y 1432–1920）是手机平台 UI 安全区，不要把内容压到底部。
 - 常用预设：`full`（满屏）、`center`（居中）、`left`（左对齐大段）、`wide`（横向铺满中段）、`hero`（主视觉）、`lower`（下三分之一）、`inset`（画中画）。
 
-## 5. 密度与层级
+## 5. 密度与层级（信息密度升级）
 
-- 一屏一个焦点：一个主数字/主结论 + 最多 3 条辅助信息。
+- 一屏一个视觉焦点，但不要只放一句话：主结论/主数字 + 2-4 个可扫读的结构化信息（指标、标签、要点、图示节点、网格格）。
+- **结构化优先**：能用结构化组件表达时不要退回纯文字。全片纯文字大字卡（`text.headline` / `text.quote` / `text.keyword`）合计不超过总 scene 的 1/3；每个非纯文字 scene 的画面至少包含 1 个数字、图表、图示、网格、步骤或标注。
+- 同一份内容有 2 个及以上数字 → 用 `data.kpi` 一屏并列；有「背景→做法→结果」→ 用 `card.case`；讲取舍/权衡 → 用 `diagram.balance`；讲中心与外围关系 → 用 `diagram.hub`；讲分布/盘点/覆盖 → 用 `grid.matrix`。
+- 画面上出现的标签、数字、要点尽量取自本 scene 口播原文（原文规则见 director-v4）；不要为了填满而编造原文没有的数字或结论。
 - 字号层级：主标题 > 核心数字 > 要点 > 注释；正文不抢主视觉。
 - 中文字体以思源黑体/微软雅黑粗体为主；大字标题可用得意黑类斜体，但只在封面和 hook 使用。
-- 同一屏文字不要超过 ~60 个汉字；props 字符串遵守 `maxLength`。
+- 同一屏文字要克制：结构化组件内条目 ≤4 条（KPI ≤4 卡、网格 ≤12 格、枢纽 ≤8 节点）；props 字符串遵守 `maxLength`。
 
 ## 6. 多样性约束（默认 seo 档强制）
 
 - ≥4 个 beat 时至少使用 3 种不同组件；相邻 beat 不得连续 3 次同一组件。
 - 相邻两个 beat 不使用完全相同的 props 文案。
-- 数据/演示类内容优先用有动感的组件：`chart.line`、`chart.pie`、`anim.counter`、`anim.progress`、`media.screenshot`（可带 `annotations` 聚焦标注）。
+- 数据/演示类内容优先用有动感的组件：`data.kpi`、`card.case`、`diagram.balance`、`diagram.hub`、`grid.matrix`、`chart.line`、`chart.pie`、`anim.counter`、`anim.progress`、`media.screenshot`（可带 `annotations` 聚焦标注）。
+- 实拍/配图素材用 `media.image` / `media.video` 时，用 `tag` 在左上角标注场景属性（如「真实场景」「示意图」），并用 `tone` 控制标签色。
 
 ## 7. 生成组件（gen.*）的视觉边界
 

@@ -623,6 +623,18 @@ const IconSvg: React.FC<V3CompProps> = ({p, t, box}) => {
 };
 
 /* ============================ media.* ============================ */
+/** 图片/视频左上角场景标签（如「真实场景」「示意图」） */
+const MediaTag: React.FC<{tag?: string; tone?: string; s: number}> = ({tag, tone: tn, s}) => {
+  if (!tag) return null;
+  const tc = tone(tn || 'pink');
+  return (
+    <div style={{position: 'absolute', left: 18 * s, top: 18 * s, display: 'inline-flex', alignItems: 'center', gap: 8 * s, padding: `${8 * s}px ${18 * s}px`, borderRadius: 999, background: tc, color: C.onAccent, fontFamily: FONT, fontWeight: 900, fontSize: 26 * s, lineHeight: 1.2, letterSpacing: 1, boxShadow: C.shadowCard}}>
+      <span style={{width: 10 * s, height: 10 * s, borderRadius: 99, background: C.onAccent, opacity: 0.75}} />
+      {tag}
+    </div>
+  );
+};
+
 const MediaImage: React.FC<V3CompProps> = ({p, t, box}) => {
   const s = sc(box);
   const ap = ease(t, 0, 0.45);
@@ -633,13 +645,15 @@ const MediaImage: React.FC<V3CompProps> = ({p, t, box}) => {
       {p.frame === 'browser' ? (
         <div style={{borderRadius: 24 * s, overflow: 'hidden', border: `1.5px solid ${C.line}`, background: C.mediaBg, boxShadow: C.shadowCard}}>
           <WindowBar s={s} title={p.caption || 'image'} />
-          <div style={{height: 700 * s, overflow: 'hidden'}}>
+          <div style={{height: 700 * s, overflow: 'hidden', position: 'relative'}}>
             <Img src={asset(p.src)} style={{width: '100%', height: '100%', objectFit: p.fit || 'cover', objectPosition: focus, transform: `scale(${zoom})`}} />
+            <MediaTag tag={p.tag} tone={p.tone} s={s} />
           </div>
         </div>
       ) : (
-        <div style={{borderRadius: p.frame === 'none' ? 0 : 28 * s, overflow: 'hidden', border: p.frame === 'none' ? 'none' : `1.5px solid ${C.line}`, height: 720 * s, boxShadow: C.shadowCard}}>
+        <div style={{borderRadius: p.frame === 'none' ? 0 : 28 * s, overflow: 'hidden', border: p.frame === 'none' ? 'none' : `1.5px solid ${C.line}`, height: 720 * s, boxShadow: C.shadowCard, position: 'relative'}}>
           <Img src={asset(p.src)} style={{width: '100%', height: '100%', objectFit: p.fit || 'cover', objectPosition: focus, transform: `scale(${zoom})`}} />
+          <MediaTag tag={p.tag} tone={p.tone} s={s} />
         </div>
       )}
       {p.caption && p.frame !== 'browser' ? <div style={{fontFamily: FONT, fontWeight: 700, fontSize: 34 * s, color: C.inkSoft, textAlign: 'center'}}>{p.caption}</div> : null}
@@ -714,6 +728,7 @@ const MediaVideo: React.FC<V3CompProps> = ({p, t, box}) => {
     <div style={{display: 'flex', flexDirection: 'column', gap: 20 * s, opacity: ap}}>
       <div style={{position: 'relative', borderRadius: 28 * s, overflow: 'hidden', border: `1.5px solid ${C.line}`, height: 760 * s, background: '#000', boxShadow: C.shadowCard}}>
         <Video src={asset(p.src)} muted={p.muted !== false} loop={p.loop !== false} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
+        <MediaTag tag={p.tag} tone={p.tone} s={s} />
         {p.caption ? (
           <div style={{position: 'absolute', left: 0, right: 0, bottom: 0, padding: `${40 * s}px ${28 * s}px ${24 * s}px`, background: 'linear-gradient(180deg, transparent, rgba(0,0,0,.78))', fontFamily: FONT, fontWeight: 800, fontSize: 34 * s, color: '#fff', textAlign: 'center'}}>
             {p.caption}
@@ -816,6 +831,271 @@ const Cta: React.FC<V3CompProps> = ({p, t, box, data}) => {
   );
 };
 
+/* ============================ data.kpi（多指标仪表盘） ============================ */
+const asNumber = (raw: any): number | null => {
+  if (typeof raw === 'number') return raw;
+  const target = String(raw ?? '');
+  return /^-?[\d,]+(\.\d+)?$/.test(target) ? Number(target.replace(/,/g, '')) : null;
+};
+const Kpi: React.FC<V3CompProps> = ({p, t, box}) => {
+  const s = sc(box);
+  const items: any[] = (p.items || []).slice(0, 4);
+  const cols = items.length <= 2 ? items.length : 2;
+  const ap = ease(t, 0, 0.4);
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 22 * s, opacity: ap, width: '100%'}}>
+      {p.title ? <div style={{fontFamily: TITLE, fontWeight: 900, fontSize: 54 * s, lineHeight: 1.2, color: C.ink}}>{p.title}</div> : null}
+      <div style={{display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: 20 * s}}>
+        {items.map((it, i) => {
+          const a = ease(t, 0.12 + i * 0.14, 0.12 + i * 0.14 + 0.42);
+          const cp = ease(t, 0.22 + i * 0.14, 0.95 + i * 0.14);
+          const tc = tone(it.tone);
+          const raw = it.value;
+          const target = typeof raw === 'string' ? raw : String(raw);
+          const n = asNumber(raw);
+          const shown = n !== null ? fmtNum(n * cp, target) : target;
+          const vlen = String(shown).length + String(it.unit || '').length + String(it.prefix || '').length;
+          const fs = (vlen <= 5 ? 100 : vlen <= 8 ? 78 : 60) * s;
+          return (
+            <div key={i} style={{display: 'flex', flexDirection: 'column', gap: 10 * s, padding: `${24 * s}px ${24 * s}px`, borderRadius: 26 * s, background: C.panel, border: `1.5px solid ${C.line}`, borderTop: `${6 * s}px solid ${tc}`, opacity: a, transform: `translateY(${(1 - a) * 30 * s}px)`, minWidth: 0}}>
+              <div style={{display: 'flex', alignItems: 'center', gap: 10 * s, fontFamily: FONT, fontWeight: 800, fontSize: 30 * s, color: C.inkSoft, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>
+                <span style={{width: 12 * s, height: 12 * s, borderRadius: 99, background: tc, flex: 'none'}} />
+                {it.label}
+              </div>
+              <div style={{display: 'flex', alignItems: 'baseline', gap: 6 * s, flexWrap: 'wrap'}}>
+                {it.prefix ? <span style={{fontFamily: TITLE, fontWeight: 900, fontSize: fs * 0.5, color: tc}}>{it.prefix}</span> : null}
+                <span style={{fontFamily: TITLE, fontWeight: 900, fontSize: fs, lineHeight: 1.05, color: C.ink, fontVariantNumeric: 'tabular-nums'}}>{shown}</span>
+                {it.unit ? <span style={{fontFamily: FONT, fontWeight: 900, fontSize: fs * 0.38, color: C.inkSoft}}>{it.unit}</span> : null}
+              </div>
+              {it.delta || it.note ? (
+                <div style={{display: 'flex', alignItems: 'center', gap: 10 * s, flexWrap: 'wrap', opacity: ease(t, 0.45 + i * 0.14, 0.85 + i * 0.14)}}>
+                  {it.delta ? <span style={{padding: `${4 * s}px ${14 * s}px`, borderRadius: 999, background: C.statDeltaBg, border: `1.5px solid ${C.statDeltaBorder}`, fontFamily: FONT, fontWeight: 800, fontSize: 26 * s, color: C.green}}>{it.delta}</span> : null}
+                  {it.note ? <span style={{fontFamily: FONT, fontWeight: 600, fontSize: 26 * s, color: C.muted}}>{it.note}</span> : null}
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+      {p.note ? <div style={{fontFamily: FONT, fontWeight: 600, fontSize: 30 * s, lineHeight: 1.45, color: C.muted, opacity: ease(t, 0.5, 0.95)}}>{p.note}</div> : null}
+    </div>
+  );
+};
+
+/* ============================ card.case（案例拆解卡） ============================ */
+const CaseCard: React.FC<V3CompProps> = ({p, t, box}) => {
+  const s = sc(box);
+  const rows: any[] = (p.rows || []).slice(0, 4);
+  const res = p.result && typeof p.result === 'object' ? p.result : null;
+  const ap = ease(t, 0, 0.4);
+  const rp = ease(t, 0.5, 0.95);
+  let resShown = '';
+  if (res) {
+    const raw = res.value;
+    const target = typeof raw === 'string' ? raw : String(raw);
+    const n = asNumber(raw);
+    resShown = n !== null ? fmtNum(n * ease(t, 0.45, 1.05), target) : target;
+  }
+  const resLen = resShown.length + (res?.unit ? String(res.unit).length * 0.45 : 0);
+  const rfs = Math.max(38, Math.min(92, Math.floor(248 / Math.max(1, resLen)))) * s;
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 20 * s, opacity: ap, width: '100%'}}>
+      <div style={{display: 'flex', alignItems: 'center', gap: 16 * s}}>
+        {p.tag ? <span style={{flex: 'none', padding: `${8 * s}px ${18 * s}px`, borderRadius: 999, background: C.accentPill, border: `1.5px solid ${C.accentBorder}`, fontFamily: FONT, fontWeight: 900, fontSize: 28 * s, letterSpacing: 2, color: C.accentText}}>{p.tag}</span> : null}
+        <div style={{fontFamily: TITLE, fontWeight: 900, fontSize: 50 * s, lineHeight: 1.2, color: C.ink, minWidth: 0}}>{p.title}</div>
+      </div>
+      <div style={{display: 'flex', gap: 18 * s, alignItems: 'stretch'}}>
+        <div style={{flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 * s, padding: `${22 * s}px ${24 * s}px`, borderRadius: 26 * s, background: C.panel, border: `1.5px solid ${C.line}`}}>
+          {rows.map((r, i) => {
+            const a = ease(t, 0.12 + i * 0.16, 0.12 + i * 0.16 + 0.4);
+            const tc = tone(r.tone);
+            return (
+              <div key={i} style={{display: 'flex', alignItems: 'flex-start', gap: 14 * s, opacity: a, transform: `translateX(${(1 - a) * 24 * s}px)`}}>
+                <span style={{flex: 'none', marginTop: 2 * s, padding: `${4 * s}px ${12 * s}px`, borderRadius: 10 * s, background: `${tc}22`, border: `1.5px solid ${tc}66`, fontFamily: FONT, fontWeight: 900, fontSize: 26 * s, color: tc, whiteSpace: 'nowrap'}}>{r.label}</span>
+                <span style={{fontFamily: FONT, fontWeight: 700, fontSize: 32 * s, lineHeight: 1.42, color: C.ink}}>{r.text}</span>
+              </div>
+            );
+          })}
+        </div>
+        {res ? (
+          <div style={{flex: 'none', width: 286 * s, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: 10 * s, padding: `${22 * s}px ${18 * s}px`, borderRadius: 26 * s, background: C.accentSoft, border: `1.5px solid ${C.accentBorder}`, opacity: rp, transform: `scale(${0.9 + 0.1 * rp})`}}>
+            <div style={{fontFamily: TITLE, fontWeight: 900, fontSize: rfs, lineHeight: 1.05, ...gradText, fontVariantNumeric: 'tabular-nums'}}>
+              {resShown}
+              {res.unit ? <span style={{fontFamily: FONT, fontSize: rfs * 0.42, color: C.ink, fontWeight: 900, marginLeft: 4 * s}}>{res.unit}</span> : null}
+            </div>
+            {res.label ? <div style={{fontFamily: FONT, fontWeight: 800, fontSize: 28 * s, lineHeight: 1.35, color: C.inkSoft}}>{res.label}</div> : null}
+          </div>
+        ) : null}
+      </div>
+      {p.note ? <div style={{fontFamily: FONT, fontWeight: 600, fontSize: 28 * s, lineHeight: 1.45, color: C.muted, opacity: ease(t, 0.6, 1.0)}}>{p.note}</div> : null}
+    </div>
+  );
+};
+
+/* ============================ diagram.balance（天平权衡） ============================ */
+const sideWeight = (side: any) => {
+  const w = Number(side?.weight);
+  if (Number.isFinite(w) && w > 0) return Math.max(1, Math.min(100, w));
+  const n = Array.isArray(side?.items) ? side.items.length : 1;
+  return Math.min(100, 20 + n * 15);
+};
+const Balance: React.FC<V3CompProps> = ({p, t, box}) => {
+  const s = sc(box);
+  const left = p.left || {};
+  const right = p.right || {};
+  const lw = sideWeight(left);
+  const rw = sideWeight(right);
+  const shareL = Math.round((lw / (lw + rw)) * 100);
+  const tilt = Math.max(-15, Math.min(15, ((rw - lw) / (lw + rw)) * 24));
+  const ang = tilt * ease(t, 0.35, 1.1);
+  const rad = (ang * Math.PI) / 180;
+  const beamW = Math.min(box.w * 0.56, 640 * s);
+  const pivotY = 160 * s;
+  const drop = Math.sin(rad) * (beamW / 2);
+  const H = 620 * s;
+  const side = (sd: any, isRight: boolean, delay: number, offset: number, share: number) => {
+    const a = ease(t, delay, delay + 0.42);
+    const tc = tone(sd.tone || (isRight ? 'cyan' : 'blue'));
+    const items: string[] = Array.isArray(sd.items) ? sd.items.slice(0, 3) : [];
+    return (
+      <div style={{position: 'absolute', top: pivotY + 34 * s + offset, ...(isRight ? {right: 0} : {left: 0}), width: '41%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 12 * s, padding: `${22 * s}px ${22 * s}px`, borderRadius: 26 * s, background: C.panel, border: `1.5px solid ${tc}66`, borderTop: `${6 * s}px solid ${tc}`, opacity: a, transform: `translateY(${(1 - a) * 24 * s}px)`}}>
+        <div style={{fontFamily: TITLE, fontWeight: 900, fontSize: 42 * s, lineHeight: 1.15, color: tc}}>{sd.label}</div>
+        {items.length ? (
+          <div style={{display: 'flex', flexDirection: 'column', gap: 8 * s}}>
+            {items.map((it, i) => (
+              <div key={i} style={{display: 'flex', alignItems: 'center', gap: 10 * s, padding: `${8 * s}px ${14 * s}px`, borderRadius: 14 * s, background: `${tc}18`, fontFamily: FONT, fontWeight: 700, fontSize: 28 * s, lineHeight: 1.3, color: C.ink}}>
+                <span style={{width: 8 * s, height: 8 * s, borderRadius: 99, background: tc, flex: 'none'}} />
+                <span>{it}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        <div style={{display: 'flex', flexDirection: 'column', gap: 6 * s, marginTop: 2 * s}}>
+          <div style={{display: 'flex', justifyContent: 'space-between', fontFamily: FONT, fontWeight: 800, fontSize: 24 * s, color: C.muted}}>
+            <span>权重</span>
+            <span style={{color: tc}}>{share}%</span>
+          </div>
+          <div style={{height: 16 * s, borderRadius: 99, background: C.panel2, overflow: 'hidden'}}>
+            <div style={{width: `${share * ease(t, 0.5, 1.15)}%`, height: '100%', borderRadius: 99, background: tc}} />
+          </div>
+        </div>
+      </div>
+    );
+  };
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 18 * s, width: '100%', opacity: ease(t, 0, 0.4)}}>
+      {p.title ? <div style={{fontFamily: TITLE, fontWeight: 900, fontSize: 54 * s, lineHeight: 1.2, color: C.ink}}>{p.title}</div> : null}
+      <div style={{position: 'relative', width: '100%', height: H}}>
+        <div style={{position: 'absolute', left: '50%', top: pivotY - 6 * s, transform: 'translateX(-50%)', opacity: ease(t, 0.1, 0.4)}}>
+          <svg width={120 * s} height={112 * s} viewBox="0 0 120 112">
+            <polygon points="60,4 6,108 114,108" fill={C.panel2} stroke={C.cyan} strokeWidth="5" strokeLinejoin="round" />
+          </svg>
+        </div>
+        <div style={{position: 'absolute', left: '50%', top: pivotY + 104 * s, width: 220 * s, height: 10 * s, marginLeft: -110 * s, borderRadius: 99, background: C.line, opacity: ease(t, 0.1, 0.4)}} />
+        <div style={{position: 'absolute', left: '50%', top: pivotY, width: beamW, height: 12 * s, marginLeft: -beamW / 2, borderRadius: 99, background: GRAD, transform: `rotate(${ang}deg)`, transformOrigin: '50% 50%', boxShadow: `0 0 26px ${C.accentBorder}`}}>
+          {[-1, 1].map((k) => (
+            <span key={k} style={{position: 'absolute', top: '50%', ...(k < 0 ? {left: -8 * s} : {right: -8 * s}), width: 28 * s, height: 28 * s, marginTop: -14 * s, borderRadius: 99, background: C.cyan, border: `${4 * s}px solid ${C.panel}`}} />
+          ))}
+        </div>
+        {side(left, false, 0.16, -drop, shareL)}
+        {side(right, true, 0.3, drop, 100 - shareL)}
+      </div>
+      {p.verdict ? (
+        <div style={{alignSelf: 'center', padding: `${14 * s}px ${34 * s}px`, borderRadius: 999, background: C.accentSoft, border: `1.5px solid ${C.accentBorder}`, fontFamily: FONT, fontWeight: 900, fontSize: 36 * s, color: C.accentText, opacity: ease(t, 0.85, 1.15), transform: `scale(${0.92 + 0.08 * ease(t, 0.85, 1.15)})`}}>{p.verdict}</div>
+      ) : null}
+      {p.note ? <div style={{fontFamily: FONT, fontWeight: 600, fontSize: 28 * s, lineHeight: 1.45, color: C.muted, textAlign: 'center', opacity: ease(t, 0.9, 1.3)}}>{p.note}</div> : null}
+    </div>
+  );
+};
+
+/* ============================ diagram.hub（枢纽辐射网络） ============================ */
+const Hub: React.FC<V3CompProps> = ({p, t, box}) => {
+  const s = sc(box);
+  const nodes: any[] = (p.nodes || []).slice(0, 8);
+  const center = p.center || {};
+  const W = box.w;
+  const H = 700 * s;
+  const cx = W / 2;
+  const cy = H / 2;
+  const rx = Math.min(W * 0.34, 360 * s);
+  const ry = Math.min(H * 0.34, 250 * s);
+  const ctc = tone(center.tone || 'cyan');
+  const clen = String(center.label || '').length;
+  const cfs = (clen <= 4 ? 42 : clen <= 6 ? 32 : 26) * s;
+  const start = nodes.length === 2 ? 180 : -90;
+  const pos = nodes.map((_, i) => {
+    const a = (start + (360 / Math.max(1, nodes.length)) * i) * (Math.PI / 180);
+    return {x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry};
+  });
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 18 * s, width: '100%', opacity: ease(t, 0, 0.4)}}>
+      {p.title ? <div style={{fontFamily: TITLE, fontWeight: 900, fontSize: 54 * s, lineHeight: 1.2, color: C.ink}}>{p.title}</div> : null}
+      <div style={{position: 'relative', width: '100%', height: H}}>
+        <svg width={W} height={H} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible'}}>
+          {pos.map((pt, i) => {
+            const a = ease(t, 0.25 + i * 0.12, 0.7 + i * 0.12);
+            return (
+              <line key={i} x1={cx} y1={cy} x2={cx + (pt.x - cx) * a} y2={cy + (pt.y - cy) * a} stroke={tone(nodes[i].tone) + '99'} strokeWidth={4 * s} strokeLinecap="round" strokeDasharray={`${4 * s} ${8 * s}`} opacity={a} />
+            );
+          })}
+        </svg>
+        <div style={{position: 'absolute', left: cx, top: cy, transform: `translate(-50%, -50%) scale(${popE(t, 0.08, 0.42)})`, width: 210 * s, height: 210 * s, borderRadius: 99, background: `radial-gradient(circle at 50% 38%, ${ctc}44, ${C.panel} 72%)`, border: `${4 * s}px solid ${ctc}`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: 4 * s, boxShadow: `0 0 60px ${ctc}44`, padding: 14 * s, boxSizing: 'border-box'}}>
+          <div style={{fontFamily: TITLE, fontWeight: 900, fontSize: cfs, lineHeight: 1.1, color: C.ink, maxWidth: '100%'}}>{center.label}</div>
+          {center.sub ? <div style={{fontFamily: FONT, fontWeight: 700, fontSize: 22 * s, lineHeight: 1.2, color: C.inkSoft, maxWidth: '100%'}}>{center.sub}</div> : null}
+        </div>
+        {nodes.map((n, i) => {
+          const a = ease(t, 0.35 + i * 0.12, 0.35 + i * 0.12 + 0.4);
+          const pp = popE(t, 0.35 + i * 0.12, 0.36);
+          const tc = tone(n.tone);
+          const nlen = String(n.label || '').length;
+          const nfs = (nlen <= 4 ? 30 : nlen <= 6 ? 26 : nlen <= 8 ? 22 : 19) * s;
+          const nodeW = Math.min(240 * s, Math.max(150 * s, nlen * nfs + 42 * s));
+          return (
+            <div key={i} style={{position: 'absolute', left: pos[i].x, top: pos[i].y, transform: `translate(-50%, -50%) scale(${0.6 + 0.4 * Math.min(1, pp)})`, opacity: a, width: nodeW, padding: `${12 * s}px ${14 * s}px`, borderRadius: 18 * s, background: C.panel, border: `2px solid ${tc}99`, borderLeft: `${6 * s}px solid ${tc}`, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 2 * s, boxSizing: 'border-box'}}>
+              <div style={{fontFamily: FONT, fontWeight: 900, fontSize: nfs, lineHeight: 1.25, color: C.ink, maxWidth: '100%'}}>{n.label}</div>
+              {n.sub ? <div style={{fontFamily: FONT, fontWeight: 700, fontSize: 22 * s, lineHeight: 1.2, color: C.muted, maxWidth: '100%'}}>{n.sub}</div> : null}
+            </div>
+          );
+        })}
+      </div>
+      {p.note ? <div style={{fontFamily: FONT, fontWeight: 600, fontSize: 28 * s, lineHeight: 1.45, color: C.muted, textAlign: 'center', opacity: ease(t, 0.7, 1.1)}}>{p.note}</div> : null}
+    </div>
+  );
+};
+
+/* ============================ grid.matrix（矩阵网格） ============================ */
+const Matrix: React.FC<V3CompProps> = ({p, t, box}) => {
+  const s = sc(box);
+  const items: any[] = (p.items || []).slice(0, 12);
+  const cols = Math.max(2, Math.min(4, Math.round(Number(p.cols) || (items.length <= 4 ? 2 : items.length <= 6 ? 3 : 4))));
+  const hlCount = items.filter((it) => it.hl).length;
+  const rows = Math.max(1, Math.ceil(items.length / cols));
+  const cellH = (rows <= 2 ? 200 : rows === 3 ? 155 : rows === 4 ? 128 : 112) * s;
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 18 * s, width: '100%', opacity: ease(t, 0, 0.4)}}>
+      <div style={{display: 'flex', alignItems: 'baseline', gap: 16 * s, flexWrap: 'wrap'}}>
+        {p.title ? <div style={{fontFamily: TITLE, fontWeight: 900, fontSize: 52 * s, lineHeight: 1.2, color: C.ink}}>{p.title}</div> : null}
+        {hlCount ? <div style={{fontFamily: FONT, fontWeight: 800, fontSize: 28 * s, color: C.accentText, padding: `${4 * s}px ${16 * s}px`, borderRadius: 999, background: C.accentPill, border: `1.5px solid ${C.accentBorder}`, opacity: ease(t, 0.9, 1.2)}}>高亮 {hlCount}/{items.length}</div> : null}
+      </div>
+      <div style={{display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: 16 * s}}>
+        {items.map((it, i) => {
+          const a = ease(t, 0.1 + i * 0.06, 0.1 + i * 0.06 + 0.38);
+          const tc = tone(it.tone);
+          const hl = Boolean(it.hl);
+          const pulse = hl ? 0.5 + 0.5 * Math.sin(Math.max(0, t - 0.9) * 3.2) : 0;
+          return (
+            <div key={i} style={{display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: 4 * s, minHeight: cellH, padding: `${12 * s}px ${10 * s}px`, borderRadius: 18 * s, background: hl ? `${tc}26` : C.panel, border: `${hl ? 3 : 1.5}px solid ${hl ? tc : C.line}`, opacity: a * (hl ? 1 : 0.82), transform: `scale(${(hl ? 1.02 : 0.96) + (hl ? 0.03 * pulse : 0.04 * a)})`, boxShadow: hl ? `0 0 ${16 + 14 * pulse}px ${tc}55` : 'none', boxSizing: 'border-box', minWidth: 0}}>
+              <div style={{fontFamily: FONT, fontWeight: 900, fontSize: 30 * s, lineHeight: 1.2, color: hl ? tc : C.inkSoft, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%'}}>{it.label}</div>
+              {it.sub ? <div style={{fontFamily: FONT, fontWeight: 700, fontSize: 22 * s, lineHeight: 1.2, color: hl ? C.ink : C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%'}}>{it.sub}</div> : null}
+            </div>
+          );
+        })}
+      </div>
+      {p.note ? <div style={{fontFamily: FONT, fontWeight: 600, fontSize: 28 * s, lineHeight: 1.45, color: C.muted, opacity: ease(t, 0.7, 1.1)}}>{p.note}</div> : null}
+    </div>
+  );
+};
+
 const Fallback: React.FC<V3CompProps> = ({p}) => (
   <div style={{padding: 40, borderRadius: 24, border: `2px dashed ${C.fallbackBorder}`, fontFamily: FONT, fontSize: 40, color: C.fallbackText}}>{String(p?.text || '未知组件')}</div>
 );
@@ -840,6 +1120,11 @@ export const V3_COMPONENTS: Record<string, React.FC<V3CompProps>> = {
   'anim.counter': AnimCounter,
   'anim.progress': AnimProgress,
   'card.cta': Cta,
+  'data.kpi': Kpi,
+  'card.case': CaseCard,
+  'diagram.balance': Balance,
+  'diagram.hub': Hub,
+  'grid.matrix': Matrix,
 };
 
 export const V3_COMPONENT_IDS = Object.keys(V3_COMPONENTS);
