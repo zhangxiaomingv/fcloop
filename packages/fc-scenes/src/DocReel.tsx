@@ -21,7 +21,7 @@ import {
    dark = 旧 DocReel v2 文档流默认（模块初始值，不调用 applyDocTheme 时保持）；
    warm = fcloop 墨绿青基准（#20332F 墨绿底 + #EEF5F2 浅色字 + #139C82 / #35C7A9 品牌青），
    Compositor(v3/v4) 在入口 applyDocTheme() 切换。 */
-export const C = {
+const C_BASE: Record<string, string> = {
   bg: '#07090D',
   paper: '#0E1218',
   panel: '#161B24',
@@ -77,7 +77,7 @@ export const C = {
   gradA: '#00C3FF',
   gradB: '#95AAFE',
   gradC: '#FEA5FE',
-} as Record<string, string>;
+};
 
 /* fcloop 墨绿青基准（墨绿底 #20332F + 浅字 #EEF5F2 + 品牌青 #139C82 / #35C7A9） */
 export const WARM_TOKENS: Record<string, string> = {
@@ -136,6 +136,62 @@ export const WARM_TOKENS: Record<string, string> = {
   gradB: '#139C82',
   gradC: '#0F7A67',
 };
+
+/* 竖屏白色内容区（空屏）内的浅底墨字 token：白底 + 墨绿系深字。
+   只覆盖需要变的颜色 token，其余沿用 WARM_TOKENS（终端/代码块保持深色底）。
+   Compositor 渲染竖屏 beat 时调用 setRenderScope('content') 启用；常驻 UI 与横屏保持 chrome。 */
+export const CONTENT_TOKENS: Record<string, string> = {
+  bg: '#FFFFFF',
+  paper: '#FFFFFF',
+  panel: '#F2F7F5',
+  panel2: '#E7F0ED',
+  ink: '#152420',
+  inkSoft: '#3A4F49',
+  muted: '#647973',
+  dim: 'rgba(21,36,32,.42)',
+  line: 'rgba(21,36,32,.13)',
+  cyan: '#0C8C76',
+  blue: '#3D6B63',
+  pink: '#C2604A',
+  green: '#128A4E',
+  red: '#D13B2F',
+  yellow: '#0C8C76',
+  onAccent: '#081C17',
+  accentSoft: 'rgba(19,156,130,.12)',
+  accentBorder: 'rgba(19,156,130,.45)',
+  accentText: '#0B7A66',
+  accentLine: 'rgba(19,156,130,.22)',
+  accentPill: 'rgba(19,156,130,.12)',
+  accentRgb: '19,156,130',
+  hl: '#0C8C76',
+  hlDim: 'rgba(12,140,118,.55)',
+  badgeBg: '#F2F7F5',
+  barBg: 'rgba(21,36,32,.07)',
+  chartBarBg: 'linear-gradient(90deg,#CFE3DE,#A9CCC4)',
+  statDeltaBg: 'rgba(18,138,78,.12)',
+  statDeltaBorder: 'rgba(18,138,78,.45)',
+  fallbackBorder: 'rgba(21,36,32,.25)',
+  fallbackText: '#3A4F49',
+  shadowCard: '0 8px 22px rgba(21,36,32,.12)',
+  shadowMedia: '0 12px 28px rgba(21,36,32,.16)',
+  mediaBg: '#F2F7F5',
+  annotationShade: 'rgba(21,36,32,.55)',
+  annotationLabelInk: '#FFFFFF',
+};
+
+/* 渲染作用域：'content' = 竖屏白色内容区（组件取 CONTENT_TOKENS）；'chrome' = 背景/字幕/页眉等常驻 UI。
+   依赖 React 深度优先同步渲染顺序：BeatView 渲染时置 content，之后的常驻 UI 组件各自置回 chrome。 */
+let _renderScope: 'chrome' | 'content' = 'chrome';
+export const setRenderScope = (s: 'chrome' | 'content') => {
+  _renderScope = s;
+};
+
+export const C: Record<string, string> = new Proxy(C_BASE, {
+  get(target, key, recv) {
+    if (_renderScope === 'content' && typeof key === 'string' && key in CONTENT_TOKENS) return CONTENT_TOKENS[key];
+    return Reflect.get(target, key, recv);
+  },
+});
 
 let _docTheme = 'dark';
 export const isWarm = () => _docTheme === 'fcloop';
@@ -291,6 +347,7 @@ export const Seg: React.FC<{
 
 /* ============================ 背景 / 顶栏 / 字幕 / 页脚 / 进度条 ============================ */
 export const Bg: React.FC = () => {
+  setRenderScope('chrome');
   const frame = useCurrentFrame();
   const dx = Math.sin(frame / 90) * 40;
   const dy = Math.cos(frame / 110) * 30;
@@ -332,6 +389,7 @@ const useVertical = () => {
 };
 
 export const TopBar: React.FC<{meta: any}> = ({meta}) => {
+  setRenderScope('chrome');
   const frame = useCurrentFrame();
   const brand = meta?.brand || {};
   // brand.name 显式为空串时不显示品牌（undefined 才回落 fcloop）
@@ -410,6 +468,7 @@ export const TopBar: React.FC<{meta: any}> = ({meta}) => {
 };
 
 export const ChapterPill: React.FC<{label: string; p: number}> = ({label, p}) => {
+  setRenderScope('chrome');
   if (!label) return null;
   return (
     <div
@@ -441,6 +500,7 @@ export const ChapterPill: React.FC<{label: string; p: number}> = ({label, p}) =>
 };
 
 export const Captions: React.FC<{data: any}> = ({data}) => {
+  setRenderScope('chrome');
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const vertical = useVertical();
@@ -498,6 +558,7 @@ export const Captions: React.FC<{data: any}> = ({data}) => {
 };
 
 export const Footer: React.FC<{meta: any}> = ({meta}) => {
+  setRenderScope('chrome');
   const vertical = useVertical();
   const footer = meta?.brand?.footer;
   if (!footer) return null;
@@ -529,6 +590,7 @@ export const Footer: React.FC<{meta: any}> = ({meta}) => {
 };
 
 export const Progress: React.FC = () => {
+  setRenderScope('chrome');
   const frame = useCurrentFrame();
   const {durationInFrames} = useVideoConfig();
   const vertical = useVertical();
@@ -548,6 +610,7 @@ export const Progress: React.FC = () => {
 };
 
 export const BottomFade: React.FC = () => {
+  setRenderScope('chrome');
   const vertical = useVertical();
   // 竖屏：渐变从内容区底（y1196）开始，34%（y1442）起全底色，底部 488px 保持干净留白
   return (

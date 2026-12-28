@@ -49,7 +49,12 @@ export const V4_PALETTE = {
   accentInk: '#2AB89C',
   accentSoft: 'rgba(19,156,130,0.22)',
   line: 'rgba(238,245,242,0.12)',
-  note: '墨绿底 #20332F / 浅字 #EEF5F2 / 品牌青 #139C82（只做点缀）；深色主题，不要浅色底、紫色霓虹',
+  contentBg: '#FFFFFF',
+  contentSurface: '#F2F7F5',
+  contentInk: '#152420',
+  contentInkSoft: '#3A4F49',
+  contentAccent: '#0C8C76',
+  note: '外框/横屏：墨绿底 #20332F + 浅字 #EEF5F2 + 品牌青 #139C82；竖屏中间内容区：16:9 纯白空屏 #FFFFFF（直角），信息用浅底墨字（#152420 / #3A4F49 / 卡片 #F2F7F5 / 强调 #0C8C76）；不要紫色霓虹',
 };
 
 /** 五域知识库全文注入导演 prompt */

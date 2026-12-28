@@ -3,7 +3,7 @@
 // 常驻 UI（Bg/TopBar/ChapterPill/Captions/Footer/Progress/BottomFade）复用 DocReel 的导出。
 import React from 'react';
 import {AbsoluteFill, Audio, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
-import {C, FONT, easeOut, applyDocTheme, Bg, TopBar, ChapterPill, Captions, Footer, Progress, BottomFade} from './DocReel';
+import {C, FONT, easeOut, applyDocTheme, setRenderScope, Bg, TopBar, ChapterPill, Captions, Footer, Progress, BottomFade} from './DocReel';
 import {SCENE_REGISTRY} from './scenes';
 import {H_SCENE_REGISTRY} from './scenes-h';
 import {V3_COMPONENTS, V3Fallback} from './components-v3';
@@ -29,10 +29,10 @@ export const LAYOUT_PRESETS: Record<string, any> = {
 };
 // 竖屏手机端安全区（与 fcloop/theme.config.ts 一致）：顶部 0–358 平台头图区，内容区 230–1196，
 // 字幕带 1196–1432，底部 1432–1920（488px）留给抖音/视频号底部 UI；右侧互动按钮列留 132px。
-// 竖屏中间内容区为 16:9 横屏比例卡片 panel：左右各留 54（972 宽）× 546.75（=972×9/16），圆角 36，
-// 在 y 230–1196 内垂直居中（y 440–986.75），背景色 #332220；main 是卡片内留边后的可绘制内容区
-// （左右 40、上下 20）。横屏保持原版式（无 panel）。
-export const CONTENT_PANEL_BG = '#332220';
+// 竖屏中间内容区为 16:9 横屏比例面板 panel：左右各留 54（972 宽）× 546.75（=972×9/16），直角无圆角，
+// 在 y 230–1196 内垂直居中（y 440–986.75），纯白空屏 #FFFFFF，按语义在其上渲染信息（浅底墨字 token）；
+// main 是面板内留边后的可绘制内容区（左右 40、上下 20）。横屏保持原版式（无 panel）。
+export const CONTENT_PANEL_BG = '#FFFFFF';
 export const LAYOUT_AREAS: Record<string, any> = {
   vertical: {
     canvas: {w: 1080, h: 1920},
@@ -165,6 +165,7 @@ const BeatView: React.FC<{b: any; D: any; orient: 'vertical' | 'horizontal'; are
   const v = b.visual;
   const legacyName = !v ? b.scene : typeof v.component === 'string' && v.component.startsWith(LEGACY_PREFIX) ? v.component.slice(LEGACY_PREFIX.length) : null;
   if (legacyName) {
+    setRenderScope('chrome');
     const a = index === 0 ? clamp01(t / 0.16) : 1;
     const z = index === count - 1 ? clamp01((dur - t) / 0.2) : 1;
     const reg: Record<string, any> = orient === 'horizontal' ? H_SCENE_REGISTRY : SCENE_REGISTRY;
@@ -178,6 +179,8 @@ const BeatView: React.FC<{b: any; D: any; orient: 'vertical' | 'horizontal'; are
   }
 
   // ---- v3 组件 ----
+  // 竖屏面板为白色空屏 → 组件用浅底墨字 token；横屏沿用墨绿深底
+  setRenderScope(orient === 'vertical' ? 'content' : 'chrome');
   const compId = v.component;
   const Comp = V3_COMPONENTS[compId] || (extraComponents && extraComponents[compId]) || V3Fallback;
   const props = resolveBeatProps(v);
@@ -214,6 +217,7 @@ export const Compositor: React.FC<{data?: any; extraComponents?: Record<string, 
   const {fps, durationInFrames} = useVideoConfig();
   const D = data;
   applyDocTheme('fcloop');
+  setRenderScope('chrome');
   if (!D) return <AbsoluteFill style={{background: C.bg}} />;
   const meta = D.meta || {};
   const beats: any[] = D.beats || [];
@@ -284,7 +288,7 @@ export const Compositor: React.FC<{data?: any; extraComponents?: Record<string, 
     <AbsoluteFill style={{background: C.bg, fontFamily: FONT, ...cssVars}}>
       <Bg />
 
-      {/* 竖屏中间内容区：16:9 横屏比例面板，背景 #332220 */}
+      {/* 竖屏中间内容区：16:9 白色空屏（直角无圆角），语义组件渲染在其上 */}
       {panel && (
         <div
           style={{
@@ -294,10 +298,6 @@ export const Compositor: React.FC<{data?: any; extraComponents?: Record<string, 
             width: panel.w,
             height: panel.h,
             background: CONTENT_PANEL_BG,
-            borderRadius: 36,
-            border: `1px solid ${C.line}`,
-            boxShadow: C.shadowCard,
-            overflow: 'hidden',
           }}
         />
       )}
