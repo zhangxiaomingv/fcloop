@@ -209,7 +209,7 @@ export const Bg: React.FC = () => {
    顶部 0–358 平台头图区；内容区 230–1196；字幕带 1196–1432；底部 1432–1920（488px）留给抖音/视频号底部 UI；
    右侧互动按钮列留 132px，正文右边界 ≤ x 948。横屏保持原版式。 */
 const VSAFE = {
-  captionBottom: 488,
+  captionBottom: 520, // 488 + 32：字幕底边抬到 y=1400，避开字幕带底部的进度条（1426–1432）
   captionPadLeft: 54,
   captionPadRight: 132,
   captionMaxWidth: 894,
