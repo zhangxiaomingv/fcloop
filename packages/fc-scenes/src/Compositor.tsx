@@ -3,7 +3,7 @@
 // 常驻 UI（Bg/TopBar/ChapterPill/Captions/Footer/Progress/BottomFade）复用 DocReel 的导出。
 import React from 'react';
 import {AbsoluteFill, Audio, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
-import {C, FONT, easeOut, Bg, TopBar, ChapterPill, Captions, Footer, Progress, BottomFade} from './DocReel';
+import {C, FONT, easeOut, applyDocTheme, Bg, TopBar, ChapterPill, Captions, Footer, Progress, BottomFade} from './DocReel';
 import {SCENE_REGISTRY} from './scenes';
 import {H_SCENE_REGISTRY} from './scenes-h';
 import {V3_COMPONENTS, V3Fallback} from './components-v3';
@@ -205,6 +205,7 @@ export const Compositor: React.FC<{data?: any; extraComponents?: Record<string, 
   const frame = useCurrentFrame();
   const {fps, durationInFrames} = useVideoConfig();
   const D = data;
+  applyDocTheme('fcloop');
   if (!D) return <AbsoluteFill style={{background: C.bg}} />;
   const meta = D.meta || {};
   const beats: any[] = D.beats || [];
@@ -262,8 +263,9 @@ export const Compositor: React.FC<{data?: any; extraComponents?: Record<string, 
     </>
   );
 
+  const cssVars = {'--fc-grad-a': C.gradA, '--fc-grad-b': C.gradB, '--fc-grad-c': C.gradC} as React.CSSProperties;
   return (
-    <AbsoluteFill style={{background: C.bg, fontFamily: FONT}}>
+    <AbsoluteFill style={{background: C.bg, fontFamily: FONT, ...cssVars}}>
       <Bg />
 
       {beats.map((raw, i) => {

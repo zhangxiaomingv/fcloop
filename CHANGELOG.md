@@ -1,6 +1,14 @@
 # 更新日志（Changelog）
 
-本项目对外品牌为 **fcloop**（fcloop 自媒体内容生产系统），内部命令与包名沿用 `fc` / `fc-*`。版本号对应 `fc-kit.json` 的 `version`（当前 2.4.0）与 `package.json`。
+本项目对外品牌为 **fcloop**（fcloop 自媒体内容生产系统），内部命令与包名沿用 `fc` / `fc-*`。版本号对应 `fc-kit.json` 的 `version`（当前 2.4.3）与 `package.json`。
+
+## [2.4.3] — 2026-12-28
+
+- **v4（spec v3/v4 渲染）主题对齐暖米基准**：`DocReel` 新增语义色 token 表 `WARM_TOKENS`（暖米底 `#F5F0E6` / 纸面 `#FBF8F1` / 墨字 `#252525` / 品牌橙 `#F47732`）与 `applyDocTheme()`；`Compositor` 渲染时统一套用暖米 token 并注入渐变 CSS 变量；`components-v3` 的色值全部 token 化（图表、代码块、终端、标注、CTA 等）。
+- `director.mjs` 新增 `V4_THEME=fcloop` 与 `V4_PALETTE`：`buildV4Spec` 强制 `meta.theme`、`visual_language.theme` 与 `visual_language.palette` 对齐暖米基准，忽略 LLM 输出；Engineer 生成 `gen.*` 组件时拿到暖米色板。
+- 知识库同步：`knowledge/prompts/director-v4.md`、`engineer-component.md`、`knowledge/visual-language/principles.md` 固定暖米基准，禁止暗色底与紫色霓虹（终端/代码块除外）。
+- 渲染路由：`FcVideo` 优先按 v3/v4（`beat.visual`）走 `Compositor`，旧 `FCLoopVideo` 仅对非 v3 工程生效。
+- 网站在线出片 bridge 切到 v4：`fc produce --orientation=vertical`（AI Director v4）→ `fc run --noDeliver` → 回传成片与封面。
 
 ## [2.4.2] — 2026-12-28
 

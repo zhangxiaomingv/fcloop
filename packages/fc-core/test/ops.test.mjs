@@ -14,7 +14,7 @@ const FIX = path.resolve(HERE, '..', '..', 'fc-spec', 'fixtures', 'spec.v2.verti
 
 test('versionInfo / STAGES 与阶段顺序一致', () => {
   const info = versionInfo();
-  assert.equal(info.version, '2.4.2');
+  assert.equal(info.version, '2.4.3');
   assert.equal(info.specVersion, 2);
   assert.ok(info.commit);
   assert.deepEqual(STAGES, STAGE_ORDER);
@@ -29,13 +29,13 @@ test('newProject --template horizontal-deck 生成可校验工程', async () => 
     assert.equal(res.dir, dir);
     assert.equal(res.template, 'horizontal-deck');
     assert.equal(res.slug, 'fc-ops-demo');
-    assert.equal(res.kit.version, '2.4.2');
+    assert.equal(res.kit.version, '2.4.3');
     const spec = JSON.parse(fs.readFileSync(path.join(dir, 'scripts', 'spec.json'), 'utf8'));
     assert.equal(spec.meta.title, '测试演示');
     assert.equal(spec.meta.slug, 'fc-ops-demo');
     const cfg = JSON.parse(fs.readFileSync(path.join(dir, 'fc.config.json'), 'utf8'));
     assert.equal(cfg.slug, 'fc-ops-demo');
-    assert.equal(cfg.kit.version, '2.4.2');
+    assert.equal(cfg.kit.version, '2.4.3');
     assert.ok(fs.existsSync(path.join(dir, 'src', 'Root.tsx')));
     const root = fs.readFileSync(path.join(dir, 'src', 'Root.tsx'), 'utf8');
     assert.ok(/from\s+['"]fc-scenes['"]/.test(root));

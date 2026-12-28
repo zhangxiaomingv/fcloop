@@ -17,7 +17,10 @@ import {
   useVideoConfig,
 } from 'remotion';
 
-/* ============================ 设计 token（与 fc-kit dark 主题一致） ============================ */
+/* ============================ 设计 token ============================
+   dark = 旧 DocReel v2 文档流默认（模块初始值，不调用 applyDocTheme 时保持）；
+   warm = fcloop 暖米基准（#F5F0E6 暖米底 + #252525 墨色字 + #F47732 品牌橙），
+   Compositor(v3/v4) 在入口 applyDocTheme() 切换。 */
 export const C = {
   bg: '#07090D',
   paper: '#0E1218',
@@ -35,12 +38,118 @@ export const C = {
   red: '#FF3B30',
   yellow: '#FFE600',
   onAccent: '#04121A',
+  // 语义 token（dark 默认 → applyDocTheme 后切 warm）
+  accentSoft: 'rgba(0,195,255,.13)',
+  accentBorder: 'rgba(0,195,255,.45)',
+  accentText: '#8BE6FF',
+  accentLine: 'rgba(0,195,255,.14)',
+  accentPill: 'rgba(0,195,255,.12)',
+  accentRgb: '0,195,255',
+  hl: '#FFE600',
+  hlDim: 'rgba(255,230,0,.62)',
+  captionText: '#FFFFFF',
+  captionDim: 'rgba(255,255,255,.40)',
+  captionShadow: '0 4px 0 #05070B, 0 0 18px rgba(0,0,0,.92), 0 0 40px rgba(0,0,0,.6)',
+  badgeBg: 'rgba(22,27,36,.85)',
+  footerInk: 'rgba(226,236,246,.60)',
+  progressTrack: 'rgba(255,255,255,.08)',
+  bgGlowA: 'rgba(0,195,255,.16)',
+  bgGlowB: 'rgba(254,165,254,.11)',
+  bgGrid: 'rgba(255,255,255,.03)',
+  fadeRgb: '7,9,13',
+  fadeSolid: '#07090D',
+  codeBg: '#0B0F16',
+  codeText: '#DCE6F2',
+  codeHlBg: 'rgba(0,195,255,.14)',
+  terminalBg: '#0A0E14',
+  terminalText: '#DCE6F2',
+  mediaBg: '#0B0F16',
+  barBg: 'rgba(255,255,255,.06)',
+  annotationShade: 'rgba(7,9,13,.5)',
+  annotationLabelInk: '#07090D',
+  chartBarBg: 'linear-gradient(90deg,#2B3A55,#4C66A0)',
+  statDeltaBg: 'rgba(53,200,56,.14)',
+  statDeltaBorder: 'rgba(53,200,56,.5)',
+  fallbackBorder: 'rgba(255,255,255,.25)',
+  fallbackText: '#C9D4E0',
+  shadowCard: '0 24px 60px rgba(0,0,0,.45)',
+  shadowMedia: '0 26px 70px rgba(0,0,0,.5)',
+  gradA: '#00C3FF',
+  gradB: '#95AAFE',
+  gradC: '#FEA5FE',
 } as Record<string, string>;
+
+/* fcloop 暖米基准（与 themes/fcloop.ts 对齐：#F5F0E6 / #252525 / #F47732） */
+export const WARM_TOKENS: Record<string, string> = {
+  bg: '#F5F0E6',
+  paper: '#FBF8F1',
+  panel: '#FBF8F1',
+  panel2: '#EDE3D1',
+  ink: '#252525',
+  inkSoft: '#4A4640',
+  muted: '#6E685F',
+  dim: 'rgba(37,37,37,.44)',
+  line: 'rgba(37,37,37,.12)',
+  cyan: '#F47732',
+  blue: '#7C6A56',
+  pink: '#C96A4B',
+  green: '#5F7F55',
+  red: '#C2401F',
+  yellow: '#B8781C',
+  onAccent: '#252525',
+  accentSoft: 'rgba(244,119,50,.14)',
+  accentBorder: 'rgba(244,119,50,.45)',
+  accentText: '#C94E12',
+  accentLine: 'rgba(244,119,50,.16)',
+  accentPill: 'rgba(244,119,50,.12)',
+  accentRgb: '244,119,50',
+  hl: '#C94E12',
+  hlDim: 'rgba(201,78,18,.55)',
+  captionText: '#252525',
+  captionDim: 'rgba(37,37,37,.32)',
+  captionShadow: 'none',
+  badgeBg: '#FBF8F1',
+  footerInk: 'rgba(37,37,37,.55)',
+  progressTrack: 'rgba(37,37,37,.12)',
+  bgGlowA: 'rgba(232,221,201,.60)',
+  bgGlowB: 'rgba(232,221,201,.45)',
+  bgGrid: 'rgba(37,37,37,.035)',
+  fadeRgb: '245,240,230',
+  fadeSolid: '#F5F0E6',
+  codeBg: '#252525',
+  codeText: 'rgba(245,240,230,.88)',
+  codeHlBg: 'rgba(244,119,50,.16)',
+  terminalBg: '#252525',
+  terminalText: 'rgba(245,240,230,.86)',
+  mediaBg: '#FBF8F1',
+  barBg: 'rgba(37,37,37,.06)',
+  annotationShade: 'rgba(37,37,37,.45)',
+  annotationLabelInk: '#FBF8F1',
+  chartBarBg: 'linear-gradient(90deg,#E8DDC9,#D9C8AB)',
+  statDeltaBg: 'rgba(95,127,85,.14)',
+  statDeltaBorder: 'rgba(95,127,85,.45)',
+  fallbackBorder: 'rgba(37,37,37,.25)',
+  fallbackText: '#4A4640',
+  shadowCard: '0 8px 24px rgba(37,37,37,.10)',
+  shadowMedia: '0 14px 34px rgba(37,37,37,.10)',
+  gradA: '#F47732',
+  gradB: '#EC6A2A',
+  gradC: '#D9571A',
+};
+
+let _docTheme = 'dark';
+export const isWarm = () => _docTheme === 'fcloop';
+/** Compositor(v3/v4) 入口调用：切到 fcloop 暖米基准；DocReel(v2) 不调用则保持 dark */
+export function applyDocTheme(_name?: string) {
+  Object.assign(C, WARM_TOKENS);
+  _docTheme = 'fcloop';
+}
+
 export const FONT = '"Noto Sans CJK SC", "Noto Sans SC", "PingFang SC", sans-serif';
 export const TITLE = '"Smiley Sans Oblique", "Noto Sans CJK SC", sans-serif';
 export const SERIF = '"Noto Serif CJK SC", "Noto Serif SC", serif';
 export const MONO = '"Noto Sans Mono CJK SC", "DejaVu Sans Mono", monospace';
-export const GRAD = 'linear-gradient(135deg,#00C3FF 0%,#95AAFE 52%,#FEA5FE 100%)';
+export const GRAD = 'linear-gradient(135deg,var(--fc-grad-a,#00C3FF) 0%,var(--fc-grad-b,#95AAFE) 52%,var(--fc-grad-c,#FEA5FE) 100%)';
 export const gradText: React.CSSProperties = {
   backgroundImage: GRAD,
   WebkitBackgroundClip: 'text',
@@ -52,7 +161,7 @@ const FAMS: Record<string, string> = {FONT, TITLE, SERIF, MONO};
 const fam = (f?: string) => (f ? FAMS[f] || f : FONT);
 
 /* 颜色 token：名字（red/cyan/muted/…）或直接 #hex；也可用单字母简写 */
-const COLORS: Record<string, string | null> = {
+const COLORS = (): Record<string, string | null> => ({
   g: null,
   c: C.cyan,
   r: C.red,
@@ -65,8 +174,8 @@ const COLORS: Record<string, string | null> = {
   k: C.ink,
   o: C.inkSoft,
   G: C.green,
-};
-export const col = (v: any, d: string): string => (v == null ? d : COLORS[v] ?? C[v] ?? String(v));
+});
+export const col = (v: any, d: string): string => (v == null ? d : COLORS()[v] ?? C[v] ?? String(v));
 
 /* 行内标记：[[g|渐变]] [[c|青]] [[r|红]] [[s|红删除线]] [[y|黄]] [[m|灰]] [[p|粉]] [[b|蓝]] [[k|白]] [[o|浅灰]] [[d|暗]] [[G|绿]]，前缀 * 表加粗，例如 [[*c|LLM]] */
 export const rich = (text: any, key = 'x'): React.ReactNode => {
@@ -189,15 +298,14 @@ export const Bg: React.FC = () => {
     <AbsoluteFill style={{background: C.bg}}>
       <AbsoluteFill
         style={{
-          background: 'radial-gradient(820px 620px at 100% 0%, rgba(0,195,255,.16), transparent 68%)',
+          background: `radial-gradient(820px 620px at 100% 0%, ${C.bgGlowA}, transparent 68%)`,
           transform: `translate(${dx}px, ${dy}px)`,
         }}
       />
-      <AbsoluteFill style={{background: 'radial-gradient(720px 560px at 0% 100%, rgba(254,165,254,.11), transparent 70%)'}} />
+      <AbsoluteFill style={{background: `radial-gradient(720px 560px at 0% 100%, ${C.bgGlowB}, transparent 70%)`}} />
       <AbsoluteFill
         style={{
-          backgroundImage:
-            'linear-gradient(rgba(255,255,255,.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.03) 1px, transparent 1px)',
+          backgroundImage: `linear-gradient(${C.bgGrid} 1px, transparent 1px), linear-gradient(90deg, ${C.bgGrid} 1px, transparent 1px)`,
           backgroundSize: '60px 60px',
         }}
       />
@@ -276,7 +384,7 @@ export const TopBar: React.FC<{meta: any}> = ({meta}) => {
               fontSize: 22,
               fontWeight: 800,
               color: C.inkSoft,
-              background: 'rgba(22,27,36,.85)',
+              background: C.badgeBg,
               border: `1.5px solid ${C.line}`,
               borderRadius: 999,
               padding: '9px 20px',
@@ -315,13 +423,13 @@ export const ChapterPill: React.FC<{label: string; p: number}> = ({label, p}) =>
         gap: 12,
         padding: '0 24px',
         borderRadius: 999,
-        background: 'rgba(0,195,255,.13)',
-        border: '1.5px solid rgba(0,195,255,.45)',
+        background: C.accentSoft,
+        border: `1.5px solid ${C.accentBorder}`,
         fontFamily: FONT,
         fontSize: 25,
         fontWeight: 800,
         letterSpacing: 2,
-        color: '#8BE6FF',
+        color: C.accentText,
         opacity: p,
         transform: `translateX(${(1 - p) * -16}px)`,
       }}
@@ -360,10 +468,10 @@ export const Captions: React.FC<{data: any}> = ({data}) => {
           fontSize: big,
           lineHeight: 1.26,
           textAlign: 'center',
-          color: '#fff',
+          color: C.captionText,
           letterSpacing: 1,
           maxWidth: vertical ? VSAFE.captionMaxWidth : 1000,
-          textShadow: '0 4px 0 #05070B, 0 0 18px rgba(0,0,0,.92), 0 0 40px rgba(0,0,0,.6)',
+          textShadow: C.captionShadow,
         }}
       >
         {chars.map((ch: any, i: number) => {
@@ -371,11 +479,11 @@ export const Captions: React.FC<{data: any}> = ({data}) => {
           const spoken = s > 0 && t >= s - 0.02;
           const color = ch.hl
             ? spoken
-              ? '#FFE600'
-              : 'rgba(255,230,0,.62)'
+              ? C.hl
+              : C.hlDim
             : spoken
-              ? '#FFFFFF'
-              : 'rgba(255,255,255,.40)';
+              ? C.captionText
+              : C.captionDim;
           const p = s > 0 ? lin(t, s - 0.02, s + 0.1) : 0;
           const sc = s > 0 && p > 0 && p < 1 ? 1 + 0.14 * (1 - p) : 1;
           return (
@@ -408,12 +516,12 @@ export const Footer: React.FC<{meta: any}> = ({meta}) => {
         fontSize: vertical ? 24 : 27,
         fontWeight: 700,
         letterSpacing: 2,
-        color: 'rgba(226,236,246,.60)',
+        color: C.footerInk,
       }}
     >
       <svg width={28} height={28} viewBox="0 0 24 24" style={{display: 'block'}}>
-        <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="rgba(226,236,246,.6)" strokeWidth="2.4" />
-        <line x1="15.6" y1="15.6" x2="21" y2="21" stroke="rgba(226,236,246,.6)" strokeWidth="2.4" strokeLinecap="round" />
+        <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke={C.footerInk} strokeWidth="2.4" />
+        <line x1="15.6" y1="15.6" x2="21" y2="21" stroke={C.footerInk} strokeWidth="2.4" strokeLinecap="round" />
       </svg>
       {footer}
     </div>
@@ -430,8 +538,8 @@ export const Progress: React.FC = () => {
     <div
       style={
         vertical
-          ? {position: 'absolute', left: VSAFE.captionPadLeft, right: VSAFE.captionPadRight, bottom: VSAFE.progressBottom, height: 6, borderRadius: 3, overflow: 'hidden', background: 'rgba(255,255,255,.08)'}
-          : {position: 'absolute', left: 0, right: 0, bottom: 0, height: 6, background: 'rgba(255,255,255,.08)'}
+          ? {position: 'absolute', left: VSAFE.captionPadLeft, right: VSAFE.captionPadRight, bottom: VSAFE.progressBottom, height: 6, borderRadius: 3, overflow: 'hidden', background: C.progressTrack}
+          : {position: 'absolute', left: 0, right: 0, bottom: 0, height: 6, background: C.progressTrack}
       }
     >
       <div style={{height: 6, width: `${p * 100}%`, background: GRAD}} />
@@ -451,8 +559,8 @@ export const BottomFade: React.FC = () => {
         bottom: 0,
         height: vertical ? VSAFE.fadeHeight : 640,
         background: vertical
-          ? 'linear-gradient(180deg, rgba(7,9,13,0) 0%, rgba(7,9,13,.88) 22%, #07090D 34%, #07090D 100%)'
-          : 'linear-gradient(180deg, rgba(7,9,13,0) 0%, rgba(7,9,13,.80) 52%, #07090D 100%)',
+          ? `linear-gradient(180deg, rgba(${C.fadeRgb},0) 0%, rgba(${C.fadeRgb},.88) 22%, ${C.fadeSolid} 34%, ${C.fadeSolid} 100%)`
+          : `linear-gradient(180deg, rgba(${C.fadeRgb},0) 0%, rgba(${C.fadeRgb},.80) 52%, ${C.fadeSolid} 100%)`,
         pointerEvents: 'none',
       }}
     />
@@ -1670,7 +1778,7 @@ const ShotDocSave: React.FC<ShotProps> = ({p, t, R}) => {
             height: 112,
             padding: '0 40px',
             borderRadius: 999,
-            background: 'rgba(22,27,36,.85)',
+            background: C.badgeBg,
             border: '2px solid rgba(255,255,255,.35)',
             color: C.ink,
             fontFamily: FONT,
