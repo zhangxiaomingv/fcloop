@@ -29,8 +29,16 @@ export const LAYOUT_PRESETS: Record<string, any> = {
 };
 // 竖屏手机端安全区（与 fcloop/theme.config.ts 一致）：顶部 0–358 平台头图区，内容区 230–1196，
 // 字幕带 1196–1432，底部 1432–1920（488px）留给抖音/视频号底部 UI；右侧互动按钮列留 132px。
+// 竖屏中间内容区为 16:9 横屏比例面板 panel：1080×607.5（=1080×9/16），在 y 230–1196 内垂直居中
+// （y 409.25–1016.75），背景色 #332220；main 是面板内留边后的可绘制内容区（左右 54、上下 40）。
+// 横屏保持原版式（无 panel）。
+export const CONTENT_PANEL_BG = '#332220';
 export const LAYOUT_AREAS: Record<string, any> = {
-  vertical: {canvas: {w: 1080, h: 1920}, main: {x: 54, y: 230, w: 972, h: 966}},
+  vertical: {
+    canvas: {w: 1080, h: 1920},
+    panel: {x: 0, y: 409.25, w: 1080, h: 607.5},
+    main: {x: 54, y: 449.25, w: 972, h: 527.5},
+  },
   horizontal: {canvas: {w: 1920, h: 1080}, main: {x: 110, y: 90, w: 1700, h: 800}},
 };
 export const LEGACY_PREFIX = 'legacy.';
@@ -222,6 +230,14 @@ export const Compositor: React.FC<{data?: any; extraComponents?: Record<string, 
     w: (A.main.w * W) / A.canvas.w,
     h: (A.main.h * H) / A.canvas.h,
   };
+  const panel = A.panel
+    ? {
+        x: (A.panel.x * W) / A.canvas.w,
+        y: (A.panel.y * H) / A.canvas.h,
+        w: (A.panel.w * W) / A.canvas.w,
+        h: (A.panel.h * H) / A.canvas.h,
+      }
+    : null;
 
   // ---- BGM 包络（与 DocReel / FcVideo 一致） ----
   const bgm = D.bgm && D.bgm.file ? D.bgm : null;
@@ -267,6 +283,20 @@ export const Compositor: React.FC<{data?: any; extraComponents?: Record<string, 
   return (
     <AbsoluteFill style={{background: C.bg, fontFamily: FONT, ...cssVars}}>
       <Bg />
+
+      {/* 竖屏中间内容区：16:9 横屏比例面板，背景 #332220 */}
+      {panel && (
+        <div
+          style={{
+            position: 'absolute',
+            left: panel.x,
+            top: panel.y,
+            width: panel.w,
+            height: panel.h,
+            background: CONTENT_PANEL_BG,
+          }}
+        />
+      )}
 
       {beats.map((raw, i) => {
         // 末 beat 延续到 totalSec（覆盖尾部停留，避免尾帧只剩背景）
