@@ -1,6 +1,14 @@
 # 更新日志（Changelog）
 
-本项目对外品牌为 **fcloop**（fcloop 自媒体内容生产系统），内部命令与包名沿用 `fc` / `fc-*`。版本号对应 `fc-kit.json` 的 `version`（当前 2.3.0）与 `package.json`。
+本项目对外品牌为 **fcloop**（fcloop 自媒体内容生产系统），内部命令与包名沿用 `fc` / `fc-*`。版本号对应 `fc-kit.json` 的 `version`（当前 2.4.0）与 `package.json`。
+
+## [2.4.0] — 2026-12-28
+
+- **FC AI Director · spec v4**：新增 `fc produce <article.md|-> <project>`。内容分析 → 五域知识库导演（创意方向 / 叙事 / 视觉语言 / 运镜 / 质量控制）→ spec v4 确定性校验与编译 → Remotion 工程师 LLM 生成 `gen.*` 动态组件 → 静态扫描 / esbuild 编译 / still 探针 / 自动降级 → `fc run` 出片。
+- 新增 `knowledge/` 五域知识与版本化提示词（`director-v4.md`、`engineer-component.md`），`.claude/skills/` 七个 FC Skill 骨架。
+- 每一次 LLM 调用落盘生产记录到工程 `scripts/director/attempts/`，汇总索引 `scripts/director/index.json`。
+- spec v4 schema、`compileV4` 确定性编译、`fc spec migrate` v2/v3→v4；`generated_components` 清单 `scripts/generated-components.json` 与降级报告 `out/generated-report.json`；`quality_control.profile` 质量档位。
+- **旧链路禁用**：`fc direct` 与 `fc create --engine=v3` 停止使用（源码保留为 legacy，命令直接报错并提示改用 `fc produce`）；`fc create` 仅保留 v2 文档流。
 
 ## 未发布（品牌升级 · 2026-12-27）
 

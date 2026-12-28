@@ -5,7 +5,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {KIT_PIPELINE, ensureDir, exists, ffprobeDur, log, readJson, warn, writeJson} from './common.mjs';
 import {imgRef} from './assets.mjs';
-import {AI_MEDIA_ALLOWED_ROLES} from '../../fc-spec/src/index.mjs';
+import {AI_MEDIA_ALLOWED_ROLES, resolveQualityProfile} from '../../fc-spec/src/index.mjs';
 import {fingerprint, registerFingerprint} from './diversity.mjs';
 import {coverDuration} from './render.mjs';
 import {hashInputs, sha256File, atomicWriteJson, isStageFresh, beginStage, completeStage, failStage} from './state.mjs';
@@ -186,6 +186,18 @@ function assetsCheck(root, spec, add) {
 /** SEO / 收藏长尾检查（P1-7）：新字段（structure/search/save/series）存在时严格校验，旧 spec 只提醒 */
 export function seoCheck(spec, add) {
   const meta = spec.meta || {};
+  let profile;
+  try {
+    profile = resolveQualityProfile(spec);
+  } catch (e) {
+    add('block', e.message);
+    return;
+  }
+  if (profile.id !== 'seo') {
+    // 非 seo 档：SEO / 收藏终卡规则不阻断，只记录档位（合规与 AI 声明由 compliance() 独立阻断）
+    add('info', `质量档位 ${profile.id}：跳过 SEO/收藏硬规则`);
+    return;
+  }
   const hasNew = meta.search !== undefined || meta.save !== undefined || meta.series !== undefined || meta.structure !== undefined;
   if (!hasNew) {
     add('warn', '旧 spec 未声明 meta.search/save/series：建议用 fc brief 生成（含收藏终卡、搜索词、系列字段）');
@@ -197,23 +209,24 @@ export function seoCheck(spec, add) {
   const last = spec.beats[spec.beats.length - 1];
   const lastName = last?.visual ? last.visual.component : last?.scene;
   const lastOk = last?.visual ? last.visual.component === 'card.cta' : last?.scene === want;
-  if (!last || !lastOk) add('block', `缺少收藏终卡：最后一个 beat 必须是 ${want}${v3 ? '（或组件 card.cta）' : ''}（实际 ${lastName || '无'}）`);
+  if (profile.cta.required && (!last || !lastOk)) add('block', `缺少收藏终卡：最后一个 beat 必须是 ${want}${v3 ? '（或组件 card.cta）' : ''}（实际 ${lastName || '无'}）`);
   const kw = meta.search?.keyword;
   if (!kw || !String(kw).trim()) {
-    add('block', '缺少目标搜索词 meta.search.keyword（长尾/搜索流量入口）');
+    if (profile.keyword.required) add('block', '缺少目标搜索词 meta.search.keyword（长尾/搜索流量入口）');
+    else add('info', '未设置目标搜索词（当前档位不强制）');
     return;
   }
   const titleText = [meta.title, meta.search?.title].filter(Boolean).join(' ');
-  if (!titleText.includes(kw)) add('block', `标题未包含目标搜索词「${kw}」（当前: ${titleText || '空'}）`);
+  if (profile.keyword.inTitle && !titleText.includes(kw)) add('block', `标题未包含目标搜索词「${kw}」（当前: ${titleText || '空'}）`);
   const coverLines = (meta.cover?.lines || []).map((l) => (typeof l === 'string' ? l : l?.text || '')).join(' ');
   const first = spec.beats[0];
   const fp = first?.visual ? first.visual.props || {} : first?.props || {};
   const firstText = [first?.text, fp.title, fp.sub, ...(fp.lines || []).map((l) => (typeof l === 'string' ? l : l?.text || ''))].filter(Boolean).join(' ');
   const hookText = `${coverLines} ${firstText}`;
-  if (!hookText.includes(kw)) add('block', `封面/首屏钩子未包含目标搜索词「${kw}」（当前首屏: ${firstText.slice(0, 60) || '空'}）`);
+  if (profile.keyword.inFirstBeat && !hookText.includes(kw)) add('block', `封面/首屏钩子未包含目标搜索词「${kw}」（当前首屏: ${firstText.slice(0, 60) || '空'}）`);
   const em = (spec.captions?.emphasis || []).map(String);
-  if (!em.some((w) => w.includes(kw) || kw.includes(w))) add('block', `字幕关键词高亮未对齐搜索词「${kw}」（spec.captions.emphasis 缺该词）`);
-  if (!meta.save?.reason) add('block', '缺少收藏理由 meta.save.reason（用户为什么要把这条存下来）');
+  if (profile.keyword.inEmphasis && !em.some((w) => w.includes(kw) || kw.includes(w))) add('block', `字幕关键词高亮未对齐搜索词「${kw}」（spec.captions.emphasis 缺该词）`);
+  if (profile.save.required && !meta.save?.reason) add('block', '缺少收藏理由 meta.save.reason（用户为什么要把这条存下来）');
   if (meta.series) {
     if (!meta.series.next) add('warn', '系列片建议填写 meta.series.next（片尾下集预告）');
     if (!meta.series.name) add('warn', '系列片建议填写 meta.series.name（系列名）');

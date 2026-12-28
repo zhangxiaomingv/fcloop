@@ -1,0 +1,33 @@
+{
+  "title": "<作品标题，含 searchKeyword>",
+  "theme": "fcloop",
+  "searchKeyword": "<2-12 字原文词>",
+  "saveReason": "<15-25 字收藏理由>",
+  "publish": {
+    "titles": ["<主标题>", "<备选标题>"],
+    "description": "<80-150 字，含 searchKeyword 与 AI 声明>",
+    "hashtags": ["#<搜索词>", "#AI出片"],
+    "pinnedComment": "<引导收藏/关注一句话>"
+  },
+  "beats": [
+    {
+      "id": "hook",
+      "intent": "hook",
+      "text": "<逐字摘自原文，含 searchKeyword>",
+      "visual": {"component": "text.headline", "props": {"text": "<含 keyword 的大字>"}, "layout": "center", "motion": {"in": "fade-up"}},
+      "source": {"quote": "<对应原文句子>"},
+      "transition": "none"
+    },
+    {
+      "id": "cta",
+      "intent": "cta",
+      "text": "这条视频全程由 AI 生成。觉得有用先收藏，想学 AI 出片，关注我。",
+      "visual": {
+        "component": "card.cta",
+        "props": {"headline": "先收藏，再慢慢看", "reason": "<saveReason>", "keyword": "<searchKeyword>", "button": "关注", "action": "想学 AI 出片，关注我"},
+        "layout": "center",
+        "motion": {"in": "fade-up"}
+      }
+    }
+  ]
+}

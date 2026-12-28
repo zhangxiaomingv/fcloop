@@ -1,0 +1,28 @@
+{
+  "ok": false,
+  "scores": {
+    "content_fidelity": 0,
+    "narrative": 0,
+    "visual_hierarchy": 0,
+    "composition": 0,
+    "motion": 0,
+    "sound": 0,
+    "captions": 0,
+    "compliance": 0,
+    "seo": 0,
+    "technical": 0
+  },
+  "defects": [
+    {
+      "id": "D1",
+      "dimension": "visual_hierarchy",
+      "severity": "blocker | major | minor",
+      "beatId": "hook",
+      "frame": 0,
+      "problem": "",
+      "suggestedFix": "",
+      "owner": "fc-storyboard | fc-visual-director | fc-motion-designer | fc-remotion-engineer"
+    }
+  ],
+  "summary": ""
+}

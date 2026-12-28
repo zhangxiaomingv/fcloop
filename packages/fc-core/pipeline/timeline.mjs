@@ -2,11 +2,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
-import {exists, ffprobeDur, log, readJson, writeJson} from './common.mjs';
+import {exists, ffprobeDur, log, readJson, warn, writeJson} from './common.mjs';
 import {hashInputs, atomicWriteJson, beginStage, completeStage, isStageFresh} from './state.mjs';
 import {DEFAULT_TRANSITIONS, ARTIFACT_VERSION, assertArtifact} from '../../fc-spec/src/index.mjs';
 import {imgRef} from './assets.mjs';
 import {matchVideoManifest} from './semantic.mjs';
+import {GEN_PREFIX, readGeneratedManifest, readGeneratedDefs, generatedMap, isGeneratedActive, syncGenerated, probeGenerated} from './generated.mjs';
 
 const isPunct = (c, prev = '', next = '') => {
   if (c === '.' && /[A-Za-z0-9]/.test(prev) && /[A-Za-z0-9]/.test(next)) return false;
@@ -260,8 +261,8 @@ export function resolveProps(root, spec, scene, props, item = {}) {
   return {scene, props: p};
 }
 
-/** v3：解析 beat.visual 的素材引用；media.* 缺素材时确定性降级为 text.quote */
-export function resolveVisualProps(root, spec, item, manifest = null) {
+/** v3：解析 beat.visual 的素材引用；media.* 缺素材 / gen.* 缺失或降级时确定性降级为 text.quote */
+export function resolveVisualProps(root, spec, item, manifest = null, opts = {}) {
   const man = manifest || readJson(path.join(root, 'public', 'img', 'manifest.json'), {});
   const v = item.visual || {};
   const comp = v.component;
@@ -269,6 +270,28 @@ export function resolveVisualProps(root, spec, item, manifest = null) {
     const name = comp.slice('legacy.'.length);
     const r = resolveProps(root, spec, name, v.props || {}, item);
     return {scene: r.scene, props: r.props, visual: {...v, component: `legacy.${r.scene}`, props: r.props}};
+  }
+  if (typeof comp === 'string' && comp.startsWith(GEN_PREFIX)) {
+    const defs = opts.generated || readGeneratedDefs(root);
+    const def = generatedMap(defs)[comp];
+    const reason = !def ? `未登记生成组件 ${comp}` : !isGeneratedActive(def) ? (def.reason || `生成组件 ${comp} 已降级`) : null;
+    if (reason) {
+      const snippet = [...String(item.text || '').replace(/\s+/g, ' ')].slice(0, 40).join('').trim() || '…';
+      return {
+        scene: 'text.quote',
+        props: {},
+        visual: {
+          ...v,
+          component: 'text.quote',
+          layout: v.layout || {preset: 'center'},
+          motion: v.motion || {in: 'fade-up'},
+          props: {text: snippet, _degradedFrom: comp, _degradeReason: reason},
+        },
+        degraded: {from: comp, reason},
+      };
+    }
+    const merged = {...(def.defaults || {}), ...(v.props || {})};
+    return {scene: comp, props: {}, visual: {...v, props: merged}};
   }
   const p = structuredClone(v.props || {});
   const decls = (item.assets || []).map((a) => (typeof a === 'string' ? {id: a} : a)).filter((a) => a && a.id);
@@ -346,7 +369,16 @@ export function runBuild(root, spec, flags = {}) {
       return [ext, st.size, Math.round(st.mtimeMs)];
     });
   });
-  const stageFp = hashInputs({spec: {meta: spec.meta, timing: spec.timing, captions: spec.captions, audio: spec.audio, assets: spec.assets, beats: spec.beats}, noTransitions: !!flags.noTransitions, vo: voStats});
+  // 生成组件：先同步清单/注册表（无清单的老工程零影响）
+  let genMan = null;
+  try {
+    const gs = syncGenerated(root);
+    genMan = gs.manifest || readGeneratedManifest(root);
+  } catch (e) {
+    warn(`生成组件同步异常: ${e.message}`);
+    genMan = readGeneratedManifest(root);
+  }
+  const stageFp = hashInputs({spec: {meta: spec.meta, timing: spec.timing, captions: spec.captions, audio: spec.audio, assets: spec.assets, beats: spec.beats}, noTransitions: !!flags.noTransitions, vo: voStats, ...(genMan ? {generated: genMan.components} : {})});
   // 文档流：docStage 截图必须存在于 public/ 下（路径相对 public/）
   const docShots = spec.meta?.docreel?.shots || [];
   docShots.forEach((s, i) => {
@@ -360,7 +392,16 @@ export function runBuild(root, spec, flags = {}) {
   const dataFile = path.join(root, 'src', 'data.generated.json');
   if (!flags.force && isStageFresh(root, 'build', stageFp, [dataFile])) {
     log(`build 已是最新（src/data.generated.json），跳过`);
-    return {data: readJson(dataFile, null), skipped: true};
+    let prevData = readJson(dataFile, null);
+    if (genMan) {
+      try {
+        const pr = probeGenerated(root, spec, {data: prevData});
+        if (pr.data) prevData = pr.data;
+      } catch (e) {
+        warn(`生成组件探针异常: ${e.message}`);
+      }
+    }
+    return {data: prevData, skipped: true};
   }
   beginStage(root, 'build', stageFp);
 
@@ -382,7 +423,7 @@ export function runBuild(root, spec, flags = {}) {
     const hold = Number(item.duration) > 0 ? Number(item.duration) : 0;
     const end = +(Math.max(voEnd, start + hold) + GAP).toFixed(3);
     const transition = i === 0 ? 'none' : TRF > 0 ? item.transition || DEFAULT_TRANSITIONS[(i - 1) % DEFAULT_TRANSITIONS.length] : 'none';
-    const resolved = isV3 && item.visual ? resolveVisualProps(root, spec, item) : resolveProps(root, spec, item.scene, item.props, item);
+    const resolved = isV3 && item.visual ? resolveVisualProps(root, spec, item, null, genMan ? {generated: genMan.components} : {}) : resolveProps(root, spec, item.scene, item.props, item);
     const beatOut = {
       id: item.id,
       n,
@@ -500,11 +541,20 @@ export function runBuild(root, spec, flags = {}) {
   assertArtifact(data);
   const prev = readJson(dataFile, null);
   if (JSON.stringify(prev) !== JSON.stringify(data)) atomicWriteJson(dataFile, data);
+  let outData = data;
+  if (genMan) {
+    try {
+      const pr = probeGenerated(root, spec, {data});
+      if (pr.data) outData = pr.data;
+    } catch (e) {
+      warn(`生成组件探针异常: ${e.message}`);
+    }
+  }
   completeStage(root, 'build', stageFp, [dataFile], {beats: beats.length, captions: captions.length, totalSec: total});
-  log(`timeline: total ${total}s / ${data.totalFrames} frames; beats ${beats.length}; captions ${captions.length}; sfx ${sfx.length}`);
-  for (const b of beats) {
+  log(`timeline: total ${total}s / ${outData.totalFrames} frames; beats ${beats.length}; captions ${captions.length}; sfx ${sfx.length}`);
+  for (const b of outData.beats) {
     const sc = b.degraded ? `${b.scene}(降级${b.degraded.from})` : b.scene;
     console.log(`  ${String(b.id).padEnd(8)} ${b.start.toFixed(2)} → ${b.end.toFixed(2)}  ${String(sc).padEnd(11)} ${b.transition.padEnd(9)} vo ${b.dur.toFixed(2)}s`);
   }
-  return data;
+  return outData;
 }

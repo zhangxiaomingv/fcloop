@@ -1120,4 +1120,4 @@ ${text}
 ARTICLE>>>`;
 }
 
-export {analystPrompt, normalizeAnalysis, directorPrompt, normalizePlan, buildV3Spec, v3RepairPrompt, checkV3Verbatim, componentCatalog, layoutCatalog, componentSignature, verbatimNorm as v3VerbatimNorm, locateInArticle, V3_GUIDE} from './v3.mjs';
+export {analystPrompt, normalizeAnalysis, directorPrompt, normalizePlan, buildV3Spec, v3RepairPrompt, checkV3Verbatim, componentCatalog, layoutCatalog, componentSignature, verbatimNorm as v3VerbatimNorm, locateInArticle, V3_GUIDE, renderPromptTemplate, KNOWLEDGE_DIR, PROMPTS_DIR} from './v3.mjs';

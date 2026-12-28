@@ -1,9 +1,10 @@
 // article（文章文本）→ brief（LLM 生成分镜 beats）→ 可选写入工程
 import fs from 'node:fs';
 import path from 'node:path';
-import {articlePromptTemplate, briefToSpec} from '../../fc-brain/src/index.mjs';
+import {articlePromptTemplate, briefToSpec, renderPromptTemplate} from '../../fc-brain/src/index.mjs';
 import {briefProject} from './brief.mjs';
 import {ensureDir, writeJson} from '../pipeline/common.mjs';
+import {makeAttempt, writeAttempts} from './attempts.mjs';
 
 /** 账号固定项：brand/voice/rate/disclosure/series/封面落款；LLM 只负责文章内容，其余一律这里合并（可用 --defaults 覆盖） */
 export const ARTICLE_DEFAULTS = {
@@ -59,7 +60,7 @@ export function extractJson(text) {
 }
 
 /** 调 Anthropic 兼容 Messages API（本机默认 DeepSeek: ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic） */
-export async function callArticleLLM(prompt, {model, maxTokens = 16384, timeoutMs = 180000, fetchImpl = fetch} = {}) {
+export async function callArticleLLM(prompt, {model, maxTokens = 16384, timeoutMs = 180000, fetchImpl = fetch, system = '你是严谨的短视频分镜编导。只输出一个 JSON 对象，不要 markdown 代码块，不要解释文字。'} = {}) {
   const base = String(process.env.FC_ARTICLE_BASE_URL || process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com').replace(/\/+$/, '');
   const token = process.env.FC_ARTICLE_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_API_KEY || process.env.DEEPSEEK_API_KEY || '';
   const m = model || process.env.FC_ARTICLE_MODEL || process.env.ANTHROPIC_MODEL || 'claude-sonnet-5';
@@ -68,7 +69,7 @@ export async function callArticleLLM(prompt, {model, maxTokens = 16384, timeoutM
   const body = {
     model: m,
     max_tokens: maxTokens,
-    system: '你是严谨的短视频分镜编导。只输出一个 JSON 对象，不要 markdown 代码块，不要解释文字。',
+    system,
     messages: [{role: 'user', content: prompt}],
     // 长文逐条照抄原文时输出 JSON 很长，默认关思考避免 thinking 把 max_tokens 吃光
     ...(String(process.env.FC_ARTICLE_THINKING || '') === '1' ? {} : {thinking: {type: 'disabled'}}),
@@ -346,15 +347,25 @@ export async function articleToBrief(article, opts = {}) {
   let lastErr = null;
   let usage = null;
   let usedModel = model || null;
+  const attemptsLog = [];
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     logFn(`调用 LLM 生成 brief（第 ${attempt}/${maxAttempts} 次）…`);
-    const res = await callArticleLLM(prompt, {model, maxTokens, timeoutMs, fetchImpl});
+    let res;
+    try {
+      res = await callArticleLLM(prompt, {model, maxTokens, timeoutMs, fetchImpl});
+    } catch (e) {
+      attemptsLog.push(makeAttempt({kind: 'brief', attempt, model: usedModel, prompt, validationErrors: [e.message], error: e.message, ok: false}));
+      e.attemptsLog = attemptsLog;
+      throw e;
+    }
     usage = res.usage;
     usedModel = res.model;
     let brief = null;
     let errs = [];
+    let parsed = null;
     try {
       const raw = extractJson(res.text);
+      parsed = raw;
       brief = applyArticleDefaults(raw, {orientation: ori, defaults, source});
       // 文档流镜头由引擎按 beats 逐条生成（docreelFromBeats），不采用 LLM 给的 docreel：
       // LLM 容易只写几个跨大段的总镜头，导致整片画面长时间静止；旧 brief 里的 docreel 一律丢弃
@@ -372,12 +383,15 @@ export async function articleToBrief(article, opts = {}) {
       errs = [e.message];
     }
     if (!errs.length) {
-      return {brief, template, attempts: attempt, model: usedModel, usage, prompt: basePrompt};
+      attemptsLog.push(makeAttempt({kind: 'brief', attempt, model: res.model, prompt, response: res.text, parsed, validationErrors: [], usage: res.usage, stopReason: res.stopReason, ok: true}));
+      return {brief, template, attempts: attempt, model: usedModel, usage, prompt: basePrompt, attemptsLog};
     }
     lastErr = new Error(`LLM 生成的 brief 未通过校验（共试 ${attempt} 次）:\n  - ${errs.join('\n  - ')}`);
+    attemptsLog.push(makeAttempt({kind: 'brief', attempt, model: res.model, prompt, response: res.text, parsed, validationErrors: errs, error: lastErr.message, usage: res.usage, stopReason: res.stopReason, ok: false}));
     logFn(`第 ${attempt} 次未通过: ${errs.join(' | ')}`);
-    prompt = `${basePrompt}\n\n---\n上一次输出没有通过校验，请只修正上面列出的问题，其他已经通过的 beat 文本、顺序、props 原样保留，不要重写整份 brief，修正后重新只输出完整 JSON（不要代码块、不要解释）：\n- ${errs.join('\n- ')}`;
+    prompt = `${basePrompt}${renderPromptTemplate('repair-brief.txt', {ERRORS: errs.join('\n- ')})}`;
   }
+  if (lastErr) lastErr.attemptsLog = attemptsLog;
   throw lastErr;
 }
 
@@ -388,7 +402,11 @@ export async function articleToProject(projectDir, article, opts = {}) {
   if (!opts.dry && res.brief.publish) {
     writeJson(path.join(path.resolve(projectDir), 'scripts', 'publish.json'), res.brief.publish);
   }
-  return {...res, project};
+  let attempts = null;
+  if (!opts.dry && Array.isArray(res.attemptsLog) && res.attemptsLog.length) {
+    attempts = writeAttempts(path.resolve(projectDir), {attemptsLog: res.attemptsLog, meta: {title: res.brief?.title || null, engine: 'v2', template: res.template, model: res.model || null}});
+  }
+  return {...res, project, ...(attempts ? {attemptsRecord: {runId: attempts.runId, index: attempts.index, files: attempts.files.map((f) => path.relative(path.resolve(projectDir), f))}} : {})};
 }
 
 /** 把 brief 写到文件（自动建目录） */

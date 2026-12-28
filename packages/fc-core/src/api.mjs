@@ -59,6 +59,7 @@ export {briefProject, briefFromTopic, parseBriefJson, briefHelp} from './brief.m
 export {ARTICLE_DEFAULTS, extractJson, callArticleLLM, applyArticleDefaults, checkAccountBrief, checkArticleVerbatim, articleToBrief, articleToProject, writeBriefFile, readArticleFile, derivePublish, normalizePublish, checkPublish} from './article.mjs';
 export {createFromArticle, allocateProjectId} from './create.mjs';
 export {articleToV3, articleToV3Project, writeV3Project} from './v3.mjs';
+export {articleToDirectorV4, articleToDirectorV4Project, buildV4Spec, directorV4Prompt, loadKnowledgeText, normalizeGeneratedRequests} from './director.mjs';
 export {srtTime, captionsToSrt, buildScriptMd, buildPublishMd, publishFromSpec, resolveBundleDir, runBundle} from '../pipeline/bundle.mjs';
 export {
   briefToSpec,
@@ -97,3 +98,31 @@ export {
   abPlan,
   metricsOverview,
 } from './metrics.mjs';
+export {
+  V4_VERSION,
+  isV4Spec,
+  compileV4,
+  QUALITY_PROFILES,
+  QUALITY_PROFILE_IDS,
+  DEFAULT_QUALITY_PROFILE,
+  normalizeQualityProfile,
+  resolveQualityProfile,
+  GEN_PREFIX,
+  GENERATED_ID_RE,
+  GENERATED_MANIFEST_REL,
+  GENERATED_DIR_REL,
+  GENERATED_REGISTRY_REL,
+  readGeneratedManifest,
+  readGeneratedDefs,
+  generatedMap,
+  isGeneratedActive,
+} from '../../fc-spec/src/index.mjs';
+export {migrateSpecData} from '../../fc-spec/src/migrate.mjs';
+export {ATTEMPTS_DIR, ATTEMPTS_INDEX, makeAttempt, writeAttempts} from './attempts.mjs';
+export {
+  scanGeneratedSource,
+  syncGenerated,
+  probeGenerated,
+  renderRegistrySource,
+  degradeBeat,
+} from '../pipeline/generated.mjs';

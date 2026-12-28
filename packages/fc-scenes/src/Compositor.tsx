@@ -144,7 +144,7 @@ const resolveBeatProps = (v: any): any => {
 };
 
 /** 单个 beat 的画面（在 Sequence 内渲染，useCurrentFrame 为相对帧） */
-const BeatView: React.FC<{b: any; D: any; orient: 'vertical' | 'horizontal'; area: any; index: number; count: number}> = ({b, D, orient, area, index, count}) => {
+const BeatView: React.FC<{b: any; D: any; orient: 'vertical' | 'horizontal'; area: any; index: number; count: number; extraComponents?: Record<string, any>}> = ({b, D, orient, area, index, count, extraComponents}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const dur = Math.max(0.05, (b.end ?? b.start + (b.dur || 0)) - b.start);
@@ -169,7 +169,7 @@ const BeatView: React.FC<{b: any; D: any; orient: 'vertical' | 'horizontal'; are
 
   // ---- v3 组件 ----
   const compId = v.component;
-  const Comp = V3_COMPONENTS[compId] || V3Fallback;
+  const Comp = V3_COMPONENTS[compId] || (extraComponents && extraComponents[compId]) || V3Fallback;
   const props = resolveBeatProps(v);
   const L = resolveLayout(v.layout, area.w, area.h);
   const ms = motionStyle(v.motion, t, dur);
@@ -199,7 +199,7 @@ const BeatView: React.FC<{b: any; D: any; orient: 'vertical' | 'horizontal'; are
 };
 
 /* ============================ 主合成 ============================ */
-export const Compositor: React.FC<{data?: any}> = ({data}) => {
+export const Compositor: React.FC<{data?: any; extraComponents?: Record<string, any>}> = ({data, extraComponents}) => {
   const frame = useCurrentFrame();
   const {fps, durationInFrames} = useVideoConfig();
   const D = data;
@@ -271,7 +271,7 @@ export const Compositor: React.FC<{data?: any}> = ({data}) => {
         const len = Math.max(1, Math.round(((b.end ?? total) - b.start) * fps));
         return (
           <Sequence key={b.id || i} from={from} durationInFrames={len} name={`beat:${b.id || i}`}>
-            <BeatView b={b} D={D} orient={orient} area={area} index={i} count={beats.length} />
+            <BeatView b={b} D={D} orient={orient} area={area} index={i} count={beats.length} extraComponents={extraComponents} />
           </Sequence>
         );
       })}

@@ -2,13 +2,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {exists, readJson} from './utils.mjs';
-import {SPEC_VERSION, SPEC_SCHEMA_V1, SPEC_SCHEMA_V2, ARTIFACT_SCHEMA_V1, materializeSpec, validateSpec} from './index.mjs';
+import {SPEC_VERSION, V3_VERSION, V4_VERSION, SPEC_SCHEMA_V1, SPEC_SCHEMA_V2, SPEC_SCHEMA_V3, SPEC_SCHEMA_V4, ARTIFACT_SCHEMA_V1, materializeSpec, validateSpec, compileV4} from './index.mjs';
 import {validateSchema} from './schema.mjs';
 import {migrateSpecData} from './migrate.mjs';
+import {readGeneratedDefs} from './generated.mjs';
 
 export const SCHEMAS = {
   v1: SPEC_SCHEMA_V1,
   v2: SPEC_SCHEMA_V2,
+  v3: SPEC_SCHEMA_V3,
+  v4: SPEC_SCHEMA_V4,
   artifact: ARTIFACT_SCHEMA_V1,
 };
 
@@ -38,7 +41,26 @@ export function specValidate(root) {
       migrate: true,
     };
   }
+  const generated = readGeneratedDefs(root);
   const version = raw.specVersion === undefined ? 1 : raw.specVersion;
+  if (version === V3_VERSION) {
+    const spec = materializeSpec(raw, {generated});
+    const errors = validateSpec(spec, {generated});
+    return {ok: errors.length === 0, file, version, errors, warnings, beats: spec.beats.length, scenes: [...new Set(spec.beats.map((b) => b.scene))]};
+  }
+  if (version === V4_VERSION) {
+    const errors = validateSpec(raw, {generated});
+    let beats = 0;
+    let scenes = [];
+    try {
+      const compiled = materializeSpec(compileV4(raw), {generated});
+      beats = compiled.beats.length;
+      scenes = [...new Set(compiled.beats.map((b) => b.scene))];
+    } catch (e) {
+      errors.push(e.message);
+    }
+    return {ok: errors.length === 0, file, version, errors, warnings, beats, scenes};
+  }
   if (version !== SPEC_VERSION) {
     return {
       ok: false,
@@ -49,8 +71,8 @@ export function specValidate(root) {
       migrate: true,
     };
   }
-  const spec = materializeSpec(raw);
-  const errors = validateSpec(spec);
+  const spec = materializeSpec(raw, {generated});
+  const errors = validateSpec(spec, {generated});
   spec.beats.forEach((b, i) => {
     if (b.autoPlanned) warnings.push(`beats[${i}](${b.id}) scene 为自动规划 → ${b.scene}`);
   });
@@ -58,7 +80,7 @@ export function specValidate(root) {
 }
 
 /** 迁移 scripts/spec.json 到当前规范；write=true 时原子写回 */
-export function specMigrate(root, {write = false, file} = {}) {
+export function specMigrate(root, {write = false, file, to} = {}) {
   const target = file ? path.resolve(file) : specFile(root);
   if (!exists(target)) return {ok: false, file: target, errors: [`缺少 ${target}`]};
   let raw;
@@ -67,13 +89,15 @@ export function specMigrate(root, {write = false, file} = {}) {
   } catch (e) {
     return {ok: false, file: target, errors: [e.message]};
   }
+  let toVersion = to ?? SPEC_VERSION;
+  if (typeof toVersion === 'string') toVersion = Number(toVersion.replace(/^v/, ''));
   let res;
   try {
-    res = migrateSpecData(raw);
+    res = migrateSpecData(raw, {to: toVersion});
   } catch (e) {
     return {ok: false, file: target, errors: [e.message]};
   }
-  const already = res.report.fromVersion === SPEC_VERSION && res.report.changes.length === 0;
+  const already = res.report.fromVersion === res.report.toVersion && res.report.changes.length === 0;
   let written = false;
   if (write && !already) {
     const tmp = `${target}.tmp-${process.pid}`;

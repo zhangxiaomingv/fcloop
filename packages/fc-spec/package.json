@@ -1,6 +1,6 @@
 {
   "name": "fc-spec",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "type": "module",
   "main": "src/index.mjs",
   "exports": {
@@ -8,9 +8,12 @@
     "./planner": "./src/planner.mjs",
     "./migrate": "./src/migrate.mjs",
     "./schema": "./src/schema.mjs",
+    "./quality": "./src/quality.mjs",
     "./manifest": "./src/manifest.mjs",
     "./schemas/*": "./schemas/*",
     "./spec-meta.json": "./spec-meta.json",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./v4": "./src/v4.mjs",
+    "./generated": "./src/generated.mjs"
   }
 }
