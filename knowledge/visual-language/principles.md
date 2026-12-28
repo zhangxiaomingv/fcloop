@@ -28,7 +28,7 @@
 | 分布/盘点/矩阵（4-12 格） | `grid.matrix` | `card.points` |
 | 代码/命令 | `code.block` / `code.terminal` | `text.quote` |
 | 截图/实拍/AI 画面 | `media.screenshot` / `media.image` / `media.video` | `icon.svg` |
-| 收尾 CTA | `card.cta` | 无（强制） |
+| 收尾 | 原文最后一句/要点（可用标题卡/金句卡等） | `card.cta`（成片只讲原文，不追加 CTA/AI 声明句） |
 
 ## 3. 与注册表保持一致
 

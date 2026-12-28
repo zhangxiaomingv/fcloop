@@ -16,7 +16,7 @@ export const ARTICLE_DEFAULTS = {
   rate: '+12%',
   disclosure: {marketing: true, ai: true},
   series: {name: '文章变视频 · AI 实验', episode: 'S01E01', next: '再拿一篇文章，全交给 AI', collection: 'AI 出片实验'},
-  cover: {footerA: 'AI 全流程出片 ——', footerB: '想学 AI 出片，关注我', footerSub: ''},
+  cover: {footerA: '', footerB: '', footerSub: ''},
   captions: {emphasis: ['AI']},
 };
 
@@ -164,18 +164,14 @@ export function applyArticleDefaults(raw, {orientation, defaults = {}, source = 
   const brief = {...raw, orientation: ori};
   brief.theme = brief.theme || d.theme;
   brief.style = brief.style || d.style;
-  brief.brand = {...(d.brand || {})};
+  brief.brand = {...ARTICLE_DEFAULTS.brand, ...(d.brand || {})};
   brief.voice = raw.voice || d.voice;
   brief.rate = raw.rate || d.rate;
   brief.disclosure = {...(d.disclosure || {}), ...(raw.disclosure || {})};
   brief.series = {...(d.series || {}), ...(raw.series || {})};
   const kw = String(brief.searchKeyword || '').trim();
   brief.cover = {...(d.cover || {}), ...(raw.cover || {})};
-  // 品牌为空时不再派生「抖音搜索」落款（避免空品牌仍带品牌营销尾巴）；显式给了品牌或用 --defaults 配了才派生
-  if (brief.brand.name) {
-    if (!brief.brand.footer && kw) brief.brand.footer = `抖音搜索「${kw}」`;
-    if (!brief.cover.footerSub && kw) brief.cover.footerSub = `抖音搜索「${kw}」`;
-  }
+  // 成片只讲原文：不自动派生「抖音搜索」等落款，footer/footerSub 只取显式配置/默认值
   const baseEm = Array.isArray(d.captions?.emphasis) ? d.captions.emphasis : [];
   const rawEm = Array.isArray(raw.captions?.emphasis) ? raw.captions.emphasis : [];
   brief.captions = {...(d.captions || {}), ...(raw.captions || {}), emphasis: [...new Set([...baseEm, ...rawEm])]};
@@ -206,7 +202,7 @@ function verbatimNorm(s) {
 }
 
 /**
- * 原文忠实度校验：除结尾 Cta 外，beats[].text 必须逐字摘自原文（可整句照抄/按原文顺序拼接/删整句，
+ * 原文忠实度校验：beats[].text（无任何豁免）必须逐字摘自原文（可整句照抄/按原文顺序拼接/删整句，
  * 不许改写、缩写、概括、换词、增删数字或序号）；docQuote 引文与 docTerminal lines 也要能在原文找到。
  * 防止 LLM 把「十个原因」改写成「4个坑」之类的篡改。
  */
@@ -215,13 +211,11 @@ export function checkArticleVerbatim(brief, article) {
   const errs = [];
   if (!art) return errs;
   const beats = Array.isArray(brief?.beats) ? brief.beats : [];
-  const ori = brief?.orientation || 'vertical';
-  const ctaScene = ori === 'horizontal' ? 'HCta' : 'Cta';
   let cursor = 0;
   const segsOf = (raw) => String(raw || '').split(/[。！!？?；;\n]+/).map(verbatimNorm).filter((s) => s.length >= 2);
   beats.forEach((b, i) => {
-    // Cta 与自动补的收藏终卡 SaveCard/HSaveCard 不是原文摘录，豁免
-    if (!b || b.scene === ctaScene || b.scene === 'SaveCard' || b.scene === 'HSaveCard') return;
+    // 无豁免：成片只讲原文，任何 scene（含 Cta/SaveCard）的 text 都必须能在原文找到
+    if (!b) return;
     const where = `第 ${i + 1} 个 beat（${b.id || b.scene}）口播`;
     for (const seg of segsOf(b.text)) {
       ctx: {
@@ -278,20 +272,11 @@ export function checkArticleVerbatim(brief, article) {
   return errs;
 }
 
-/** 账号规则校验（比 briefToSpec 更严）：必写 beats、结尾 CTA 镜明示 AI + 关注、无素材不许用媒体场景 */
+/** 账号规则校验（比 briefToSpec 更严）：必写 beats、无素材不许用媒体场景；成片只讲原文，不强制 CTA/AI/关注句 */
 export function checkAccountBrief(brief, {allowMedia = false} = {}) {
   const errs = [];
-  const ori = brief.orientation || 'vertical';
   const beats = Array.isArray(brief.beats) ? brief.beats : [];
   if (!beats.length) errs.push('必须用 beats 分镜数组输出（不要用 hook/points 旧字段）');
-  const ctaScene = ori === 'horizontal' ? 'HCta' : 'Cta';
-  const cta = beats.find((b) => b && b.scene === ctaScene);
-  if (beats.length && !cta) errs.push(`beats 里必须有 ${ctaScene} 结尾镜（明示 AI 生成 + 「想学 AI 出片，关注我」CTA）`);
-  if (cta) {
-    const txt = `${cta.text || ''} ${JSON.stringify(cta.props || {})}`;
-    if (!/AI/i.test(txt)) errs.push(`${ctaScene} 必须明示这是 AI 生成（text 或 props 含「AI」）`);
-    if (!/关注/.test(txt)) errs.push(`${ctaScene} 必须包含「关注」引导（想学 AI 出片，关注我）`);
-  }
   if (!allowMedia) {
     const media = beats.filter((b) => b && (b.scene === 'Broll' || b.scene === 'PointsImage'));
     if (media.length) errs.push(`未指定 --allowMedia 时不能用素材场景: ${[...new Set(media.map((b) => b.scene))].join(', ')}（工程里没有素材）`);

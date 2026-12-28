@@ -13,7 +13,7 @@
 - 开场 hook：近景大字/强对比（`text.headline`、`card.stat`），1–2 秒内给出信息。
 - 展开段：中景信息图（`card.points`、`card.compare`、`chart.*`），每镜 3–6 秒。
 - 证据段：特写细节（`media.screenshot` + `annotations`、`code.block`、`text.quote`）。
-- 收尾：回到大字号与强 CTA（`card.cta`）。
+- 收尾：回到大字号与原文最后一句/最后要点收束（不加 CTA 句）。
 - 景别要有变化：不要连续 3 个 beat 同组件同布局；相邻 beat 布局与动效方向尽量交替（如 left ↔ center，fade-up ↔ slide-in）。
 
 ## 3. 转场
@@ -25,7 +25,7 @@
 ## 4. 节奏与时长
 
 - 每个 beat 的时长由口播配音决定；可用 `duration` 覆盖（秒，至少覆盖配音时长才生效）。
-- 全片节奏：hook 短、论证中、CTA 留白。总时长 ≈ 口播字数 / 4.3 秒 + 片尾。
+- 全片节奏：hook 短、论证中、结尾留白收束。总时长 ≈ 口播字数 / 4.3 秒。
 - 封面帧是正片第一帧前的 0.8 秒静音大字帧（`meta.cover.duration` 默认 0.8s），封面标题要独立可读。
 
 ## 5. 素材镜头规则

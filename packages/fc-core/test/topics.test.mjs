@@ -38,7 +38,6 @@ const briefV = {
   hook: {text: '每天都很忙，事情却没做完？'},
   points: [{title: '写在纸上', desc: '把待办全倒出来'}, {title: '挑出三件', desc: '只留三件最重要的'}],
   quote: '忙不是本事，做完才是',
-  cta: '关注我，下期讲怎么复盘',
   evidence: [{text: '一张纸写完清单，实测 3 分钟', source: '个人实测 2026-12'}],
   saveReason: '照着清单做，三分钟搞定',
   searchKeyword: '三分钟做完一件事',
@@ -107,7 +106,8 @@ test('briefProject：dry 不落盘；新目录自动建工程；已有 spec 备�
   try {
     const dry = await briefProject(path.join(base, 'dry-proj'), briefV, {orientation: 'vertical', dry: true});
     assert.equal(dry.ok, true);
-    assert.equal(dry.spec.beats.at(-1).scene, 'SaveCard');
+    assert.equal(dry.spec.beats.at(-1).scene, 'Quote');
+    assert.ok(!dry.spec.beats.some((b) => b.scene === 'SaveCard'));
     assert.ok(!fs.existsSync(path.join(base, 'dry-proj')));
 
     const dir = path.join(base, 'proj');
@@ -122,7 +122,7 @@ test('briefProject：dry 不落盘；新目录自动建工程；已有 spec 备�
     const spec1 = JSON.parse(fs.readFileSync(path.join(dir, 'scripts', 'spec.json'), 'utf8'));
     assert.equal(spec1.meta.search.keyword, '三分钟做完一件事');
     assert.equal(spec1.meta.save.reason, '照着清单做，三分钟搞定');
-    assert.equal(spec1.beats.at(-1).scene, 'SaveCard');
+    assert.equal(spec1.beats.at(-1).scene, 'Quote');
 
     // 覆盖：旧 spec 备份为 spec.bak.json
     const res2 = await briefProject(dir, {...briefV, title: '第二版标题', structure: 'sop'}, {orientation: 'vertical'});
@@ -164,7 +164,8 @@ test('briefFromTopic：选题 → 工程并标记 used；dry 不标记', async (
     assert.equal(getTopic(t.id).useCount, 1);
     const t2 = addTopic({...briefV, title: '横屏选题', structure: 'case', heat: 10, orientation: 'horizontal'}).topic;
     const resH = await briefFromTopic(path.join(base, 'projH'), t2.id);
-    assert.equal(resH.beats.at(-1), 'HSaveCard');
+    assert.equal(resH.beats.at(-1), 'HQuote');
+    assert.ok(!resH.beats.includes('HSaveCard'));
   } finally {
     if (prev === undefined) delete process.env.FC_TOPICS;
     else process.env.FC_TOPICS = prev;

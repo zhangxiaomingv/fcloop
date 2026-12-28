@@ -1,17 +1,18 @@
-// 质量档位（quality_control.profile）：把原先写死在 buildV3Spec / qc 里的 SEO / 收藏 CTA / 逐字口播等规则
-// 收敛为可切换的配置。默认 seo = 历史行为，零变化；合规与 AI 声明在所有档位都是阻断项。
+// 质量档位（quality_control.profile）：把原先写死在 buildV3Spec / qc 里的 SEO / 逐字口播等规则
+// 收敛为可切换的配置。默认 seo：成片只讲原文，不追加任何原文之外的语句（CTA / AI 声明 / 关注引导都不进成片），
+// AI 生成声明只放在发布文案（publish.description）等元数据里，仍是发布前阻断项。
 
 export const DEFAULT_QUALITY_PROFILE = 'seo';
 
 export const QUALITY_PROFILES = {
   seo: {
     id: 'seo',
-    label: 'SEO 搜索流量（默认，历史行为）',
-    description: '逐字口播 + 搜索词贯穿标题/首屏/高亮 + 收藏理由 + 结尾收藏 CTA（AI 声明 + 关注）+ 组件多样性',
+    label: 'SEO 搜索流量（默认，只讲原文）',
+    description: '逐字口播（全部画面文字以原文为准，不追加 CTA/声明句）+ 搜索词贯穿标题/首屏/高亮 + 收藏理由 + 组件多样性',
     verbatim: true,
     keyword: {required: true, inTitle: true, inFirstBeat: true, inEmphasis: true},
     save: {required: true},
-    cta: {required: true, autoAppend: true, moveToEnd: true, requireFollow: true},
+    cta: {required: false, autoAppend: false, moveToEnd: false, requireFollow: false},
     diversity: true,
     publish: {keyword: true, ai: true},
     blocking: ['compliance', 'ai_disclosure'],
@@ -19,7 +20,7 @@ export const QUALITY_PROFILES = {
   editorial: {
     id: 'editorial',
     label: '内容编辑（观点/叙事优先）',
-    description: '不强制逐字口播、搜索词、收藏理由与收藏终卡；保留组件多样性与 AI 声明',
+    description: '不强制逐字口播、搜索词、收藏理由、收藏终卡；保留组件多样性；AI 声明只在发布文案，不进成片',
     verbatim: false,
     keyword: {required: false, inTitle: false, inFirstBeat: false, inEmphasis: false},
     save: {required: false},
@@ -31,7 +32,7 @@ export const QUALITY_PROFILES = {
   minimal: {
     id: 'minimal',
     label: '最小约束（实验/自由表达）',
-    description: '只保留协议校验、合规与 AI 声明；不限制逐字、SEO、CTA、组件多样性',
+    description: '只保留协议校验与合规；不限制逐字、SEO、CTA、组件多样性；AI 声明只在发布文案，不进成片',
     verbatim: false,
     keyword: {required: false, inTitle: false, inFirstBeat: false, inEmphasis: false},
     save: {required: false},

@@ -1222,7 +1222,7 @@ const ShotDocStat: React.FC<ShotProps> = ({p, t, R}) => {
           fontWeight: 700,
         }}
       >
-        {p.label}
+        {p.label || null}
       </div>
       <div
         style={{
@@ -1258,7 +1258,7 @@ const ShotDocStat: React.FC<ShotProps> = ({p, t, R}) => {
       >
         {rich(p.sub, 'st')}
       </div>
-      <div
+      {bars.length > 0 && (<div
         style={{
           position: 'absolute',
           left: 70,
@@ -1303,7 +1303,7 @@ const ShotDocStat: React.FC<ShotProps> = ({p, t, R}) => {
             </div>
           )
         )}
-      </div>
+      </div>)}
       {p.footnote && (
         <div
           style={{

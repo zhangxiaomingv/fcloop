@@ -74,7 +74,7 @@ export function locateInArticle(article, text) {
   return {start, end, quote: raw.slice(start, end)};
 }
 
-/** 逐句原文忠实度校验（card.cta 豁免）：text 必须从原文按顺序整句摘取 */
+/** 逐句原文忠实度校验（无豁免：任何组件都不许加原文之外的语句）：text 必须从原文按顺序整句摘取 */
 export function checkV3Verbatim(beats, article) {
   const raw = String(article || '');
   const art = verbatimNorm(raw);
@@ -83,7 +83,7 @@ export function checkV3Verbatim(beats, article) {
   const segsOf = (t) => String(t || '').split(/[。！!？?；;\n]+/).map(verbatimNorm).filter((s) => s.length >= 2);
   let cursor = 0;
   (beats || []).forEach((b, i) => {
-    if (!b || b.visual?.component === 'card.cta') return;
+    if (!b) return;
     const where = `第 ${i + 1} 个 beat（${b.id || b.visual?.component || b.scene}）口播`;
     for (const seg of segsOf(b.text)) {
       const at = art.indexOf(seg, cursor);
@@ -385,43 +385,14 @@ export function buildV3Spec(rawPlan, analysis, opts = {}) {
     return out;
   });
 
-  // ---- 收藏终卡确定性修复（由 quality_control.profile 控制）：seo 档必须有 card.cta 且在最后 ----
-  const idxCta = beats.findIndex((b) => b.visual.component === 'card.cta');
-  if (profile.cta.moveToEnd && idxCta >= 0 && idxCta !== beats.length - 1) {
-    const [cta] = beats.splice(idxCta, 1);
-    beats.push(cta);
-  }
-  if (profile.cta.autoAppend && idxCta < 0 && beats.length) {
-    const ctaBeats = beats.filter((b) => b.visual.component === 'card.cta');
-    if (!ctaBeats.length) {
-      beats.push({
-        id: beats.some((b) => b.id === 'cta') ? 'cta-end' : 'cta',
-        text: '这条视频全程由 AI 生成。觉得有用先收藏，想学 AI 出片，关注我。',
-        visual: {
-          component: 'card.cta',
-          props: {headline: '先收藏，再慢慢看', ...(saveReason ? {reason: saveReason} : {}), ...(kw ? {keyword: kw} : {}), button: '关注', action: '想学 AI 出片，关注我'},
-          layout: 'center',
-          motion: {in: 'fade-up'},
-        },
-      });
-    }
-  }
-  // 终卡缺省字段兜底（仅 seo 档，保持历史行为）
+  // ---- 成片只讲原文：不再自动追加/补写任何 CTA 或声明句；结尾是什么以导演从原文摘取的 scenes 为准 ----
   const last = beats[beats.length - 1];
-  if (profile.cta.required && last && last.visual.component === 'card.cta') {
-    const p = last.visual.props;
-    if (!p.keyword && kw) p.keyword = kw;
-    if (!p.reason && saveReason) p.reason = saveReason;
-    if (!p.headline) p.headline = '先收藏，再慢慢看';
-    if (!p.button) p.button = '关注';
-    if (!last.text) last.text = '这条视频全程由 AI 生成。想学 AI 出片，关注我。';
-  }
   const lastIsCta = !!(last && last.visual.component === 'card.cta');
   const includeSeoMeta = profile.id === 'seo' || lastIsCta;
 
   // ---- meta ----
   const brandIn = d.brand && typeof d.brand === 'object' ? d.brand : {};
-  const brand = String(brandIn.name || '').trim() ? {name: brandIn.name, tagline: brandIn.tagline || '', footer: brandIn.footer || (kw ? `抖音搜索「${kw}」` : '')} : {name: '', tagline: brandIn.tagline || '', footer: brandIn.footer || ''};
+  const brand = String(brandIn.name || '').trim() ? {name: brandIn.name, tagline: brandIn.tagline || '', footer: brandIn.footer || ''} : {name: '', tagline: brandIn.tagline || '', footer: brandIn.footer || ''};
   const coverLines = d.cover?.lines?.length
     ? d.cover.lines
     : [{text: searchTitle || kw || finalTitle, size: ori === 'horizontal' ? 120 : 150, ...(kw && searchTitle.includes(kw) ? {hl: kw} : {})}];
@@ -493,21 +464,10 @@ export function buildV3Spec(rawPlan, analysis, opts = {}) {
     errs.push(`spec 校验异常: ${e.message}`);
   }
 
-  // ---- v3 业务校验（quality_control.profile 控制；合规与 AI 声明始终阻断）----
+  // ---- v3 业务校验（quality_control.profile 控制；合规始终阻断）----
   // 1) 口播忠实原文
   if (profile.verbatim) errs.push(...checkV3Verbatim(beats, article));
-  // 2) CTA 合规（AI 声明 / 关注引导）
-  const cta = beats[beats.length - 1];
-  if (cta && cta.visual.component === 'card.cta') {
-    const ctaTxt = `${cta.text || ''} ${JSON.stringify(cta.visual.props || {})}`;
-    if (!/AI/i.test(ctaTxt)) errs.push('card.cta 必须明示这条视频由 AI 生成（text 或 props 含「AI」）');
-    if (profile.cta.requireFollow && !/关注/.test(ctaTxt)) errs.push('card.cta 必须包含「关注」引导（想学 AI 出片，关注我）');
-  } else if (profile.cta.required) {
-    errs.push('最后一个 beat 必须是 card.cta 收藏终卡');
-  } else {
-    const allTxt = beats.map((b) => `${b.text || ''} ${propTextOf(b.visual?.props)}`).join(' ');
-    if (!/AI/i.test(allTxt)) errs.push('全片必须明示由 AI 生成（至少一个 beat 的 text 或 props 含「AI」）');
-  }
+  // 2) 成片只讲原文：不要求/不追加 card.cta、AI 声明或关注引导（AI 声明只在发布文案，由 checkPublish 阻断）
   // 3) 搜索词硬规则
   if (kw) {
     const first = beats[0] || {};

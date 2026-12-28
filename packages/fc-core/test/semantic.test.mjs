@@ -149,7 +149,7 @@ test('seoCheck：新 spec 严格校验，旧 spec 只提醒', () => {
   const good = {
     meta: {title: '三分钟做完一件事', structure: 'pitfall', search: {keyword: '三分钟做完一件事', title: '三分钟做完一件事'}, save: {reason: '照着做'}, series: {name: '效率', episode: 'S01E01', next: '下集讲复盘'}},
     captions: {emphasis: ['三分钟做完一件事']},
-    beats: [{id: 'b1', scene: 'HookText', props: {title: '三分钟做完一件事'}, text: '三分钟做完一件事'}, {id: 'b2', scene: 'SaveCard', props: {reason: '照着做'}, text: '收藏'}],
+    beats: [{id: 'b1', scene: 'HookText', props: {title: '三分钟做完一件事'}, text: '三分钟做完一件事'}],
   };
   const g = [];
   seoCheck(good, (level, msg) => g.push({level, msg}));
@@ -164,7 +164,8 @@ test('seoCheck：新 spec 严格校验，旧 spec 只提醒', () => {
   const b = [];
   seoCheck(bad, (level, msg) => b.push({level, msg}));
   const blocks = b.filter((x) => x.level === 'block').map((x) => x.msg).join('\n');
-  assert.match(blocks, /收藏终卡/);
+  assert.ok(!/收藏终卡/.test(blocks), blocks);
+  assert.match(blocks, /目标搜索词/);
   assert.match(blocks, /标题未包含目标搜索词/);
   assert.match(blocks, /收藏理由/);
   assert.match(blocks, /字幕关键词高亮/);

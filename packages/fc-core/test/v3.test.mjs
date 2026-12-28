@@ -63,7 +63,6 @@ const PLAN_RAW = {
     {id: 'hook', intent: 'hook', text: 'AI 出片正在改变内容生产。', visual: {component: 'text.headline', props: {text: 'AI 出片正在改变内容生产', highlight: 'AI 出片', sub: '过去三天 现在十分钟'}, layout: 'center', motion: 'fade-up'}},
     {id: 'b1', intent: 'data', text: '过去做一条视频要三天，现在用 AI 引擎十分钟就能完成。', visual: {component: 'card.stat', props: {value: 10, unit: '分钟', label: '制作周期', note: '过去要三天'}, layout: 'center', motion: 'zoom-in'}},
     {id: 'b2', intent: 'steps', text: '第一步，把文章拆成口播稿。第二步，给口播配画面和字幕。第三步，一键渲染成片。', visual: {component: 'flow.steps', props: {title: '三步出片', steps: [{title: '拆口播稿'}, {title: '配画面字幕'}, {title: '渲染成片'}]}, layout: 'center', motion: 'fade-up'}},
-    {id: 'cta', intent: 'cta', text: '这条视频全程由 AI 生成。觉得有用先收藏，想学 AI 出片，关注我。', visual: {component: 'card.cta', props: {headline: '先收藏，再慢慢看', reason: '三步流程照着做就能出片', keyword: 'AI 出片', button: '关注', action: '想学 AI 出片，关注我'}, layout: 'center', motion: 'fade-up'}},
   ],
 };
 
@@ -156,7 +155,7 @@ test('spec v3 校验：合法方案通过（竖屏/横屏），非法 layout/mot
   assert.ok(validateSpec(aiEvidence).some((e) => /ai_image|evidence|AI/.test(e)));
 });
 
-test('fc-brain：口播忠实度 / 内容分析校验 / 确定性 CTA 补全', () => {
+test('fc-brain：口播忠实度 / 内容分析校验 / 不自动补 CTA', () => {
   assert.deepEqual(checkV3Verbatim(specOf().beats, ARTICLE), []);
   assert.ok(checkV3Verbatim([{id: 'x', text: 'AI 出片彻底改变了内容生产。'}], ARTICLE).length > 0);
 
@@ -166,13 +165,17 @@ test('fc-brain：口播忠实度 / 内容分析校验 / 确定性 CTA 补全', (
   assert.ok(badA.errs.some((e) => e.includes('saveReason')));
   assert.ok(badA.errs.some((e) => e.includes('keyPoints')));
 
-  const noCta = {...PLAN_RAW, beats: PLAN_RAW.beats.slice(0, 3)};
+  const noCta = {...PLAN_RAW};
   const r = buildV3Spec(noCta, analysisOf(), {orientation: 'vertical', article: ARTICLE});
   assert.deepEqual(r.errs, []);
   const last = r.spec.beats[r.spec.beats.length - 1];
-  assert.equal(last.visual.component, 'card.cta');
-  assert.ok(/AI/.test(last.text) && /关注/.test(last.text));
-  assert.equal(last.visual.props.keyword, 'AI 出片');
+  assert.equal(last.visual.component, 'flow.steps');
+  assert.ok(!r.spec.beats.some((b) => b.visual.component === 'card.cta'));
+  // 原文之外的 CTA / AI 声明 / 关注句会被逐字校验拦下
+  const withCta = {...PLAN_RAW, beats: [...PLAN_RAW.beats, {id: 'cta', intent: 'cta', text: '这条视频全程由 AI 生成。关注我。', visual: {component: 'card.cta', props: {headline: '关注我'}, layout: 'center', motion: 'fade-up'}}]};
+  const rc = buildV3Spec(withCta, analysisOf(), {orientation: 'vertical', article: ARTICLE});
+  assert.equal(rc.spec, null);
+  assert.ok(rc.errs.some((e) => e.includes('逐字摘自原文')));
 
   const rewritten = JSON.parse(JSON.stringify(PLAN_RAW));
   rewritten.beats[1].text = '做视频从三天缩短到十分钟。';
@@ -181,7 +184,7 @@ test('fc-brain：口播忠实度 / 内容分析校验 / 确定性 CTA 补全', (
   assert.ok(r2.errs.some((e) => e.includes('逐字摘自原文')));
 
   const norm = normalizePlan(PLAN_RAW);
-  assert.equal(norm.plan.beats.length, 4);
+  assert.equal(norm.plan.beats.length, 3);
   assert.ok(normalizePlan({}).errs.length > 0);
 });
 
@@ -195,7 +198,7 @@ test('articleToV3：mock LLM 两阶段 + 首次不合规自动修复重试', asy
   assert.equal(calls(), 2);
   assert.equal(res.attempts, 2);
   assert.equal(res.spec.specVersion, 3);
-  assert.deepEqual(res.spec.beats.map((b) => b.visual.component), ['text.headline', 'card.stat', 'flow.steps', 'card.cta']);
+  assert.deepEqual(res.spec.beats.map((b) => b.visual.component), ['text.headline', 'card.stat', 'flow.steps']);
   assert.ok(res.publish.description.includes('AI 出片'));
   assert.ok(res.publish.hashtags.length > 0);
   assert.equal(res.model, 'mock-model');

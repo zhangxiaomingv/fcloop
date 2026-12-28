@@ -102,9 +102,9 @@ export function defaultSpec() {
       cover: {
         title: '未命名作品',
         lines: [{text: '第一行标题', size: 150}, {text: '第二行标题', size: 150}, {text: '强调词', hl: '强调', size: 118}],
-        footerA: '没有作品，就没有你 ——',
-        footerB: '你的作品，就是你',
-        footerSub: '抖音搜索「fcloop」',
+        footerA: '',
+        footerB: '',
+        footerSub: '',
       },
     },
     timing: {fps: 30, width: 1080, height: 1920, lead: 0.3, gap: 0.12, tail: 1.2, maxUnits: 11, maxChars: 13, maxLines: 2, holdMax: 3.6, trFrames: 8},
@@ -480,14 +480,7 @@ export function validateSpec(spec, {schema = true, generated = null} = {}) {
     }
   }
   if (meta.docreel !== undefined) errs.push(...validateDocReel(work, meta.docreel, ids));
-  if (meta.search !== undefined || meta.save !== undefined || meta.series !== undefined) {
-    const last = work.beats[work.beats.length - 1];
-    const isSave = (b) => b.visual?.component === 'card.cta' || b.scene === 'SaveCard' || b.scene === 'HSaveCard';
-    const want = v3 ? 'card.cta' : meta.orientation === 'horizontal' || (spec.width || 0) > (spec.height || 0) ? 'HSaveCard' : 'SaveCard';
-    const hasSave = work.beats.some(isSave);
-    if (!hasSave) errs.push(`声明了 meta.search/save/series 时必须有 ${want} 收藏终卡 beat`);
-    if (last && !isSave(last)) errs.push(`收藏终卡（${want}）必须放在最后一个 beat（实际最后是 ${last.visual?.component || last.scene}）`);
-  }
+  // 成片只讲原文：不要求/不追加收藏终卡或 CTA beat；meta.search/save/series 只作发布元数据
   return errs;
 }
 
@@ -571,7 +564,7 @@ function validateDocReel(spec, dr, ids) {
     if (s.type === 'docStat') {
       if (typeof p.countAt !== 'number' && typeof p.countAt !== 'string') errs.push(`${tag}(docStat).props.countAt 必填`);
       if (typeof p.barsAt !== 'number' && typeof p.barsAt !== 'string') errs.push(`${tag}(docStat).props.barsAt 必填`);
-      if (!Array.isArray(p.bars) || !p.bars.length) errs.push(`${tag}(docStat).props.bars 必须是非空数组（第一根固定基准，grow:true 的为成长柱）`);
+      if (p.bars !== undefined && !Array.isArray(p.bars)) errs.push(`${tag}(docStat).props.bars 必须是数组（第一根固定基准，grow:true 的为成长柱；可省略）`);
     }
     if (s.type === 'docQuote') {
       if (!p.line1 || !p.line2hl) errs.push(`${tag}(docQuote).props.line1 / line2hl 必填`);
@@ -579,10 +572,9 @@ function validateDocReel(spec, dr, ids) {
       if (p.line2At === undefined) errs.push(`${tag}(docQuote).props.line2At 必填`);
     }
     if (s.type === 'docTerminal') {
-      if (!p.cmd || typeof p.cmd !== 'string') errs.push(`${tag}(docTerminal).props.cmd 必填`);
-      if (p.cmdAt === undefined) errs.push(`${tag}(docTerminal).props.cmdAt 必填`);
-      if (!Array.isArray(p.lines)) errs.push(`${tag}(docTerminal).props.lines 必须是数组 [{at,text}]`);
-      if (!Array.isArray(p.stages) || !p.stages.length) errs.push(`${tag}(docTerminal).props.stages 必须是非空数组 [{label,at,hot?}]`);
+      if (p.cmd !== undefined && typeof p.cmd !== 'string') errs.push(`${tag}(docTerminal).props.cmd 必须是字符串（可为空，成片只展示原文）`);
+      if (p.lines !== undefined && !Array.isArray(p.lines)) errs.push(`${tag}(docTerminal).props.lines 必须是数组 [{at,text}]`);
+      if (p.stages !== undefined && !Array.isArray(p.stages)) errs.push(`${tag}(docTerminal).props.stages 必须是数组 [{label,at,hot?}]`);
     }
     if (s.type === 'docSave') {
       if (!p.headline || !p.big) errs.push(`${tag}(docSave).props.headline / big 必填`);

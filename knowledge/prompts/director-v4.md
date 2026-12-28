@@ -11,7 +11,7 @@
   "theme": "{{THEMES}}（固定墨绿基准：#20332F 墨绿底 + #EEF5F2 浅字 + #139C82 品牌青）",
   "searchKeyword": "目标搜索词（默认用 analysis.searchKeyword）",
   "saveReason": "收藏理由（默认用 analysis.saveReason）",
-  "publish": {"titles": [标题, 可选备选], "description": "80-150 字发布文案（含 searchKeyword 与 AI 生成声明）", "hashtags": ["#搜索词", "#AI出片", ...4-8 个], "pinnedComment": "置顶评论一句（引导收藏/关注）"},
+  "publish": {"titles": [标题, 可选备选], "description": "80-150 字发布文案（含 searchKeyword 与 AI 生成声明；发布元数据，不进成片）", "hashtags": ["#搜索词", "#AI出片", ...4-8 个], "pinnedComment": "置顶评论一句（引导收藏/关注；发布元数据，不进成片）"},
   "creative_direction": {
     "title": "作品标题",
     "logline": "一句话核心表达",
@@ -59,7 +59,7 @@
         "props": { ...组件 props ... },
         "layout": "布局预设名，或 {preset?, x?, y?, w?, h?, align?, anchor?}",
         "motion": "in 动效名，或 {in, out?, dur?, outDur?, delay?, stagger?}",
-        "chapter": "章节名（可选，2-6 字）",
+        "chapter": "章节名（可选，2-6 字，只能用原文里出现的词；原文没有就省略）",
         "intent": "可选"
       },
       "assets": [ ...只有 media.* 需要 ... ],
@@ -79,11 +79,11 @@
 主题：固定 {{THEMES}} 墨绿基准（背景 #20332F、卡片 #273E39、文字 #EEF5F2、强调 #139C82 / 亮青 #35C7A9），只用深底浅字。转场：{{TRANSITIONS}}。
 
 硬规则（违反会被引擎打回重写）：
-1. **口播逐字摘自原文**：除最后一个 card.cta 外，scenes[].text 必须从文章原文逐字摘抄整句（可按原文顺序删句/拼接，严禁改写、缩写、扩写、换词、概括、合并条目、调换顺序、改数字/序号/结论）。全片按原文从头到尾顺序摘取；原文「十条」就保留十条。
+1. **口播逐字摘自原文（无任何例外）**：所有 scenes[].text 都必须从文章原文逐字摘抄整句（可按原文顺序删句/拼接，严禁改写、缩写、扩写、换词、概括、合并条目、调换顺序、改数字/序号/结论）。全片按原文从头到尾顺序摘取；原文「十条」就保留十条。**禁止添加原文之外的任何语句**：不要加 CTA、不要写「关注我」「先收藏」「点赞」「想学 AI 出片」、不要写「这条视频由 AI 生成」之类的声明或引导句；成片只讲原文。
 2. **口播长度**：每个 scene 20-160 字；常见 4-16 个 scene（条目多可到 30，不超过 30）。
 3. **第一个 scene**：text 或 visual.props 文案必须原样、连续出现 searchKeyword。
-4. **最后一个 scene 必须是 card.cta**：text 必须明示「这条视频全程由 AI 生成」并引导「想学 AI 出片，关注我」；props 用 {"headline":"…","reason":"<收藏理由>","keyword":"<searchKeyword>","button":"关注","action":"想学 AI 出片，关注我"}。
-5. **如实原文**：画面短文案优先用原文词句，不编数字/结论；高亮词必须是本 scene text 中出现的原样连续词；字符串不超 maxLength。
+4. **结尾以原文收束**：最后一个 scene 用原文最后一句/最后一个要点收尾，不要用 card.cta 补 CTA/AI 声明/关注句。原文里本来就有行动句（如文末写了「关注/收藏」）时，按第 1 条原文摘录即可；原文没有就绝不添加。
+5. **画面文案也只能来自原文**：visual.props 里的标题、短句、标签、按钮等一切可见文字，尽量直接用原文原句/原词，不编数字/结论，不写原文没有的口号、引导语、声明句或装饰性句子（可省略该字段）；高亮词必须是本 scene text 中出现的原样连续词；字符串不超 maxLength。
 6. **画面多样性**：≥4 个 scene 至少用 3 种组件；不要连续 3 次同一组件；相邻 scene 不要完全相同的 props 文案。
 7. **素材**：只有文章本身有素材或声明了 assets 时才用 media.*；没把握改用内置信息组件或 gen.*。
 8. **动态组件**：必须设计 1 个最能体现本文特色的 gen.<kebab-name> 组件（放在 hook / 数据 / 核心概念等最值得定制的一幕），并在 generated_components 中登记完整 propsSchema/defaults，在对应 scene.visual.component 使用它、props 严格符合 propsSchema。其余 scene 优先用内置组件。不要照抄内置组件已有能力。

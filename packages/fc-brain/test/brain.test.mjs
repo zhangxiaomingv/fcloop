@@ -27,7 +27,6 @@ const briefV = {
   hook: {text: '三分钟做完一件事，你信吗？', sub: '看完就会', subKw: '看完'},
   points: [{t: '先列清单', d: '一张纸写完', kw: '清单'}, '再动手'],
   quote: {lines: ['慢就是快', '少即是多'], by: '老话'},
-  cta: {title: '关注我，下期见', button: '关注我'},
 };
 
 const briefH = {
@@ -41,10 +40,9 @@ const briefH = {
   points: [{t: '写 spec', d: '声明式'}, {t: '跑流水线', d: '一条命令'}],
   quote: {lines: ['自动化不是魔法', '是把重复的事标准化'], by: 'FC'},
   chart: {title: '耗时对比', source: '实测', bars: [{label: '手工', value: 120}, {label: 'FC', value: 8}]},
-  cta: {title: '关注我，下期见', button: '关注我', pill: '关注'},
 };
 
-test('竖屏 brief → 合法 spec v2（钩子/清单/金句/Cta/收藏终卡，meta.search/save/series）', () => {
+test('竖屏 brief → 合法 spec v2（钩子/清单/金句，不追加 Cta/收藏终卡）', () => {
   const spec = briefToSpec(briefV);
   assert.equal(spec.specVersion, SPEC_VERSION);
   assert.equal(spec.timing.width, 1080);
@@ -60,21 +58,16 @@ test('竖屏 brief → 合法 spec v2（钩子/清单/金句/Cta/收藏终卡，
   assert.equal(spec.meta.series.episode, 'S01E01');
   assert.equal(spec.meta.series.name, '效率三分钟');
   assert.equal(spec.meta.series.next, '下一集讲复盘');
-  assert.deepEqual(spec.beats.map((b) => b.scene), ['HookText', 'Checklist', 'Quote', 'Cta', 'SaveCard']);
+  assert.deepEqual(spec.beats.map((b) => b.scene), ['HookText', 'Checklist', 'Quote']);
   assert.ok(spec.beats.every((b) => b.autoPlanned === undefined));
   assert.deepEqual(spec.beats[1].props.items.map((i) => i.t), ['先列清单', '再动手']);
-  const save = spec.beats[4].props;
-  assert.equal(save.reason, '照着清单做，三分钟搞定');
-  assert.equal(save.keyword, '三分钟做完一件事');
-  assert.deepEqual(save.sources, [{text: '一张纸写完清单，实测 3 分钟', source: '个人实测 2026-12'}]);
-  assert.equal(save.series.episode, 'S01E01');
   assert.ok(spec.meta.cover.lines[0].text.includes('三分钟做完一件事'));
   assert.equal(spec.meta.cover.lines[0].hl, '三分钟做完一件事');
   assert.ok(spec.captions.emphasis.includes('三分钟做完一件事'));
   assert.deepEqual(validateSpec(materializeSpec(spec)), []);
 });
 
-test('横屏 brief → 合法 spec v2（HTitle/HPoints/HQuote/HChart/HCta/HSaveCard）', () => {
+test('横屏 brief → 合法 spec v2（HTitle/HPoints/HQuote/HChart，不追加 HCta/HSaveCard）', () => {
   const spec = briefToSpec(briefH);
   assert.equal(spec.specVersion, SPEC_VERSION);
   assert.equal(spec.timing.width, 1920);
@@ -82,14 +75,15 @@ test('横屏 brief → 合法 spec v2（HTitle/HPoints/HQuote/HChart/HCta/HSaveC
   assert.equal(spec.meta.theme, 'gold');
   assert.equal(spec.meta.intent.audience, '老板');
   assert.equal(spec.meta.intent.style, ORIENTATIONS.horizontal.defaultStyle);
-  assert.deepEqual(spec.beats.map((b) => b.scene), ['HTitle', 'HPoints', 'HQuote', 'HChart', 'HCta', 'HSaveCard']);
+  assert.deepEqual(spec.beats.map((b) => b.scene), ['HTitle', 'HPoints', 'HQuote', 'HChart']);
   assert.equal(spec.beats[3].props.bars.length, 2);
   assert.equal(spec.beats[3].props.bars[1].value, 8);
   assert.ok(spec.meta.deliver.file.includes('横屏'));
   assert.ok(spec.meta.title.includes('AI 出片'), '标题按搜索词');
-  assert.ok(spec.beats[0].props.lines.some((l) => l.text.includes('AI 出片')) || String(spec.beats[0].props.sub || '').includes('AI 出片'));
+  assert.ok(spec.beats[0].props.lines.some((l) => l.text.includes('一句需求')));
+  assert.ok(!String(spec.beats[0].props.sub || '').includes('搜索'), '不自动追加 搜索「kw」');
   assert.deepEqual(spec.meta.save.sources, [{text: '实测对比：手工 120 分钟', source: '内部测试记录'}]);
-  assert.equal(spec.beats[5].props.keyword, 'AI 出片');
+  assert.ok(!spec.beats.some((b) => b.scene === 'HSaveCard'));
   assert.deepEqual(validateSpec(materializeSpec(spec)), []);
 });
 
@@ -97,7 +91,8 @@ test('orientation 可由参数覆盖 brief；theme/slug 可指定', () => {
   const spec = briefToSpec({...briefV, orientation: 'vertical'}, {orientation: 'horizontal'});
   assert.equal(spec.timing.width, 1920);
   assert.ok(spec.beats[0].scene === 'HTitle');
-  assert.equal(spec.beats[spec.beats.length - 1].scene, 'HSaveCard');
+  assert.equal(spec.beats[spec.beats.length - 1].scene, 'HQuote');
+  assert.ok(!spec.beats.some((b) => b.scene === 'HSaveCard'));
   const s2 = briefToSpec({...briefV, title: 'Paper Talk', searchKeyword: 'Paper Talk', theme: 'paper', slug: 'My Demo 01'});
   assert.equal(s2.meta.theme, 'paper');
   assert.equal(s2.meta.slug, 'my-demo-01');
@@ -116,10 +111,10 @@ test('必填字段缺失抛明确错误（evidence/saveReason/searchKeyword）',
   assert.deepEqual(normEvidence(['证据｜来源A']), [{text: '证据', source: '来源A'}]);
 });
 
-test('最小合法 brief：只有 hook + 收藏终卡', () => {
+test('最小合法 brief：只有 hook，不自动补收藏终卡', () => {
   for (const orientation of ['vertical', 'horizontal']) {
     const spec = briefToSpec({title: '最小输入', orientation, evidence: ['事实｜出处'], saveReason: '存下来备用', searchKeyword: '最小输入'});
-    assert.deepEqual(spec.beats.map((b) => b.scene), orientation === 'vertical' ? ['HookText', 'SaveCard'] : ['HTitle', 'HSaveCard']);
+    assert.deepEqual(spec.beats.map((b) => b.scene), orientation === 'vertical' ? ['HookText'] : ['HTitle']);
     assert.ok(spec.meta.series.episode === 'S01E01');
     assert.deepEqual(validateSpec(materializeSpec(spec)), []);
     assert.ok(spec.meta.intent.audience && spec.meta.intent.style && spec.meta.intent.goal);
@@ -129,7 +124,7 @@ test('最小合法 brief：只有 hook + 收藏终卡', () => {
 test('多结构：debunk/counter/case/pitfall/sop/data 生成对应场景', () => {
   assert.ok(STRUCTURE_NAMES.includes('debunk') && STRUCTURE_NAMES.includes('data'));
   const debunk = briefToSpec({...briefV, structure: 'debunk', myth: '快就是好', truth: '先列清单更快'});
-  assert.deepEqual(debunk.beats.map((b) => b.scene), ['HookText', 'Compare', 'Checklist', 'Quote', 'Cta', 'SaveCard']);
+  assert.deepEqual(debunk.beats.map((b) => b.scene), ['HookText', 'Compare', 'Checklist', 'Quote']);
   assert.equal(debunk.beats[1].props.left.label, '你以为');
   assert.equal(debunk.beats[1].props.right.label, '其实');
 
@@ -138,18 +133,18 @@ test('多结构：debunk/counter/case/pitfall/sop/data 生成对应场景', () =
   assert.equal(counter.beats[1].props.right.t, '其实能行');
 
   const caseSpec = briefToSpec({...briefV, structure: 'case', stat: {label: '增长', value: 320, suffix: '%'}});
-  assert.deepEqual(caseSpec.beats.map((b) => b.scene), ['HookText', 'Checklist', 'StatNumber', 'Quote', 'Cta', 'SaveCard']);
+  assert.deepEqual(caseSpec.beats.map((b) => b.scene), ['HookText', 'Checklist', 'StatNumber', 'Quote']);
   assert.equal(caseSpec.beats[2].props.value, 320);
 
   const pit = briefToSpec({...briefV, structure: 'pitfall'});
   assert.equal(pit.beats[1].props.heading, '避坑清单');
 
   const sop = briefToSpec({...briefV, structure: 'sop', stat: {label: '步骤', value: 5, suffix: '步'}});
-  assert.deepEqual(sop.beats.map((b) => b.scene), ['HookText', 'Checklist', 'StatNumber', 'Quote', 'Cta', 'SaveCard']);
+  assert.deepEqual(sop.beats.map((b) => b.scene), ['HookText', 'Checklist', 'StatNumber', 'Quote']);
   assert.equal(sop.beats[1].props.heading, 'SOP 步骤');
 
   const data = briefToSpec({...briefV, structure: 'data', stat: {label: '完播率', value: 42, suffix: '%', sub: '搜索流量更高'}});
-  assert.deepEqual(data.beats.map((b) => b.scene), ['HookText', 'Checklist', 'StatNumber', 'Quote', 'Cta', 'SaveCard']);
+  assert.deepEqual(data.beats.map((b) => b.scene), ['HookText', 'Checklist', 'StatNumber', 'Quote']);
   assert.throws(() => briefToSpec({...briefV, structure: 'data'}), /structure="data" 需要/);
 });
 
@@ -158,10 +153,11 @@ test('series 校验：episode 格式非法报错', () => {
   const s = briefToSpec({...briefV, series: {episode: 'S02E03', total: 12}});
   assert.equal(s.meta.series.episode, 'S02E03');
   assert.equal(s.meta.series.total, 12);
-  assert.equal(s.beats[s.beats.length - 1].props.series.episode, 'S02E03');
+  assert.equal(s.meta.series.episode, 'S02E03');
+  assert.ok(!s.beats.some((b) => /save/i.test(b.scene)));
 });
 
-test('brief.beats 显式数组原样透传（含 transition/voice/rate）并自动补收藏终卡', () => {
+test('brief.beats 显式数组原样透传（含 transition/voice/rate）且不自动补收藏终卡', () => {
   const spec = briefToSpec({
     title: '显式',
     evidence: ['事实｜来源'],
@@ -169,10 +165,10 @@ test('brief.beats 显式数组原样透传（含 transition/voice/rate）并自�
     searchKeyword: '显式',
     beats: [
       {id: 'a', scene: 'HookText', text: '开场', props: {titleLines: [{text: '开场'}]}, transition: 'fade', voice: 'v1'},
-      {id: 'b', scene: 'Cta', text: '关注', props: {title: '关注', button: '关注'}, rate: '+5%'},
+      {id: 'b', scene: 'Quote', text: '结尾', props: {lines: ['结尾']}, rate: '+5%'},
     ],
   });
-  assert.deepEqual(spec.beats.map((b) => b.scene), ['HookText', 'Cta', 'SaveCard']);
+  assert.deepEqual(spec.beats.map((b) => b.scene), ['HookText', 'Quote']);
   assert.equal(spec.beats[0].voice, 'v1');
   assert.equal(spec.beats[1].rate, '+5%');
   assert.deepEqual(validateSpec(materializeSpec(spec)), []);
@@ -187,10 +183,10 @@ test('分镜 beats：props 原样透传（Broll/Cta titleSize）、校验失败�
     beats: [
       {id: 'intro', scene: 'Broll', text: '片头口播', props: {video: 'video/fc-intro.mp4'}, transition: 'fade'},
       {id: 'hook', scene: 'HookText', text: '钩子', props: {titleLines: [{text: '钩子', size: 132}]}},
-      {id: 'cta', scene: 'Cta', text: '关注', props: {title: '想学 AI 出片，关注我', titleSize: 104, lines: [{t: '这条视频全程由 AI 生成', kw: 'AI 生成'}]}},
+      {id: 'cta', scene: 'Cta', text: '照着做，试试看。', props: {title: '照着做，试试看。', titleSize: 104, lines: [{t: '照着做，试试看。', kw: '试试看'}]}},
     ],
   });
-  assert.deepEqual(spec.beats.map((b) => b.scene), ['Broll', 'HookText', 'Cta', 'SaveCard']);
+  assert.deepEqual(spec.beats.map((b) => b.scene), ['Broll', 'HookText', 'Cta']);
   assert.equal(spec.beats[0].props.video, 'video/fc-intro.mp4');
   assert.equal(spec.beats[2].props.titleSize, 104);
   assert.deepEqual(validateSpec(materializeSpec(spec)), []);
@@ -204,7 +200,7 @@ test('分镜 beats：props 原样透传（Broll/Cta titleSize）、校验失败�
   assert.throws(() => bad([{scene: 'HookText', text: 'x', props: []}]), /props 必须是对象/);
   assert.throws(() => bad([{scene: 'HookText', text: 'x', transition: 'bounce'}]), /未知 transition/);
   assert.throws(() => bad([{id: 'a', scene: 'HookText', text: 'x'}, {id: 'a', scene: 'Quote', text: 'y'}]), /id "a" 重复/);
-  assert.throws(() => bad([{scene: 'SaveCard', text: 'x'}]), /不要手写收藏终卡/);
+  assert.throws(() => bad([{scene: 'SaveCard', text: 'x'}]), /不使用 SaveCard\/HSaveCard 收藏终卡/);
   assert.throws(() => bad([{scene: 'HTitle', text: 'x'}]), /横屏场景，当前 orientation=vertical/);
   assert.throws(() => briefToSpec({...base, orientation: 'horizontal', beats: [{scene: 'HookText', text: 'x'}]}), /竖屏场景，当前 orientation=horizontal/);
   // 多个问题一次性报全
@@ -213,7 +209,7 @@ test('分镜 beats：props 原样透传（Broll/Cta titleSize）、校验失败�
 test('promptTemplate：分镜优先，含场景目录（竖/横）与 beats 示例', () => {
   const p = promptTemplate();
   assert.ok(p.includes('"beats"') && p.includes('scene') && p.includes('titleSize'));
-  assert.ok(p.includes('分镜') && p.includes('自动补'));
+  assert.ok(p.includes('分镜') && p.includes('成片只讲原文'));
   for (const s of ['HookText', 'Checklist', 'Quote', 'Cta', 'StatNumber', 'Compare', 'Broll', 'PointsImage', 'Chapter', 'Recap', 'SaveCard']) assert.ok(p.includes(s), `缺竖屏场景 ${s}`);
   for (const s of ['HTitle', 'HPoints', 'HQuote', 'HChart', 'HCta', 'HSaveCard']) assert.ok(p.includes(s), `缺横屏场景 ${s}`);
   assert.ok(p.includes('不要手写 SaveCard') && p.includes('绝对化用语'));
@@ -265,20 +261,23 @@ test('CLI：stdin → stdout JSON；--out 落盘；非法 JSON 退出码 1', () 
 });
 
 
-test('articlePromptTemplate：文章任务约束（原样嵌入文章、只输出 JSON、AI 声明 CTA、横竖屏 Cta 场景）', () => {
+test('articlePromptTemplate：文章任务约束（原样嵌入文章、只输出 JSON、成片只讲原文、不追加 CTA/AI 声明）', () => {
   const p = articlePromptTemplate({article: '这是文章正文 ABC', source: '某作者《某文》'});
   assert.ok(p.includes('这是文章正文 ABC'));
   assert.ok(p.includes('某作者《某文》'));
   assert.ok(p.includes('只输出一个 JSON 对象'));
   assert.ok(p.includes('不要用 Broll') && p.includes('不写 beats'));
-  assert.ok(p.includes('最后一个 beat 必须是 Cta'));
-  assert.ok(p.includes('这条视频全程由 AI 生成') && p.includes('想学 AI 出片，关注我'));
+  assert.ok(p.includes('成片只讲原文，禁止添加任何原文之外的语句'));
+  assert.ok(p.includes('不要加 CTA') && p.includes('不要额外加 Cta/HCta'));
+  assert.ok(!p.includes('这条视频全程由 AI 生成'));
+  assert.ok(!p.includes('想学 AI 出片，关注我'));
+  assert.ok(!p.includes('最后一个 beat 必须是 Cta'));
   assert.ok(p.includes('HookText') && p.includes('HTitle'));
   assert.ok(p.includes('原样包含 searchKeyword') && p.includes('原样、连续出现 searchKeyword'));
   const withTitle = articlePromptTemplate({article: 'x', title: '指定标题'});
   assert.ok(withTitle.includes('作品标题指定为: 指定标题') && withTitle.includes('强制采用'));
   const h = articlePromptTemplate({article: 'x', orientation: 'horizontal'});
-  assert.ok(h.includes('最后一个 beat 必须是 HCta') && h.includes('orientation 固定为 "horizontal"'));
+  assert.ok(!h.includes('最后一个 beat 必须是 HCta') && h.includes('orientation 固定为 "horizontal"'));
   assert.throws(() => articlePromptTemplate({article: '   '}), /文章内容为空/);
 });
 
@@ -289,11 +288,11 @@ test('briefToSpec + vertical-doc：即使 brief 没给 docreel 也生成 meta.do
   assert.equal(dr.shots[0].type, 'docTiles');
   assert.equal(dr.shots[0].from, '@hook');
   assert.equal(dr.shots[0].to, '@points');
-  const save = dr.shots.at(-1);
-  assert.equal(save.type, 'docSave');
-  assert.equal(save.from, '@cta');
-  assert.equal(save.to, '@end+0.5');
-  assert.equal(save.props.brand, null);
+  assert.deepEqual(dr.shots.map((s) => s.type), ['docTiles', 'docTerminal', 'docQuote']);
+  const last = dr.shots.at(-1);
+  assert.equal(last.from, '@quote');
+  assert.equal(last.to, '@end+0.5');
+  assert.ok(!dr.shots.some((s) => s.type === 'docSave'));
   assert.ok(!/FC\s*引擎/.test(JSON.stringify(spec)));
   assert.doesNotThrow(() => validateSpec(spec));
   // 未指定模板时保持旧行为，不出 docreel
@@ -308,26 +307,26 @@ test('briefToSpec + vertical-doc：归一化 LLM docreel 并校验锚点/类型'
       shots: [
         {type: 'docTiles', from: '@hook', to: '@points', props: {tiles: [{label: '先列清单'}, {label: '再动手'}, {label: '复盘'}]}},
         {type: 'docQuote', from: '@points', to: '@quote', props: {line1: '慢就是快', line2hl: '少即是多'}},
-        {type: 'docStat', from: '@quote', to: '@cta', props: {countAt: 0.2, barsAt: 0.4, bars: [{label: '手工', value: 120}, {label: 'AI', value: 8}]}},
+        {type: 'docStat', from: '@quote', to: '@end+0.5', props: {countAt: 0.2, barsAt: 0.4, bars: [{label: '手工', value: 120}, {label: 'AI', value: 8}]}},
       ],
     },
   };
   const spec = briefToSpec(withReel, {orientation: 'vertical', template: 'vertical-doc'});
   const dr = spec.meta.docreel;
-  assert.deepEqual(dr.shots.map((s) => s.type), ['docTiles', 'docQuote', 'docStat', 'docSave']);
+  assert.deepEqual(dr.shots.map((s) => s.type), ['docTiles', 'docQuote', 'docStat']);
   assert.deepEqual(dr.shots[2].props.bars.map((b) => b.label), ['手工', 'AI']);
   assert.equal(dr.chapters.points, '02 / 要点');
-  assert.equal(dr.shots.at(-1).props.brand, null);
+  assert.equal(dr.shots.at(-1).to, '@end+0.5');
   assert.doesNotThrow(() => validateSpec(spec));
 
   // 横屏套 vertical-doc 直接拒绝
   assert.throws(() => briefToSpec(briefH, {orientation: 'horizontal', template: 'vertical-doc'}), /只支持竖屏/);
   // 未知/禁止的镜头类型
-  assert.throws(() => briefToSpec({...briefV, docreel: {shots: [{type: 'docStage', from: '@hook', to: '@cta', props: {img: 'a.png'}}]}}, {orientation: 'vertical', template: 'vertical-doc'}), /docStage/);
+  assert.throws(() => briefToSpec({...briefV, docreel: {shots: [{type: 'docStage', from: '@hook', to: '@end+0.5', props: {img: 'a.png'}}]}}, {orientation: 'vertical', template: 'vertical-doc'}), /docStage/);
   // 坏锚点
   assert.throws(() => briefToSpec({...briefV, docreel: {shots: [
     {type: 'docTiles', from: '@hook', to: '@points', props: {tiles: [{label: '甲'}, {label: '乙'}]}},
-    {type: 'docTerminal', from: '@ghost', to: '@cta', props: {cmd: '$ fc create article.md', stages: [{label: '读', at: 0.1}]}},
+    {type: 'docTerminal', from: '@ghost', to: '@end+0.5', props: {cmd: '$ fc create article.md', stages: [{label: '读', at: 0.1}]}},
   ]}}, {orientation: 'vertical', template: 'vertical-doc'}), /ghost/);
 });
 
@@ -351,19 +350,19 @@ test('briefToSpec + vertical-doc：逐 beat 自动镜头；Chapter 标题作章�
       {id: 'ch1', scene: 'Chapter', text: '第一，门槛。', props: {title: '门槛'}},
       {id: 'cmp', scene: 'Compare', text: '不是不稀缺，而是没人看。', props: {heading: '供给 vs 注意力', left: {label: '供给', t: '数量增长非常快', d: '很多人都在做'}, right: {label: '注意力', t: '获得播放的只是少数', d: '竞争的是注意力'}}},
       {id: 'q', scene: 'Quote', text: '创业最怕的不是成本高，而是投入可控，收入不可控。', props: {lines: ['创业最怕的不是成本高', '而是投入可控，收入不可控'], source: '原文'}},
-      {id: 'cta', scene: 'Cta', text: '这条视频由 AI 生成。想学 AI 出片，关注我。', props: {pill: 'AI 出片', title: '想学 AI 出片，关注我', titleSize: 104, lines: [{t: '这条视频由 AI 生成', kw: 'AI 生成'}], button: '关注我', flash: true}},
     ],
   };
   const spec = briefToSpec(brief, {orientation: 'vertical', template: 'vertical-doc'});
   const dr = spec.meta.docreel;
-  assert.deepEqual(dr.shots.map((s) => s.type), ['docTiles', 'docTerminal', 'docTerminal', 'docQuote', 'docSave']);
+  assert.deepEqual(dr.shots.map((s) => s.type), ['docTiles', 'docTerminal', 'docTerminal', 'docQuote']);
+  assert.ok(!dr.shots.some((s) => s.type === 'docSave'));
   assert.deepEqual([dr.shots[1].from, dr.shots[1].to], ['@ch1', '@cmp']);
   assert.deepEqual([dr.shots[2].from, dr.shots[2].to], ['@cmp', '@q']);
   assert.deepEqual(dr.shots[2].props.lines.map((l) => l.text), ['供给：数量增长非常快', '注意力：获得播放的只是少数']);
   assert.deepEqual(dr.shots[2].props.stages.map((s) => s.label), ['供给', '注意力']);
   assert.ok(dr.shots[2].props.lines.at(-1).cursor);
   assert.equal(dr.shots[3].from, '@q');
-  assert.equal(dr.shots[3].to, '@cta');
+  assert.equal(dr.shots[3].to, '@end+0.5');
   assert.equal(dr.shots[3].props.line1, '创业最怕的不是成本高');
   assert.equal(dr.shots[3].props.line2pre, '而是');
   assert.equal(dr.shots[3].props.line2hl, '投入可控，收入不可控');
@@ -371,7 +370,5 @@ test('briefToSpec + vertical-doc：逐 beat 自动镜头；Chapter 标题作章�
   assert.equal(dr.chapters.ch1, '01 / 门槛');
   assert.equal(dr.chapters.cmp, '01 / 门槛');
   assert.equal(dr.chapters.q, '01 / 门槛');
-  assert.equal(dr.chapters.cta, '行动');
-  assert.equal(dr.chapters.save, '收藏关注');
   assert.doesNotThrow(() => validateSpec(spec));
 });

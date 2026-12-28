@@ -194,22 +194,16 @@ export function seoCheck(spec, add) {
     return;
   }
   if (profile.id !== 'seo') {
-    // 非 seo 档：SEO / 收藏终卡规则不阻断，只记录档位（合规与 AI 声明由 compliance() 独立阻断）
+    // 非 seo 档：SEO 规则不阻断，只记录档位
     add('info', `质量档位 ${profile.id}：跳过 SEO/收藏硬规则`);
     return;
   }
   const hasNew = meta.search !== undefined || meta.save !== undefined || meta.series !== undefined || meta.structure !== undefined;
   if (!hasNew) {
-    add('warn', '旧 spec 未声明 meta.search/save/series：建议用 fc brief 生成（含收藏终卡、搜索词、系列字段）');
+    add('warn', '旧 spec 未声明 meta.search/save/series：建议用 fc brief 生成（含搜索词、系列字段）');
     return;
   }
-  const horizontal = meta.orientation === 'horizontal' || (spec.width || 0) > (spec.height || 0) || (spec.timing?.width || 0) > (spec.timing?.height || 0);
-  const v3 = spec.specVersion === 3 || (spec.beats || []).some((b) => b && b.visual);
-  const want = horizontal ? 'HSaveCard' : 'SaveCard';
-  const last = spec.beats[spec.beats.length - 1];
-  const lastName = last?.visual ? last.visual.component : last?.scene;
-  const lastOk = last?.visual ? last.visual.component === 'card.cta' : last?.scene === want;
-  if (profile.cta.required && (!last || !lastOk)) add('block', `缺少收藏终卡：最后一个 beat 必须是 ${want}${v3 ? '（或组件 card.cta）' : ''}（实际 ${lastName || '无'}）`);
+  // 成片只讲原文：不检查/不要求收藏终卡
   const kw = meta.search?.keyword;
   if (!kw || !String(kw).trim()) {
     if (profile.keyword.required) add('block', '缺少目标搜索词 meta.search.keyword（长尾/搜索流量入口）');
@@ -231,7 +225,7 @@ export function seoCheck(spec, add) {
     if (!meta.series.next) add('warn', '系列片建议填写 meta.series.next（片尾下集预告）');
     if (!meta.series.name) add('warn', '系列片建议填写 meta.series.name（系列名）');
   }
-  add('info', `SEO/收藏检查：搜索词「${kw}」· 结构 ${meta.structure || '-'} · 收藏终卡 ${lastName}${meta.series?.episode ? ` · 系列 ${meta.series.episode}` : ''}`);
+  add('info', `SEO 检查：搜索词「${kw}」· 结构 ${meta.structure || '-'}${meta.series?.episode ? ` · 系列 ${meta.series.episode}` : ''}`);
 }
 
 function timelineCheck(spec, data, add) {

@@ -9,6 +9,7 @@ import {
 } from '../../fc-spec/src/index.mjs';
 import {normalizeAnalysis, buildV3Spec} from '../../fc-brain/src/index.mjs';
 import {seoCheck} from '../pipeline/qc.mjs';
+import {checkPublish, normalizePublish} from '../src/article.mjs';
 
 const ARTICLE = 'AI 出片正在改变内容生产。过去做一条视频要三天，现在用 AI 引擎十分钟就能完成。第一步，把文章拆成口播稿。第二步，给口播配画面和字幕。第三步，一键渲染成片。';
 
@@ -71,11 +72,12 @@ test('quality profile：validateSpec 校验 quality_control.profile 合法性', 
 
 /* ---------------- buildV3Spec 按档位切换 ---------------- */
 
-test('quality profile seo（默认）：行为不变 —— 自动补收藏终卡、搜索词/收藏理由必填、字段无 quality_control', () => {
+test('quality profile seo（默认）：只讲原文 —— 不自动补收藏终卡、搜索词/收藏理由必填、字段无 quality_control', () => {
   const noCta = {...SEO_PLAN, beats: SEO_PLAN.beats.slice(0, 3)};
   const r = buildV3Spec(noCta, analysis(), {orientation: 'vertical', article: ARTICLE});
   assert.deepEqual(r.errs, []);
-  assert.equal(r.spec.beats[r.spec.beats.length - 1].visual.component, 'card.cta');
+  assert.equal(r.spec.beats[r.spec.beats.length - 1].visual.component, 'flow.steps');
+  assert.ok(!r.spec.beats.some((b) => b.visual.component === 'card.cta'));
   assert.equal(r.spec.quality_control, undefined);
   assert.equal(r.spec.meta.search.keyword, 'AI 出片');
   assert.equal(r.spec.meta.save.reason, ANALYSIS.saveReason);
@@ -120,27 +122,20 @@ test('quality profile minimal：放宽多样性限制；editorial 仍检查多�
   assert.equal(min.spec.beats.length, 4);
 });
 
-test('quality profile：AI 声明在所有档位都阻断', () => {
-  const noAi = {
-    title: '没有任何声明',
-    beats: [
-      {id: 'b1', text: '今天聊聊内容生产的变化。', visual: {component: 'text.headline', props: {text: '内容生产的变化', highlight: '变化'}, layout: 'center', motion: 'fade-up'}},
-      {id: 'b2', text: '第一，把流程写下来。', visual: {component: 'card.stat', props: {value: 1, unit: '步', label: '流程', note: '写下来'}, layout: 'center', motion: 'zoom-in'}},
-      {id: 'b3', text: '第二，把重复的部分交给工具。', visual: {component: 'flow.steps', props: {title: '两步走', steps: [{title: '写下来'}, {title: '交给工具'}]}, layout: 'center', motion: 'fade-up'}},
-    ],
-  };
-  const a = analysis({searchKeyword: '', saveReason: ''}, 'editorial');
-  for (const profile of ['editorial', 'minimal']) {
-    const r = buildV3Spec(noAi, a, {orientation: 'vertical', article: ARTICLE, defaults: {quality_control: {profile}}});
-    assert.equal(r.spec, null, profile);
-    assert.ok(r.errs.some((e) => /AI 生成/.test(e)), `${profile}: ${r.errs.join('\n')}`);
+test('quality profile：成片不再强制 AI 声明；发布文案缺 AI 声明仍阻断', () => {
+  const noCta = {...SEO_PLAN, beats: SEO_PLAN.beats.slice(0, 3)};
+  // 成片只讲原文：三个档位都不再要求画面里出现 AI 声明句
+  for (const profile of ['seo', 'editorial', 'minimal']) {
+    const a = analysis({}, profile);
+    const r = buildV3Spec(noCta, a, {orientation: 'vertical', article: ARTICLE, defaults: {quality_control: {profile}}});
+    assert.deepEqual(r.errs, [], profile);
+    assert.ok(r.spec, profile);
   }
-  // seo 档：终卡缺 AI 同样阻断（搜索词不含 AI，终卡 props 里由引擎兜底补的也只有搜索词）
-  const aNoAi = analysis({searchKeyword: '内容生产'});
-  const seoNoAi = {...SEO_PLAN, beats: SEO_PLAN.beats.map((b) => (b.id === 'cta' ? {...b, text: '觉得有用先收藏，关注我。', visual: {...b.visual, props: {...b.visual.props, keyword: '', action: '关注我'}}} : b))};
-  const sr = buildV3Spec(seoNoAi, aNoAi, {orientation: 'vertical', article: ARTICLE});
-  assert.equal(sr.spec, null);
-  assert.ok(sr.errs.some((e) => /card\.cta 必须明示.*AI/.test(e)), sr.errs.join('\n'));
+  // AI 声明只在发布文案：description 不含 AI 仍阻断
+  const noAiPublish = {titles: ['三分钟做完一件事'], description: '这是一段不含声明的正常发布文案内容，长度足够二十个字以上了。', hashtags: ['#内容', '#效率']};
+  assert.ok(checkPublish(noAiPublish).some((e) => /必须明示 AI 生成/.test(e)), checkPublish(noAiPublish).join('\n'));
+  const derived = normalizePublish(undefined, {title: '三分钟做完一件事', searchKeyword: '内容', saveReason: '照着做', structure: 'sop'});
+  assert.deepEqual(checkPublish(derived), []);
 });
 
 test('quality profile：未知档位在 buildV3Spec 返回错误而不是抛异常', () => {
@@ -151,7 +146,7 @@ test('quality profile：未知档位在 buildV3Spec 返回错误而不是抛异�
 
 /* ---------------- qc seoCheck 按档位切换 ---------------- */
 
-test('qc seoCheck：seo 阻断缺收藏终卡/搜索词；editorial 同 spec 不阻断且不报 AI 误伤', () => {
+test('qc seoCheck：seo 阻断缺搜索词、不要求收藏终卡；editorial 同 spec 不阻断且不报 AI 误伤', () => {
   const base = {specVersion: 3, meta: {orientation: 'vertical', structure: 'opinion', search: {}}, beats: [{id: 'b1', text: '内容', visual: {component: 'text.headline', props: {text: '内容'}}}]};
   const run = (spec) => {
     const items = [];
@@ -159,7 +154,7 @@ test('qc seoCheck：seo 阻断缺收藏终卡/搜索词；editorial 同 spec 不
     return items;
   };
   const seo = run(base);
-  assert.ok(seo.some((i) => i.level === 'block' && /收藏终卡/.test(i.msg)), JSON.stringify(seo));
+  assert.ok(!seo.some((i) => i.level === 'block' && /收藏终卡/.test(i.msg)), JSON.stringify(seo));
   assert.ok(seo.some((i) => i.level === 'block' && /目标搜索词/.test(i.msg)), JSON.stringify(seo));
   const ed = run({...base, quality_control: {profile: 'editorial'}});
   assert.equal(ed.filter((i) => i.level === 'block').length, 0, JSON.stringify(ed));

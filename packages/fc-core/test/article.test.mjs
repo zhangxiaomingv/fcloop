@@ -26,7 +26,6 @@ const briefV = {
   beats: [
     {id: 'hook', scene: 'HookText', text: '三分钟做完一件事，你信吗？', props: {pills: ['实测'], titleLines: [{text: '三分钟', size: 132}, {text: '做完一件事', size: 132, hl: '三分钟'}]}},
     {id: 'points', scene: 'Checklist', text: '先列清单，一张纸写完；再动手，只做一件。', props: {heading: '两步走', items: [{t: '先列清单', d: '一张纸写完', kw: '先列清单'}, {t: '再动手', d: '只做一件事', kw: '再动手'}]}},
-    {id: 'cta', scene: 'Cta', text: '这条视频全程由 AI 生成。想学 AI 出片，关注我。', props: {pill: 'AI 出片', title: '想学 AI 出片，关注我', titleSize: 104, lines: [{t: '这条视频全程由 AI 生成', kw: 'AI 生成'}], button: '关注我', flash: true}},
   ],
 };
 
@@ -50,7 +49,7 @@ test('applyArticleDefaults：默认 brand 置空 + 忽略 LLM brand + evidence �
   assert.equal(b.brand.tagline, '');
   assert.equal(b.brand.footer, '');
   assert.equal(b.cover.footerSub, '');
-  assert.equal(b.cover.footerB, '想学 AI 出片，关注我');
+  assert.equal(b.cover.footerB, '');
   assert.equal(b.voice, 'zh-CN-YunjianNeural');
   assert.equal(b.disclosure.ai, true);
   assert.equal(b.series.episode, 'S01E01');
@@ -63,41 +62,33 @@ test('applyArticleDefaults：默认 brand 置空 + 忽略 LLM brand + evidence �
   assert.equal(b2.voice, 'zh-CN-YunxiNeural');
   assert.equal(b2.series.episode, 'S02E03');
   assert.equal(b2.orientation, 'horizontal');
-  // --defaults 显式给了品牌名时才派生「抖音搜索」落款
+  // 成片只讲原文：即使显式给了品牌名，也不再自动派生「抖音搜索」落款
   const b3 = applyArticleDefaults(raw, {source: '知乎回答', defaults: {brand: {name: '某品牌'}}});
   assert.equal(b3.brand.name, '某品牌');
-  assert.equal(b3.brand.footer, '抖音搜索「虚拟类商品」');
-  assert.equal(b3.cover.footerSub, '抖音搜索「虚拟类商品」');
+  assert.equal(b3.brand.footer, '');
+  assert.equal(b3.cover.footerSub, '');
   assert.throws(() => applyArticleDefaults(null), /不是 JSON 对象/);
   assert.throws(() => applyArticleDefaults({}, {orientation: 'square'}), /未知 orientation/);
 });
 
-test('checkAccountBrief：缺 beats / 缺 Cta / 无 AI 声明 / 无关注 / 无素材用媒体场景', () => {
+test('checkAccountBrief：缺 beats / 无素材用媒体场景 / 搜索词 SEO 规则；不再强制 Cta/AI/关注', () => {
   const ok = applyArticleDefaults(briefV, {});
   assert.deepEqual(checkAccountBrief(ok), []);
-  assert.match(checkAccountBrief({...ok, beats: [{scene: 'HookText', text: 'x'}]}).join('\n'), /必须有 Cta/);
-  const noAi = {...ok, beats: [ok.beats[0], {...ok.beats[2], text: '想学出片，关注我', props: {title: '想学 AI 出片，关注我'}}]};
-  // props.title 含 AI 视为明示；text 与 props 都不含 AI 才报错
-  assert.deepEqual(checkAccountBrief(noAi), []);
-  const reallyNoAi = {...ok, beats: [ok.beats[0], {scene: 'Cta', text: '关注我', props: {title: '关注我'}}]};
-  assert.match(checkAccountBrief(reallyNoAi).join('\n'), /必须明示这是 AI 生成/);
-  const noFollow = {...ok, beats: [ok.beats[0], {scene: 'Cta', text: '这条视频全程由 AI 生成', props: {}}]};
-  assert.match(checkAccountBrief(noFollow).join('\n'), /必须包含「关注」引导/);
-  const withBroll = {...ok, beats: [ok.beats[0], {id: 'b', scene: 'Broll', text: '素材', props: {video: 'video/x.mp4'}}, ok.beats[2]]};
+  assert.match(checkAccountBrief({...ok, beats: []}).join('\n'), /必须用 beats/);
+  const withBroll = {...ok, beats: [ok.beats[0], {id: 'b', scene: 'Broll', text: '素材', props: {video: 'video/x.mp4'}}]};
   assert.match(checkAccountBrief(withBroll).join('\n'), /不能用素材场景: Broll/);
   assert.deepEqual(checkAccountBrief(withBroll, {allowMedia: true}), []);
-  assert.match(checkAccountBrief({...ok, beats: []}).join('\n'), /必须用 beats/);
-  const h = {...ok, orientation: 'horizontal'};
-  assert.match(checkAccountBrief(h).join('\n'), /必须有 HCta/);
+  // 成片只讲原文：没有 Cta / AI 声明 / 关注引导也不再报错
+  assert.deepEqual(checkAccountBrief({...ok, orientation: 'horizontal'}), []);
   // 搜索词 SEO 规则
   const badTitle = {...ok, title: '没有关键词的标题'};
   assert.match(checkAccountBrief(badTitle).join('\n'), /title 必须原样包含 searchKeyword/);
-  const badHook = {...ok, cover: {lines: [{text: '三分钟', size: 104}]}, beats: [{...ok.beats[0], text: '很快就能做完一件事', props: {}}, ok.beats[2]]};
+  const badHook = {...ok, cover: {lines: [{text: '三分钟', size: 104}]}, beats: [{...ok.beats[0], text: '很快就能做完一件事', props: {}}]};
   assert.match(checkAccountBrief(badHook).join('\n'), /必须原样连续出现在 cover\.lines 或第一个 beat/);
   const noEm = {...ok, captions: {emphasis: ['AI']}};
   assert.match(checkAccountBrief(noEm).join('\n'), /captions\.emphasis 必须包含 searchKeyword/);
   // 关键词在首屏 props（titleLines）里也算
-  const propHook = {...ok, cover: {lines: [{text: '别的', size: 104}]}, beats: [{...ok.beats[0], text: '你信吗？', props: {titleLines: [{text: '三分钟做完一件事', size: 132}]}}, ok.beats[2]]};
+  const propHook = {...ok, cover: {lines: [{text: '别的', size: 104}]}, beats: [{...ok.beats[0], text: '你信吗？', props: {titleLines: [{text: '三分钟做完一件事', size: 132}]}}]};
   assert.deepEqual(checkAccountBrief(propHook), []);
 });
 
@@ -169,20 +160,16 @@ test('articleToBrief：成功返回校验通过的 brief；默认 vertical-doc �
   assert.ok(!body.messages[0].content.includes('FC引擎'));
   assert.equal(calls[0].init.headers['x-api-key'], process.env.FC_ARTICLE_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
   const spec = briefToSpec(res.brief, {orientation: res.brief.orientation, template: res.template});
-  assert.deepEqual(spec.beats.map((b) => b.scene), ['HookText', 'Checklist', 'Cta', 'SaveCard']);
+  assert.deepEqual(spec.beats.map((b) => b.scene), ['HookText', 'Checklist']);
   // 没给 docreel 时由 beats 确定性兜底
   const dr = spec.meta.docreel;
-  assert.ok(Array.isArray(dr.shots) && dr.shots.length >= 3);
-  assert.deepEqual(dr.shots.map((s) => s.type), ['docTiles', 'docTerminal', 'docSave']);
+  assert.ok(Array.isArray(dr.shots) && dr.shots.length >= 2);
+  assert.deepEqual(dr.shots.map((s) => s.type), ['docTiles', 'docTerminal']);
   assert.equal(dr.shots[0].from, '@hook');
   assert.equal(dr.shots[0].to, '@points');
   assert.equal(dr.shots[1].from, '@points');
-  assert.equal(dr.shots[1].to, '@cta');
-  const save = dr.shots[dr.shots.length - 1];
-  assert.equal(save.from, '@cta');
-  assert.equal(save.to, '@end+0.5');
-  assert.equal(save.props.brand, null);
-  assert.deepEqual(Object.keys(dr.chapters), ['hook', 'points', 'cta', 'save']);
+  assert.equal(dr.shots[1].to, '@end+0.5');
+  assert.deepEqual(Object.keys(dr.chapters), ['hook', 'points']);
   assert.ok(!/FC\s*引擎/.test(JSON.stringify(spec)));
   assert.equal(spec.meta.brand.name, '');
   assert.equal(spec.meta.deliverName, '三分钟做完一件事');
@@ -201,8 +188,8 @@ test('articleToBrief：--title 强制覆盖 title 和 search.title', async () =>
   assert.equal(spec.meta.search.title, '三分钟做完一件事：清单法');
 });
 
-test('articleToBrief：输出缺 Cta 时带错误原因重试，第二次通过', async () => {
-  const bad = {...briefV, beats: [briefV.beats[0], briefV.beats[1]]};
+test('articleToBrief：输出不满足搜索词规则时带错误原因重试，第二次通过', async () => {
+  const bad = {...briefV, title: '缺关键词的标题'};
   const seen = [];
   const fetchImpl = async (url, init) => {
     const body = JSON.parse(init.body);
@@ -213,7 +200,7 @@ test('articleToBrief：输出缺 Cta 时带错误原因重试，第二次通过'
   assert.equal(res.attempts, 2);
   assert.equal(seen.length, 2);
   assert.match(seen[1], /上一次输出没有通过校验/);
-  assert.match(seen[1], /必须有 Cta/);
+  assert.match(seen[1], /title 必须原样包含 searchKeyword/);
 });
 
 test('articleToBrief：多次不通过抛最后错误', async () => {
@@ -230,11 +217,11 @@ test('articleToProject：dry 产出合法 spec（不落盘，默认 vertical-doc
   assert.equal(res.project.ok, true);
   assert.equal(res.project.dry, true);
   assert.equal(res.template, 'vertical-doc');
-  assert.deepEqual(res.project.beats, ['HookText', 'Checklist', 'Cta', 'SaveCard']);
+  assert.deepEqual(res.project.beats, ['HookText', 'Checklist']);
   assert.equal(res.project.spec.meta.brand.name, '');
   assert.equal(res.project.spec.meta.brand.name, ARTICLE_DEFAULTS.brand.name);
   assert.ok(Array.isArray(res.project.spec.meta.docreel.shots) && res.project.spec.meta.docreel.shots.length);
-  assert.equal(res.project.spec.meta.docreel.shots.at(-1).props.brand, null);
+  assert.equal(res.project.spec.meta.docreel.shots.at(-1).type, 'docTerminal');
 });
 
 test('articleToBrief：忽略 LLM 给的 docreel，引擎按 beats 逐条生成镜头（不再因旧 docreel 重试）', async () => {
@@ -254,19 +241,14 @@ test('articleToBrief：忽略 LLM 给的 docreel，引擎按 beats 逐条生成�
   assert.equal(res.brief.docreel, undefined);
   const spec = briefToSpec(res.brief, {orientation: 'vertical', template: res.template});
   const dr = spec.meta.docreel;
-  assert.deepEqual(dr.shots.map((s) => s.type), ['docTiles', 'docTerminal', 'docSave']);
+  assert.deepEqual(dr.shots.map((s) => s.type), ['docTiles', 'docTerminal']);
   assert.deepEqual([dr.shots[0].from, dr.shots[0].to], ['@hook', '@points']);
-  assert.deepEqual([dr.shots[1].from, dr.shots[1].to], ['@points', '@cta']);
+  assert.deepEqual([dr.shots[1].from, dr.shots[1].to], ['@points', '@end+0.5']);
   assert.equal(dr.shots[1].props.lines[0].text, '先列清单');
   assert.ok(dr.shots[1].props.lines.at(-1).cursor);
   assert.ok(!/FC\s*引擎/.test(JSON.stringify(dr)));
-  const save = dr.shots.at(-1);
-  assert.equal(save.from, '@cta');
-  assert.equal(save.to, '@end+0.5');
-  assert.equal(save.props.brand, null);
   assert.equal(dr.chapters.hook, '01 / 开场');
   assert.equal(dr.chapters.points, '02 / 要点');
-  assert.equal(dr.chapters.save, '04 / 收藏关注');
 });
 
 test('articleToBrief：horizontal 默认不套 vertical-doc；显式 vertical-doc + horizontal 直接报错', async () => {
@@ -284,8 +266,8 @@ test('articleToBrief：horizontal 默认不套 vertical-doc；显式 vertical-do
     searchKeyword: '三分钟做完一件事',
     cover: {lines: [{text: '三分钟做完一件事', size: 104}]},
     beats: [
-      {id: 'h', scene: 'HTitle', text: '三分钟做完一件事，你信吗？', props: {lines: [{text: '三分钟做完一件事', size: 120}]}},
-      {id: 'cta', scene: 'HCta', text: '这条视频全程由 AI 生成。想学 AI 出片，关注我。', props: {kicker: 'AI 出片', lines: [{text: '想学 AI 出片，关注我'}], button: '关注我'}},
+      {id: 'h', scene: 'HTitle', text: '三分钟做完一件事，', props: {lines: [{text: '三分钟做完一件事', size: 120}]}},
+      {id: 'q', scene: 'HQuote', text: '你信吗？', props: {lines: [{text: '你信吗？', size: 84}]}},
     ],
   };
   const fetchImpl = async () => mockRes(JSON.stringify(briefH));
@@ -298,18 +280,18 @@ test('articleToBrief：horizontal 默认不套 vertical-doc；显式 vertical-do
 });
 
 
-test('checkArticleVerbatim：口播必须逐字摘自原文；结尾 Cta 豁免；引用类文案也要原文可查', () => {
+test('checkArticleVerbatim：口播必须逐字摘自原文（无豁免）；引用类文案也要原文可查', () => {
   assert.deepEqual(checkArticleVerbatim(briefV, articleV), []);
-  // 自动补的收藏终卡 SaveCard 豁免（文案来自 saveReason/searchKeyword，不是原文摘录）
+  // 成片只讲原文：SaveCard 不再豁免，原文之外的口播会被拦
   const withSave = {...briefV, beats: [...briefV.beats, {id: 'save', scene: 'SaveCard', text: '先收藏这条。抖音搜索「三分钟做完一件事」，下期见。', props: {}}]};
-  assert.deepEqual(checkArticleVerbatim(withSave, articleV), []);
+  assert.match(checkArticleVerbatim(withSave, articleV).join('\n'), /必须逐字摘自原文/);
   // 改写/概括/换词被拦
   const rewritten = {...briefV, beats: briefV.beats.map((b, i) => (i === 1 ? {...b, text: '先列清单再动手，两步搞定。'} : b))};
   assert.match(checkArticleVerbatim(rewritten, articleV).join('\n'), /必须逐字摘自原文/);
   // 调换原文顺序被拦
   const swapped = {...briefV, beats: [
-    {...briefV.beats[0], text: '再动手，只做一件；先列清单，一张纸写完。'},
-    briefV.beats[1], briefV.beats[2],
+    {...briefV.beats[0], text: briefV.beats[1].text},
+    {...briefV.beats[1], text: briefV.beats[0].text},
   ]};
   assert.match(checkArticleVerbatim(swapped, articleV).join('\n'), /顺序与原文不一致/);
   // 原文写十个原因却被概括成4个坑
@@ -317,7 +299,6 @@ test('checkArticleVerbatim：口播必须逐字摘自原文；结尾 Cta 豁免�
   const tampered = {...briefV, beats: [
     {...briefV.beats[0], text: '十个原因。'},
     {...briefV.beats[1], text: '普通人容易踩的4个坑。'},
-    briefV.beats[2],
   ]};
   const errs = checkArticleVerbatim(tampered, ten);
   assert.ok(errs.some((e) => e.includes('原文找不到')));

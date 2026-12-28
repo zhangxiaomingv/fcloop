@@ -6,8 +6,8 @@
 
 - 禁止绝对化用语：`最 / 最优 / 最佳 / 顶级 / 绝对 / 100% / 国家级 / 唯一 / 第一` 等（`qc.mjs` 的合规词表为准）。
 - 禁止站外导流：网址/域名、`微信`、`二维码`、`私信领`、`点击链接`、`加群`。
-- 禁止营销品牌名堆砌；只写通用引导（关注我 / 先收藏这一条）。
-- AI 生成声明：成片最后一个 CTA 必须明示「这条视频全程由 AI 生成」；发布文案 `description` 必须含「AI」声明。
+- 禁止营销品牌名堆砌；成片只讲原文，不在成片里写「关注我 / 先收藏这一条」等原文之外的引导句。
+- AI 生成声明：只在发布文案 `description` 等元数据里明示（`description` 必须含「AI」声明）；成片口播/画面不追加任何声明句。
 - 不允许伪造事实/数字；原文没有的数据不得出现在口播或画面。
 
 ## 2. SEO 与发布包（默认 seo profile）
@@ -15,10 +15,10 @@
 - `meta.search.keyword`：2–12 字，优先原文出现过的词。
 - 标题必须包含 keyword：`meta.title = keyword｜标题`（当原标题不含 keyword 时自动拼接）。
 - 首屏（第一个 beat 的 text/props）必须包含 keyword；`captions.emphasis` 必须包含 keyword。
-- `meta.save.reason`：15–25 字收藏理由，必须存在。
-- 末尾必须是带收藏/关注的 `card.cta`；`meta.search`/`meta.save`/`meta.series` 任一存在时，最后 beat 必须是该 CTA。
-- `meta.series` 形如 `{name, episode:"S01E01", total, next?}`，episode 需匹配 `^S\d{2}E\d{2}$`。
-- 发布包（publish.json）：`titles[0]` 含 keyword，`description` 80–150 字含 keyword 与 AI 声明，`hashtags` 4–8 个，`pinnedComment` 引导收藏/关注。
+- `meta.save.reason`：15–25 字收藏理由，必须存在（元数据，不进成片）。
+- 结尾以原文最后一句/要点收束；成片不追加 `card.cta`、收藏/关注或 AI 声明句。
+- `meta.series` 形如 `{name, episode:"S01E01", total, next?}`，episode 需匹配 `^S\d{2}E\d{2}$`（元数据，不渲染成片）。
+- 发布包（publish.json）：`titles[0]` 含 keyword，`description` 80–150 字含 keyword 与 AI 声明，`hashtags` 4–8 个，`pinnedComment` 引导收藏/关注（发布元数据，不进成片）。
 
 ## 3. 封面 / 片头
 
@@ -33,5 +33,5 @@
 
 ## 5. 账号定位（当前产品方向）
 
-- 「文章 → 视频」演示 + 教学型账号：展示 AI 全流程出片，片尾引导「想学 AI 出片，关注我」。
+- 「文章 → 视频」演示 + 教学型账号：展示 AI 全流程出片，成片只讲原文；AI 生成声明与引导放在发布文案/置顶评论里，不塞进成片。
 - 不装作真人实拍；明确说明由 AI 完成。

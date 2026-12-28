@@ -40,7 +40,7 @@ function v4Raw(overrides = {}) {
     searchKeyword: 'AI 出片',
     saveReason: '三步流程照着做就能出片',
     creative_direction: {logline: 'AI 让出片从三天变十分钟', tone: '克制有力'},
-    narrative: {structure: 'sop', hook: '三天变十分钟', thesis: '三步出片', acts: [{id: 'act-1', title: '流程', purpose: '讲清三步', sceneIds: ['hook', 'b1', 'b2', 'cta']}]},
+    narrative: {structure: 'sop', hook: '三天变十分钟', thesis: '三步出片', acts: [{id: 'act-1', title: '流程', purpose: '讲清三步', sceneIds: ['hook', 'b1', 'b2']}]},
     visual_language: {theme: 'dark', palette: ['#000', '#fff'], typography: '大字', motifs: ['时间柱'], motion: '快切', rules: ['高对比']},
     motion: {style: 'fast', defaultIn: 'fade-up'},
     quality_control: {profile: 'seo', checks: ['口播逐字'], blocking: ['绝对化用语']},
@@ -49,7 +49,6 @@ function v4Raw(overrides = {}) {
       {id: 'hook', intent: 'hook', text: 'AI 出片正在改变内容生产。', visual: {component: 'gen.time-pillars', props: {title: 'AI 出片', items: ['过去三天', '现在十分钟'], highlight: 'AI 出片'}, layout: 'center', motion: 'fade-up'}},
       {id: 'b1', intent: 'data', text: '过去做一条视频要三天，现在用 AI 引擎十分钟就能完成。', visual: {component: 'card.stat', props: {value: 10, unit: '分钟', label: '制作周期', note: '过去要三天'}, layout: 'center', motion: 'zoom-in'}},
       {id: 'b2', intent: 'steps', text: '第一步，把文章拆成口播稿。第二步，给口播配画面和字幕。第三步，一键渲染成片。', visual: {component: 'flow.steps', props: {title: '三步出片', steps: [{title: '拆口播稿'}, {title: '配画面字幕'}, {title: '渲染成片'}]}, layout: 'center', motion: 'fade-up'}},
-      {id: 'cta', intent: 'cta', text: '这条视频全程由 AI 生成。觉得有用先收藏，想学 AI 出片，关注我。', visual: {component: 'card.cta', props: {headline: '先收藏，再慢慢看', reason: '三步流程照着做就能出片', keyword: 'AI 出片', button: '关注', action: '想学 AI 出片，关注我'}, layout: 'center', motion: 'fade-up'}},
     ],
     ...overrides,
   };
@@ -77,7 +76,7 @@ test('buildV4Spec：v4 导演层 + gen.* 动态组件通过校验，生成可编
   assert.deepEqual(r.errs, []);
   assert.ok(r.spec);
   assert.equal(r.spec.specVersion, 4);
-  assert.equal(r.spec.scenes.length, 4);
+  assert.equal(r.spec.scenes.length, 3);
   assert.equal(r.spec.scenes[0].visual.component, 'gen.time-pillars');
   assert.equal(r.spec.creative_direction.structure, 'sop');
   assert.equal(r.spec.narrative.acts[0].id, 'act-1');
