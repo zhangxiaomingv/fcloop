@@ -4,14 +4,14 @@
  * 一套品牌色 = 4 个核心色：bg（画布底）/ surface（纸面卡片）/ ink（文字与深色块）/ accent（点缀强调）。
  * 其余 token（沙色、次级文字、描边、阴影、渐变…）由 4 色自动推导，保证对比度与一致性。
  * 视频通过 spec.meta.brandKit 指定：预设 id 字符串，或 {id, name, colors:{bg,surface,ink,accent}}。
- * 不传 / 非法 → 默认 fcloop 暖米橙（与历史视觉基准完全一致）。
+ * 不传 / 非法 → 默认 fcloop 墨绿青（2026-12-28 起视觉基准：底 #20332F + 强调 #139C82）。
  */
 
 export type BrandCore = {bg: string; surface: string; ink: string; accent: string};
 export type BrandKit = {id: string; name: string; colors: BrandCore};
 
 export const BRAND_PRESETS: BrandKit[] = [
-  {id: 'fcloop', name: '暖米橙', colors: {bg: '#F5F0E6', surface: '#FBF8F1', ink: '#252525', accent: '#F47732'}},
+  {id: 'fcloop', name: '墨绿青', colors: {bg: '#20332F', surface: '#273E39', ink: '#EEF5F2', accent: '#139C82'}},
   {id: 'ocean', name: '极简白蓝', colors: {bg: '#F1F5FA', surface: '#FFFFFF', ink: '#101828', accent: '#2563EB'}},
   {id: 'forest', name: '森林绿', colors: {bg: '#EEF4EE', surface: '#FAFDF9', ink: '#1D2A20', accent: '#2F7D4F'}},
   {id: 'blossom', name: '樱花粉', colors: {bg: '#FBF1F3', surface: '#FFF9FA', ink: '#2B1F24', accent: '#D6336C'}},
@@ -119,7 +119,7 @@ export type BrandColorTokens = {
   white: string;
 };
 
-/** 是否默认暖米橙预设 */
+/** 是否默认墨绿青预设 */
 export function isDefaultKit(kit: BrandKit): boolean {
   const d = DEFAULT_BRAND_KIT.colors;
   return kit.colors.bg === d.bg && kit.colors.surface === d.surface && kit.colors.ink === d.ink && kit.colors.accent === d.accent;

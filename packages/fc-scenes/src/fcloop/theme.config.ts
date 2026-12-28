@@ -7,7 +7,7 @@
  * 换肤 / 换尺度只需要改本文件，不必改组件。
  *
  * 品牌原则：统一品牌，灵活表达；让内容成为主角，让品牌自然被记住。
- * 配色配比目标：暖米色 ≈70% / 墨色+暖灰 ≈20% / 品牌橙 ≈10%（只做点缀）。
+ * 配色配比目标：墨绿底 ≈70% / 浅字+灰绿 ≈20% / 品牌青 #139C82 ≈10%（只做点缀）。
  */
 
 import {DEFAULT_BRAND_KIT, deriveChrome, paletteFor, resolveBrandKit} from './brand';
@@ -23,31 +23,31 @@ export const FCLOOP_THEME = {
 
   /* ============================ 色彩 ============================ */
   color: {
-    // 品牌主色（来自设计规范，不要随意改色相）
-    beige: '#F5F0E6', // 暖米色：画布主背景（≈70%）
-    sand: '#E8DDC9', // 浅沙色：次级面 / 分隔 / 卡片底
-    sandDeep: '#EFE6D6', // 素材占位底
-    ink: '#252525', // 深墨色：标题 / 正文 / 大块内容（≈20%）
-    orange: '#F47732', // 品牌橙：仅用于关键词、进度、小面积点缀（≈10%）
-    warmGray: '#858078', // 暖灰：辅助图形 / 非关键信息
+    // 品牌主色（2026-12-28 墨绿青基准；键名沿用历史 token，不改名以免破坏组件）
+    beige: '#20332F', // 墨绿底：画布主背景（≈70%）
+    sand: '#2C4540', // 浅一级墨绿：次级面 / 分隔 / 卡片底
+    sandDeep: '#2A423D', // 素材占位底
+    ink: '#EEF5F2', // 浅字：标题 / 正文 / 大块内容（≈20%）
+    orange: '#139C82', // 品牌青：仅用于关键词、进度、小面积点缀（≈10%）
+    warmGray: '#7C938D', // 灰绿：辅助图形 / 非关键信息
 
-    // 衍生色（由上面五色推导，保证对比度）
-    bg: '#F5F0E6',
-    sandSoft: '#EDE3D1', // 字幕面板 / 浅底卡片
-    surface: '#FBF8F1', // 内容窗口 / 卡片纸面
-    surfaceBright: '#FFFDF9', // 演示窗口纸面
-    inkSoft: '#4A4640', // 正文次级
-    muted: '#6E685F', // 小字辅助（对米色 4.85:1）
-    dim: 'rgba(37,37,37,0.44)',
-    line: 'rgba(37,37,37,0.12)',
-    lineSoft: 'rgba(37,37,37,0.06)',
-    orangeText: '#D9571A', // 标题级橙色关键词（大字对米色 3.47:1）
-    orangeInk: '#C94E12', // 字幕/小字橙色关键词（对浅沙 3.6:1）
-    orangeSoft: 'rgba(244,119,50,0.14)', // 关键词浅橙底
-    orangeTrack: 'rgba(244,119,50,0.22)',
-    onOrange: '#252525', // 橙底上的字（5.5:1）
-    track: 'rgba(37,37,37,0.12)', // 进度条底槽
-    done: 'rgba(37,37,37,0.34)', // 已完成进度
+    // 衍生色（保证对比度）
+    bg: '#20332F',
+    sandSoft: '#243A35', // 字幕面板 / 次级卡片
+    surface: '#273E39', // 内容窗口 / 卡片纸面
+    surfaceBright: '#2E4842', // 演示窗口纸面
+    inkSoft: '#C3D3CE', // 正文次级
+    muted: '#8FA6A0', // 小字辅助（对墨绿底 5.3:1）
+    dim: 'rgba(238,245,242,0.44)',
+    line: 'rgba(238,245,242,0.12)',
+    lineSoft: 'rgba(238,245,242,0.06)',
+    orangeText: '#35C7A9', // 标题级青色关键词（大字对墨绿底 6.5:1）
+    orangeInk: '#2AB89C', // 字幕/小字青色关键词（对墨绿底 5.4:1）
+    orangeSoft: 'rgba(19,156,130,0.22)', // 关键词浅青底
+    orangeTrack: 'rgba(19,156,130,0.32)',
+    onOrange: '#081C17', // 青底上的字（约 5.2:1）
+    track: 'rgba(238,245,242,0.14)', // 进度条底槽
+    done: 'rgba(238,245,242,0.42)', // 已完成进度
     white: '#FFFFFF',
   },
 
@@ -160,14 +160,14 @@ export const FCLOOP_THEME = {
 
   /* ============================ 阴影 / 描边 ============================ */
   shadow: {
-    stage: '0 18px 48px rgba(37,37,37,0.10), 0 2px 6px rgba(37,37,37,0.05)',
-    card: '0 8px 24px rgba(37,37,37,0.07)',
-    cardLift: '0 14px 34px rgba(37,37,37,0.10)',
-    panel: '0 8px 26px rgba(37,37,37,0.06)',
+    stage: '0 18px 48px rgba(0,0,0,0.35), 0 2px 6px rgba(0,0,0,0.22)',
+    card: '0 8px 24px rgba(0,0,0,0.26)',
+    cardLift: '0 14px 34px rgba(0,0,0,0.34)',
+    panel: '0 8px 26px rgba(0,0,0,0.22)',
   },
   border: {
-    hairline: '1.5px solid rgba(37,37,37,0.10)',
-    soft: '1px solid rgba(37,37,37,0.07)',
+    hairline: '1.5px solid rgba(238,245,242,0.12)',
+    soft: '1px solid rgba(238,245,242,0.08)',
   },
 
   /* ============================ 动效 ============================ */
@@ -237,7 +237,7 @@ const DEFAULT_BORDER = {...FCLOOP_THEME.border};
 /**
  * 应用品牌色系统（spec.meta.brandKit）：原地改写 T.color / T.shadow / T.border。
  * 模块级 `const C = T.color` 持有同一对象引用，因此换肤对全部组件生效。
- * 不传 / 非法 → 复位到默认暖米橙。
+ * 不传 / 非法 → 复位到默认墨绿青。
  */
 export function applyBrandKit(input?: any) {
   const kit = resolveBrandKit(input);

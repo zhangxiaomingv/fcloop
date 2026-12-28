@@ -83,8 +83,8 @@ test('buildV4Spec：v4 导演层 + gen.* 动态组件通过校验，生成可编
   assert.equal(r.spec.narrative.acts[0].id, 'act-1');
   assert.equal(r.spec.visual_language.theme, 'fcloop');
   assert.equal(r.spec.meta.theme, 'fcloop');
-  assert.equal(r.spec.visual_language.palette.bg, '#F5F0E6');
-  assert.equal(r.spec.visual_language.palette.accent, '#F47732');
+  assert.equal(r.spec.visual_language.palette.bg, '#20332F');
+  assert.equal(r.spec.visual_language.palette.accent, '#139C82');
   assert.equal(r.spec.quality_control.profile, 'seo');
   assert.deepEqual(validateSpec(r.spec, {generated: gen}), []);
   // 去掉 generated 登记后，validateSpec 应报未知生成组件
@@ -104,14 +104,14 @@ test('buildV4Spec：未设计或未使用 gen.* 会报错，促使导演重试',
   assert.ok(r2.errs.some((e) => /gen\.\*/.test(e)));
 });
 
-test('buildV4Spec：visual_language 兼容数组/字符串形状，主题与色板统一对齐暖米基准', () => {
+test('buildV4Spec：visual_language 兼容数组/字符串形状，主题与色板统一对齐墨绿基准', () => {
   const raw = v4Raw({visual_language: {theme: 'paper', palette: ['#111'], typography: '粗体', motion: '慢'}});
   const gen = generatedMap(normalizeGeneratedRequests([GEN_REQ]));
   const r = buildV4Spec(raw, ANALYSIS, {orientation: 'vertical', article: ARTICLE, generated: gen});
   assert.deepEqual(r.errs, []);
   assert.equal(r.spec.meta.theme, 'fcloop');
   assert.equal(r.spec.visual_language.theme, 'fcloop');
-  assert.equal(r.spec.visual_language.palette.bg, '#F5F0E6');
+  assert.equal(r.spec.visual_language.palette.bg, '#20332F');
   assert.deepEqual(r.spec.visual_language.typography, {note: '粗体'});
   assert.deepEqual(r.spec.visual_language.motion, {style: '慢'});
   assert.ok(componentCatalog('vertical').includes('card.cta'));

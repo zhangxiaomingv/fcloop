@@ -2,71 +2,71 @@ import type {CSSProperties} from 'react';
 import {alpha, isDefaultKit, paletteFor, resolveBrandKit, type BrandColorTokens} from '../fcloop/brand';
 
 /**
- * fcloop 主题：暖米色 + 深墨 + 品牌橙
+ * fcloop 主题：墨绿底 #20332F + 浅字 #EEF5F2 + 品牌青 #139C82
  * 主视觉由 src/fcloop/* 组件使用（统一读 fcloop/theme.config.ts）；
  * 本文件让 fc-spec 校验、FcCover 封面、以及旧卡片流也能识别 fcloop 主题。
  */
 export const C = {
-  bg: '#F5F0E6',
-  beige: '#F5F0E6',
-  paper: '#FBF8F1',
-  ink: '#252525',
-  inkSoft: '#4A4640',
-  muted: '#6E685F',
-  dim: 'rgba(37,37,37,.42)',
-  line: 'rgba(37,37,37,.12)',
-  lineSoft: 'rgba(37,37,37,.06)',
-  panel2: '#EDE3D1',
-  panel: '#FBF8F1',
-  yellow: '#F47732',
-  yellowDeep: '#D9571A',
-  red: '#D9571A',
-  orange: '#F47732',
-  blue: '#4A4640',
-  green: '#4A4640',
-  amber: '#F47732',
-  amberDeep: '#D9571A',
-  cyan: '#4A4640',
-  onAccent: '#252525',
-  onRed: '#FBF8F1',
-  capHl: '#C94E12',
-  capSpoken: '#F47732',
-  capInk: '#252525',
-  capStroke: '#F5F0E6',
-  divider: 'rgba(37,37,37,.18)',
-  barText: 'rgba(37,37,37,.86)',
-  chipBg: 'rgba(244,119,50,.14)',
-  glow: 'radial-gradient(900px 640px at 88% -4%, rgba(232,221,201,.60), transparent 62%), radial-gradient(760px 560px at 0% 104%, rgba(232,221,201,.45), transparent 64%)',
-  glowShadow: 'rgba(37,37,37,.12)',
-  grad: 'linear-gradient(135deg, #F47732 0%, #D9571A 100%)',
-  gradGreen: 'linear-gradient(109deg, #D9571A 0%, #F47732 100%)',
+  bg: '#20332F',
+  beige: '#20332F',
+  paper: '#273E39',
+  ink: '#EEF5F2',
+  inkSoft: '#C3D3CE',
+  muted: '#8FA6A0',
+  dim: 'rgba(238,245,242,.44)',
+  line: 'rgba(238,245,242,.12)',
+  lineSoft: 'rgba(238,245,242,.06)',
+  panel2: '#243A35',
+  panel: '#273E39',
+  yellow: '#35C7A9',
+  yellowDeep: '#2AB89C',
+  red: '#FF6B5E',
+  orange: '#139C82',
+  blue: '#9BB5AF',
+  green: '#3DDC84',
+  amber: '#35C7A9',
+  amberDeep: '#2AB89C',
+  cyan: '#35C7A9',
+  onAccent: '#081C17',
+  onRed: '#081C17',
+  capHl: '#35C7A9',
+  capSpoken: '#2AB89C',
+  capInk: '#EEF5F2',
+  capStroke: '#20332F',
+  divider: 'rgba(238,245,242,.18)',
+  barText: 'rgba(238,245,242,.86)',
+  chipBg: 'rgba(19,156,130,.22)',
+  glow: 'radial-gradient(900px 640px at 88% -4%, rgba(19,156,130,.18), transparent 62%), radial-gradient(760px 560px at 0% 104%, rgba(19,156,130,.12), transparent 64%)',
+  glowShadow: 'rgba(0,0,0,.30)',
+  grad: 'linear-gradient(135deg, #139C82 0%, #35C7A9 100%)',
+  gradGreen: 'linear-gradient(109deg, #35C7A9 0%, #139C82 100%)',
 };
 
 export const FONT = '"Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif';
 
 const COVER_BASE_TOKENS: BrandColorTokens = {
-  beige: '#F5F0E6',
-  sand: '#E8DDC9',
-  sandDeep: '#EFE6D6',
-  ink: '#252525',
-  orange: '#F47732',
-  warmGray: '#858078',
-  bg: '#F5F0E6',
-  sandSoft: '#EDE3D1',
-  surface: '#FBF8F1',
-  surfaceBright: '#FFFDF9',
-  inkSoft: '#4A4640',
-  muted: '#6E685F',
-  dim: 'rgba(37,37,37,.42)',
-  line: 'rgba(37,37,37,.12)',
-  lineSoft: 'rgba(37,37,37,.06)',
-  orangeText: '#D9571A',
-  orangeInk: '#C94E12',
-  orangeSoft: 'rgba(244,119,50,.16)',
-  orangeTrack: 'rgba(244,119,50,.22)',
-  onOrange: '#252525',
-  track: 'rgba(37,37,37,.12)',
-  done: 'rgba(37,37,37,.34)',
+  beige: '#20332F',
+  sand: '#2C4540',
+  sandDeep: '#2A423D',
+  ink: '#EEF5F2',
+  orange: '#139C82',
+  warmGray: '#7C938D',
+  bg: '#20332F',
+  sandSoft: '#243A35',
+  surface: '#273E39',
+  surfaceBright: '#2E4842',
+  inkSoft: '#C3D3CE',
+  muted: '#8FA6A0',
+  dim: 'rgba(238,245,242,.44)',
+  line: 'rgba(238,245,242,.12)',
+  lineSoft: 'rgba(238,245,242,.06)',
+  orangeText: '#35C7A9',
+  orangeInk: '#2AB89C',
+  orangeSoft: 'rgba(19,156,130,.22)',
+  orangeTrack: 'rgba(19,156,130,.32)',
+  onOrange: '#081C17',
+  track: 'rgba(238,245,242,.14)',
+  done: 'rgba(238,245,242,.42)',
   white: '#FFFFFF',
 };
 
@@ -117,9 +117,9 @@ export const TITLE_FONT = FONT;
 export const SERIF = FONT;
 export const MONO = '"Noto Sans Mono CJK SC", "JetBrains Mono", "DejaVu Sans Mono", monospace';
 
-/** 关键词浅橙底高亮 */
+/** 关键词浅青底高亮 */
 export const MARK: CSSProperties = {
-  background: 'rgba(244,119,50,.16)',
+  background: 'rgba(19,156,130,.22)',
   padding: '0 .08em',
   borderRadius: 6,
   color: C.ink,
@@ -127,7 +127,7 @@ export const MARK: CSSProperties = {
 
 export const CHIP_Y: CSSProperties = {
   background: C.orange,
-  color: C.ink,
+  color: C.onAccent,
   padding: '0 .14em',
   borderRadius: 10,
 };
@@ -143,7 +143,7 @@ export const STICKER: CSSProperties = {
   background: C.panel,
   border: `1.5px solid ${C.line}`,
   borderRadius: 22,
-  boxShadow: '0 12px 32px rgba(37,37,37,.10)',
+  boxShadow: '0 12px 32px rgba(0,0,0,.28)',
 };
 
 export const OUTLINE: CSSProperties = {

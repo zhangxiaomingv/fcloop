@@ -13,7 +13,7 @@ import {FCLoopLayout} from './FCLoopLayout';
 export const FCLoopVideo: React.FC<{data?: any}> = ({data}) => {
   const {fps} = useVideoConfig();
   const D = data;
-  // 品牌色系统：每条视频按 meta.brandKit 换肤；缺省即默认暖米橙
+  // 品牌色系统：每条视频按 meta.brandKit 换肤；缺省即默认墨绿青
   applyBrandKit(D?.meta?.brandKit);
   if (!D) return <AbsoluteFill style={{background: T.color.beige}} />;
   const beats: any[] = Array.isArray(D.beats) ? D.beats : [];

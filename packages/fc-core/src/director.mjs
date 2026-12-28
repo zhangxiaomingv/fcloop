@@ -35,21 +35,21 @@ import {makeAttempt, writeAttempts} from './attempts.mjs';
 const KNOWLEDGE_DOMAINS = ['storytelling', 'cinematography', 'motion-design', 'visual-language', 'platform-guidelines'];
 const ENGINEER_SYSTEM = '你是 FC Remotion 工程师。只输出一个可在 Remotion 中渲染的 TSX 源文件，不要 markdown 代码块，不要解释文字。';
 
-/** v4 统一视觉基准：fcloop 暖米（#F5F0E6 底 + #252525 墨字 + #F47732 品牌橙） */
+/** v4 统一视觉基准：fcloop 墨绿（#20332F 底 + #EEF5F2 浅字 + #139C82 品牌青） */
 export const V4_THEME = 'fcloop';
 export const V4_PALETTE = {
-  bg: '#F5F0E6',
-  surface: '#FBF8F1',
-  sand: '#EDE3D1',
-  ink: '#252525',
-  inkSoft: '#4A4640',
-  muted: '#6E685F',
-  accent: '#F47732',
-  accentDeep: '#D9571A',
-  accentInk: '#C94E12',
-  accentSoft: 'rgba(244,119,50,0.14)',
-  line: 'rgba(37,37,37,0.12)',
-  note: '暖米底 #F5F0E6 / 墨字 #252525 / 品牌橙 #F47732（只做点缀）；不要暗色底、紫色霓虹',
+  bg: '#20332F',
+  surface: '#273E39',
+  sand: '#243A35',
+  ink: '#EEF5F2',
+  inkSoft: '#C3D3CE',
+  muted: '#8FA6A0',
+  accent: '#139C82',
+  accentDeep: '#35C7A9',
+  accentInk: '#2AB89C',
+  accentSoft: 'rgba(19,156,130,0.22)',
+  line: 'rgba(238,245,242,0.12)',
+  note: '墨绿底 #20332F / 浅字 #EEF5F2 / 品牌青 #139C82（只做点缀）；深色主题，不要浅色底、紫色霓虹',
 };
 
 /** 五域知识库全文注入导演 prompt */
@@ -155,7 +155,7 @@ function normalizeVisualLanguage(vlIn, theme) {
  */
 export function buildV4Spec(raw, analysis, opts = {}) {
   const {defaults = {}, generated = null} = opts;
-  // v4 主题统一对齐 fcloop 暖米基准（忽略导演给出的其它主题）
+  // v4 主题统一对齐 fcloop 墨绿基准（忽略导演给出的其它主题）
   const r0 = asObj(raw);
   const r = {...r0, theme: V4_THEME, visual_language: {...asObj(r0.visual_language), theme: V4_THEME}};
   const scenesIn = Array.isArray(r.scenes) ? r.scenes : Array.isArray(r.beats) ? r.beats : [];

@@ -8,7 +8,7 @@
 输出结构（spec v4）：
 {
   "title": "作品标题（必须原样包含 searchKeyword）",
-  "theme": "{{THEMES}}（固定暖米基准：#F5F0E6 暖米底 + #252525 墨字 + #F47732 品牌橙）",
+  "theme": "{{THEMES}}（固定墨绿基准：#20332F 墨绿底 + #EEF5F2 浅字 + #139C82 品牌青）",
   "searchKeyword": "目标搜索词（默认用 analysis.searchKeyword）",
   "saveReason": "收藏理由（默认用 analysis.saveReason）",
   "publish": {"titles": [标题, 可选备选], "description": "80-150 字发布文案（含 searchKeyword 与 AI 生成声明）", "hashtags": ["#搜索词", "#AI出片", ...4-8 个], "pinnedComment": "置顶评论一句（引导收藏/关注）"},
@@ -32,7 +32,7 @@
   },
   "visual_language": {
     "theme": "fcloop",
-    "palette": {"bg": "#F5F0E6", "surface": "#FBF8F1", "sand": "#EDE3D1", "ink": "#252525", "inkSoft": "#4A4640", "muted": "#6E685F", "accent": "#F47732", "accentDeep": "#D9571A", "accentInk": "#C94E12", "line": "rgba(37,37,37,0.12)"},
+    "palette": {"bg": "#20332F", "surface": "#273E39", "sand": "#243A35", "ink": "#EEF5F2", "inkSoft": "#C3D3CE", "muted": "#8FA6A0", "accent": "#139C82", "accentDeep": "#35C7A9", "accentInk": "#2AB89C", "line": "rgba(238,245,242,0.12)"},
     "typography": "字体与层级策略",
     "motifs": ["视觉母题"],
     "motion": "动效气质",
@@ -76,7 +76,7 @@
 {{LAYOUT_CATALOG}}
 
 动效：in ∈ [{{MOTION_IN}}]；out ∈ [{{MOTION_OUT}}]；默认 motion.in = "fade-up"。
-主题：固定 {{THEMES}} 暖米基准（背景 #F5F0E6、卡片 #FBF8F1、文字 #252525、强调 #F47732 / 深橙 #D9571A），只用浅底深字。转场：{{TRANSITIONS}}。
+主题：固定 {{THEMES}} 墨绿基准（背景 #20332F、卡片 #273E39、文字 #EEF5F2、强调 #139C82 / 亮青 #35C7A9），只用深底浅字。转场：{{TRANSITIONS}}。
 
 硬规则（违反会被引擎打回重写）：
 1. **口播逐字摘自原文**：除最后一个 card.cta 外，scenes[].text 必须从文章原文逐字摘抄整句（可按原文顺序删句/拼接，严禁改写、缩写、扩写、换词、概括、合并条目、调换顺序、改数字/序号/结论）。全片按原文从头到尾顺序摘取；原文「十条」就保留十条。
@@ -88,7 +88,7 @@
 7. **素材**：只有文章本身有素材或声明了 assets 时才用 media.*；没把握改用内置信息组件或 gen.*。
 8. **动态组件**：必须设计 1 个最能体现本文特色的 gen.<kebab-name> 组件（放在 hook / 数据 / 核心概念等最值得定制的一幕），并在 generated_components 中登记完整 propsSchema/defaults，在对应 scene.visual.component 使用它、props 严格符合 propsSchema。其余 scene 优先用内置组件。不要照抄内置组件已有能力。
 9. **合规**：不出现「最/最优/最佳/顶级/绝对/100%/国家级/唯一/第一」等绝对化用语；不出现网址、微信、二维码、私信领等导流；不用营销品牌名，只写通用引导。
-10. **视觉基准**：全片固定 fcloop 暖米主题（#F5F0E6 底 + #252525 墨字 + #F47732 品牌橙点缀）；`gen.*` 组件与分镜文案配色必须遵循 visual_language.palette 的暖米色板，禁止暗色底、紫色/青色霓虹或与暖米冲突的配色。
+10. **视觉基准**：全片固定 fcloop 墨绿主题（#20332F 底 + #EEF5F2 浅字 + #139C82 品牌青点缀）；`gen.*` 组件与分镜文案配色必须遵循 visual_language.palette 的墨绿色板，禁止浅色底、紫色/青色霓虹或与墨绿冲突的配色。
 11. **输出**：只输出完整 JSON，不要解释或代码块标记。
 
 内容分析（analysis）：
