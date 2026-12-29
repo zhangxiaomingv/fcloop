@@ -23,6 +23,7 @@ export const ALLOWED_DEPS = {
 /** 允许的外部 bare import（按包） */
 const EXTERNAL_DEPS = {
   'fc-scenes': [/^react$/, /^react-dom$/, /^remotion(\/.*)?$/, /^@remotion\/.*$/],
+  'fc-core': [/^playwright-core$/],
 };
 
 const BUILTINS = new Set(builtinModules.flatMap((m) => [m, m.replace(/^node:/, '')]));

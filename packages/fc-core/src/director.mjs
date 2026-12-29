@@ -35,26 +35,26 @@ import {makeAttempt, writeAttempts} from './attempts.mjs';
 const KNOWLEDGE_DOMAINS = ['storytelling', 'cinematography', 'motion-design', 'visual-language', 'platform-guidelines'];
 const ENGINEER_SYSTEM = '你是 FC Remotion 工程师。只输出一个可在 Remotion 中渲染的 TSX 源文件，不要 markdown 代码块，不要解释文字。';
 
-/** v4 统一视觉基准：fcloop 墨绿（#20332F 底 + #EEF5F2 浅字 + #139C82 品牌青） */
-export const V4_THEME = 'fcloop';
+/** v4 统一视觉基准：蓝色科技风（深蓝渐变底 + 玻璃卡片 + 白字 + 黄高亮 #FFE23A + 青 #37D5FF） */
+export const V4_THEME = 'blue';
 export const V4_PALETTE = {
-  bg: '#20332F',
-  surface: '#273E39',
-  sand: '#243A35',
-  ink: '#EEF5F2',
-  inkSoft: '#C3D3CE',
-  muted: '#8FA6A0',
-  accent: '#139C82',
-  accentDeep: '#35C7A9',
-  accentInk: '#2AB89C',
-  accentSoft: 'rgba(19,156,130,0.22)',
-  line: 'rgba(238,245,242,0.12)',
-  contentBg: '#FFFFFF',
-  contentSurface: '#F2F7F5',
-  contentInk: '#152420',
-  contentInkSoft: '#3A4F49',
-  contentAccent: '#0C8C76',
-  note: '外框/横屏：墨绿底 #20332F + 浅字 #EEF5F2 + 品牌青 #139C82；竖屏中间内容区：16:9 纯白空屏 #FFFFFF（直角），信息用浅底墨字（#152420 / #3A4F49 / 卡片 #F2F7F5 / 强调 #0C8C76）；不要紫色霓虹',
+  bg: '#041549',
+  surface: 'rgba(255,255,255,0.10)',
+  sand: 'rgba(255,255,255,0.16)',
+  ink: '#FFFFFF',
+  inkSoft: '#D6E4FF',
+  muted: 'rgba(214,228,255,0.72)',
+  accent: '#FFE23A',
+  accentDeep: '#FFC61A',
+  accentInk: '#37D5FF',
+  accentSoft: 'rgba(55,213,255,0.16)',
+  line: 'rgba(255,255,255,0.22)',
+  contentBg: 'rgba(8,28,88,0.66)',
+  contentSurface: 'rgba(255,255,255,0.10)',
+  contentInk: '#FFFFFF',
+  contentInkSoft: '#D6E4FF',
+  contentAccent: '#FFE23A',
+  note: '外框/横屏：深蓝渐变底（#07227E→#041549→#020B2B）+ 顶部蓝色光晕/光束/漂浮粒子 + 玻璃卡片（rgba(255,255,255,0.10) + 1.5px 半透明边）+ 白字 #FFFFFF + 青色辅助 #37D5FF + 黄高亮 #FFE23A，深色字压在亮色块上用 #06143F；竖屏中间内容区：16:9 深蓝玻璃卡片（圆角 28，青边），信息用亮字深底（#FFFFFF / #D6E4FF / 卡片 rgba(255,255,255,0.10) / 强调 #FFE23A / #37D5FF）；不要墨绿、不要白色底、不要紫色霓虹',
 };
 
 /** 五域知识库全文注入导演 prompt */
@@ -70,7 +70,7 @@ function layoutCatalogText() {
 }
 
 /** 导演 v4 prompt：组件目录 + 五域知识库 + 质量档位 */
-export function directorV4Prompt({article, analysis, orientation = 'vertical', source = '', title = '', profile = 'seo'} = {}) {
+export function directorV4Prompt({article, analysis, orientation = 'vertical', source = '', title = '', profile = 'seo', industry = ''} = {}) {
   const text = String(article || '').trim();
   if (!text) throw new Error('directorV4Prompt: 文章内容为空');
   const ori = orientation === 'horizontal' ? 'horizontal' : 'vertical';
@@ -78,7 +78,7 @@ export function directorV4Prompt({article, analysis, orientation = 'vertical', s
   const area = LAYOUT_AREAS[ori];
   const okComps = COMPONENTS.filter((c) => !c.orientation || c.orientation.includes(ori));
   return renderPromptTemplate('director-v4.md', {
-    KNOWLEDGE: loadKnowledgeText(),
+    KNOWLEDGE: loadKnowledgeText() + (String(industry || '').trim() ? `\n\n${String(industry).trim()}` : ''),
     PROFILE: profile,
     THEMES: V4_THEME,
     DEFAULT_THEME: V4_THEME,
@@ -159,11 +159,74 @@ function normalizeVisualLanguage(vlIn, theme) {
  * opts: {orientation, defaults, source, title, article, generated}
  */
 export function buildV4Spec(raw, analysis, opts = {}) {
-  const {defaults = {}, generated = null} = opts;
-  // v4 主题统一对齐 fcloop 墨绿基准（忽略导演给出的其它主题）
+  const {defaults = {}, generated = null, minGenerated = 1, minScreenshots = 0, minInfoScenes = 0, shotCatalog = null} = opts;
+  const minGen = Math.max(1, Number(minGenerated) || 1);
+  // v4 主题统一对齐蓝色科技风基准（忽略导演给出的其它主题）
   const r0 = asObj(raw);
   const r = {...r0, theme: V4_THEME, visual_language: {...asObj(r0.visual_language), theme: V4_THEME}};
-  const scenesIn = Array.isArray(r.scenes) ? r.scenes : Array.isArray(r.beats) ? r.beats : [];
+  const rawScenes = Array.isArray(r.scenes) ? r.scenes : Array.isArray(r.beats) ? r.beats : [];
+  // 行业真实截图：按素材 id / url 归一化 scene.assets 与 props，避免导演写错地址或漏声明导致降级
+  const shots = Array.isArray(shotCatalog) ? shotCatalog.filter((s) => s && s.id) : [];
+  const shotById = new Map(shots.map((s) => [String(s.id), s]));
+  const shotByUrl = new Map(shots.map((s) => [String(s.url), s]));
+  const scenesIn = rawScenes.map((s) => {
+    if (!s || typeof s !== 'object') return s;
+    const sc = structuredClone(s);
+    if (sc.visual?.component !== 'media.screenshot') return sc;
+    const props = {...(sc.visual.props || {})};
+    let hit = props.asset ? shotById.get(String(props.asset)) : null;
+    if (!hit) {
+      for (const a of Array.isArray(sc.assets) ? sc.assets : []) {
+        const d = a && typeof a === 'object' ? a : {};
+        hit = (d.id && shotById.get(String(d.id))) || (d.url && shotByUrl.get(String(d.url))) || null;
+        if (hit) break;
+      }
+    }
+    if (!hit && shots.length === 1) hit = shots[0];
+    if (!hit) return sc;
+    props.asset = hit.id;
+    if (!props.url || /^(https?:|www\.)/i.test(String(props.url))) props.url = hit.barLabel || hit.name || '页面截图';
+    if (Array.isArray(hit.annotations) && hit.annotations.length) props.annotations = structuredClone(hit.annotations);
+    if (!props.focus || typeof props.focus !== 'object') props.focus = {x: 0.5, y: 0.5, zoom: 1.04};
+    // 运镜：导演可自己写 camera（纯 x/y/zoom）；没写则用素材目录的 selector 巡游（经 timeline 按真实元素坐标解析）
+    const cleanCam = (list) =>
+      (Array.isArray(list) ? list : [])
+        .filter((k) => k && typeof k === 'object')
+        .map((k) => ({
+          at: Math.max(0, Number(k.at) || 0),
+          x: Math.max(0, Math.min(1, Number.isFinite(Number(k.x)) ? Number(k.x) : 0.5)),
+          y: Math.max(0, Math.min(1, Number.isFinite(Number(k.y)) ? Number(k.y) : 0.5)),
+          zoom: Math.max(1, Math.min(4, Number(k.zoom) || 1.04)),
+        }))
+        .sort((a, b) => a.at - b.at);
+    const ownCam = Array.isArray(props.camera) && props.camera.length > 0;
+    const cam = ownCam ? cleanCam(props.camera) : cleanCam(hit.camera);
+    if (cam.length) props.camera = cam;
+    sc.visual = {...sc.visual, props};
+    const decls = Array.isArray(sc.assets) ? sc.assets.filter((a) => a && typeof a === 'object') : [];
+    const normDecl = (base) => ({
+      id: hit.id,
+      kind: 'screenshot',
+      url: hit.url,
+      role: base?.role || 'evidence',
+      license: hit.license || base?.license || 'own',
+      credit: hit.credit || base?.credit || 'fcloop.com',
+      w: Number(hit.w) || 1620,
+      h: Number(hit.h) || 1200,
+      wait: Number(hit.wait) || 5000,
+      ...(hit.selector ? {selector: hit.selector} : {}),
+      ...(hit.scrollY != null ? {scrollY: Number(hit.scrollY)} : {}),
+      ...(hit.scrollOffset != null ? {scrollOffset: Number(hit.scrollOffset)} : {}),
+      ...(Array.isArray(hit.annotate) && hit.annotate.length ? {annotate: structuredClone(hit.annotate)} : {}),
+      ...(!ownCam && Array.isArray(hit.camera) && hit.camera.length ? {camera: structuredClone(hit.camera)} : {}),
+      ...(Array.isArray(hit.hide) && hit.hide.length ? {hide: structuredClone(hit.hide)} : {}),
+      ...(hit.settle != null ? {settle: Number(hit.settle)} : {}),
+    });
+    const sameShot = (a) => String(a.id) === String(hit.id) || String(a.url) === String(hit.url);
+    if (decls.some(sameShot)) sc.assets = decls.map((a) => (sameShot(a) ? {...a, ...normDecl(a)} : a));
+    else sc.assets = [normDecl(null), ...decls];
+    return sc;
+  });
   const reqs = normalizeGeneratedRequests(r.generated_components);
   const reqMap = generatedMap(reqs);
   const actualMap = generated ? generatedMap(generated) : {};
@@ -253,11 +316,44 @@ export function buildV4Spec(raw, analysis, opts = {}) {
     specErrs = [`v4 spec 校验异常: ${e.message}`];
   }
   let errs = [...new Set([...built.errs, ...specErrs])];
-  // 强制动态组件：新流程至少设计并使用 1 个 gen.*
-  if (!reqs.length) errs.push('generated_components 为空：必须设计至少 1 个 gen.* 动态组件并在 scenes 中使用');
-  else {
+  // 强制动态组件：新流程至少设计并使用 minGen 个 gen.*（行业模式可要求 ≥2）
+  if (!reqs.length) {
+    errs.push('generated_components 为空：必须设计至少 1 个 gen.* 动态组件并在 scenes 中使用');
+  } else {
+    if (minGen > 1 && reqs.length < minGen) {
+      errs.push(`generated_components 数量不足：行业模式要求设计并登记至少 ${minGen} 个 gen.* 动态组件（当前 ${reqs.length} 个）`);
+    }
     const usedGen = scenesIn.map((s) => str(s?.visual?.component)).filter((c) => c === 'gen.' || c.startsWith('gen.'));
-    if (!usedGen.length) errs.push('scenes 中没有任何 scene 使用 gen.* 动态组件（至少 1 幕使用 generated_components 登记的组件）');
+    if (!usedGen.length) {
+      errs.push('scenes 中没有任何 scene 使用 gen.* 动态组件（至少 1 幕使用 generated_components 登记的组件）');
+    } else if (minGen > 1) {
+      const uniq = new Set(usedGen);
+      if (uniq.size < minGen) errs.push(`scenes 中使用到的不同 gen.* 动态组件不足：行业模式要求至少 ${minGen} 幕使用不同的 gen.* 组件（当前 ${uniq.size} 个）`);
+    }
+  }
+  // 行业真实截图硬要求：至少 minScreenshots 幕使用 media.screenshot 且声明截图 assets
+  const minShots = Math.max(0, Number(minScreenshots) || 0);
+  const shotScenes = v4Scenes.filter((s) => s?.visual?.component === 'media.screenshot');
+  const validShotScenes = shotScenes.filter((s) => Array.isArray(s.assets) && s.assets.some((a) => a && a.kind === 'screenshot' && (a.url || a.file)));
+  if (minShots > 0 && validShotScenes.length < minShots) {
+    errs.push(`真实截图不足：全片至少 ${minShots} 幕使用 media.screenshot 并声明截图 assets（当前 ${validShotScenes.length} 幕）；请从行业包真实截图素材（${shots.map((x) => x.id).join(', ') || '无'}）里选并补上 scene.assets`);
+  }
+  if (shots.length && shotScenes.length) {
+    for (const s of shotScenes) {
+      for (const a of Array.isArray(s.assets) ? s.assets : []) {
+        if (!a || a.kind !== 'screenshot') continue;
+        if (!(shotById.has(String(a.id)) || shotByUrl.has(String(a.url)))) {
+          errs.push(`scene ${s.id} 的截图素材 ${a.id || a.url || '?'} 不在行业真实截图清单中（可选：${shots.map((x) => x.id).join(', ')}）`);
+        }
+      }
+    }
+  }
+  // 信息密度硬要求：至少 minInfoScenes 幕使用结构化信息组件
+  const INFO_COMPS = new Set(['data.kpi', 'card.case', 'diagram.balance', 'diagram.hub', 'grid.matrix', 'chart.bar', 'chart.line', 'chart.pie', 'card.compare']);
+  const minInfo = Math.max(0, Number(minInfoScenes) || 0);
+  const infoCount = v4Scenes.filter((s) => INFO_COMPS.has(String(s?.visual?.component || ''))).length;
+  if (minInfo > 0 && infoCount < minInfo) {
+    errs.push(`信息密度不足：至少 ${minInfo} 幕使用结构化信息组件（data.kpi / card.case / diagram.balance / diagram.hub / grid.matrix / chart.bar / chart.line / chart.pie / card.compare），当前 ${infoCount} 幕`);
   }
   errs = [...new Set(errs)];
   return {spec: errs.length ? null : spec, errs, candidate: spec, generatedRequests: reqs, v3: built.spec};
@@ -344,11 +440,16 @@ export async function articleToDirectorV4(article, opts = {}) {
     orientation,
     source = '',
     title = '',
+    industry = '',
     defaults = {},
+    minGenerated = 1,
+    minScreenshots = 0,
+    minInfoScenes = 0,
+    shotCatalog = null,
     model,
     maxTokens = 16384,
     timeoutMs = 180000,
-    maxAttempts = 3,
+    maxAttempts = 5,
     log: logFn = () => {},
     fetchImpl = fetch,
   } = opts;
@@ -359,7 +460,7 @@ export async function articleToDirectorV4(article, opts = {}) {
   const attemptsLog = [];
 
   /* ---- 第 1 步：analyst ---- */
-  const baseA = analystPrompt({article: text, orientation: ori, source, title});
+  const baseA = analystPrompt({article: text, orientation: ori, source, title, industry});
   let aPrompt = baseA;
   let analysis = null;
   let analystUsage = null;
@@ -407,7 +508,7 @@ export async function articleToDirectorV4(article, opts = {}) {
   }
 
   /* ---- 第 2 步：导演 v4 ---- */
-  const baseD = directorV4Prompt({article: text, analysis, orientation: ori, source, title, profile: qualityProfile.id});
+  const baseD = directorV4Prompt({article: text, analysis, orientation: ori, source, title, profile: qualityProfile.id, industry});
   let dPrompt = baseD;
   let lastErr = null;
   let usage = null;
@@ -429,7 +530,7 @@ export async function articleToDirectorV4(article, opts = {}) {
     try {
       const raw = extractJson(res.text);
       parsed = raw;
-      const r = buildV4Spec(raw, analysis, {orientation: ori, defaults: d, source, title, article: text});
+      const r = buildV4Spec(raw, analysis, {orientation: ori, defaults: d, source, title, article: text, minGenerated, minScreenshots, minInfoScenes, shotCatalog});
       if (!r.errs.length && r.spec) {
         const kw = String(r.spec.meta?.search?.keyword || '').trim();
         const briefLike = {title: r.spec.meta.title, searchKeyword: kw, saveReason: analysis.saveReason, structure: r.spec.meta.structure};
@@ -455,7 +556,8 @@ export async function articleToDirectorV4(article, opts = {}) {
       } else {
         errs = r.errs.length ? r.errs : ['导演输出未通过校验'];
         if (errs.some((e) => e.includes('generated_components') || e.includes('gen.*'))) {
-          errs.push('请在 generated_components 中登记 1 个 gen.<kebab-name> 组件，并在至少一个 scene.visual.component 使用它（props 必须符合其 propsSchema）');
+          const mg = Math.max(1, Number(minGenerated) || 1);
+          errs.push(`请在 generated_components 中登记至少 ${mg} 个 gen.<kebab-name> 组件，并在至少 ${mg} 个不同 scene.visual.component 使用它们（props 必须符合其 propsSchema）`);
         }
       }
     } catch (e) {
@@ -549,7 +651,7 @@ export async function articleToDirectorV4Project(projectDir, article, opts = {})
   let sync = syncGenerated(dir);
   logFn(`生成组件同步: active=${sync.active.join(',') || '-'} degraded=${sync.degraded.map((d) => `${d.id}(${d.reason})`).join(',') || '-'}`);
   let actualDefs = sync.manifest?.components || readGeneratedDefs(dir);
-  let finalBuilt = buildV4Spec(res.plan, res.analysis, {orientation: ori, defaults: {...ARTICLE_DEFAULTS, ...(opts.defaults || {})}, source: opts.source || '', title: opts.title || '', article: String(article || '').trim(), generated: actualDefs});
+  let finalBuilt = buildV4Spec(res.plan, res.analysis, {orientation: ori, defaults: {...ARTICLE_DEFAULTS, ...(opts.defaults || {})}, source: opts.source || '', title: opts.title || '', article: String(article || '').trim(), generated: actualDefs, minGenerated: opts.minGenerated || 1, minScreenshots: opts.minScreenshots || 0, minInfoScenes: opts.minInfoScenes || 0, shotCatalog: opts.shotCatalog || null});
 
   // 4) 若工程师 schema 与分镜 props 不一致 → 自动降级涉事生成组件，保证新流程可出片
   if (finalBuilt.errs.length && res.generatedRequests.length) {
@@ -569,7 +671,7 @@ export async function articleToDirectorV4Project(projectDir, article, opts = {})
     }
     sync = syncGenerated(dir);
     actualDefs = sync.manifest?.components || readGeneratedDefs(dir);
-    finalBuilt = buildV4Spec(res.plan, res.analysis, {orientation: ori, defaults: {...ARTICLE_DEFAULTS, ...(opts.defaults || {})}, source: opts.source || '', title: opts.title || '', article: String(article || '').trim(), generated: actualDefs});
+    finalBuilt = buildV4Spec(res.plan, res.analysis, {orientation: ori, defaults: {...ARTICLE_DEFAULTS, ...(opts.defaults || {})}, source: opts.source || '', title: opts.title || '', article: String(article || '').trim(), generated: actualDefs, minGenerated: opts.minGenerated || 1, minScreenshots: opts.minScreenshots || 0, minInfoScenes: opts.minInfoScenes || 0, shotCatalog: opts.shotCatalog || null});
   }
   if (finalBuilt.errs.length || !finalBuilt.spec) {
     throw new Error(`动态组件同步后 v4 校验失败:\n  - ${finalBuilt.errs.join('\n  - ')}`);

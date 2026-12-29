@@ -2,7 +2,7 @@
 // 每个组件签名 {p: 解析后的 props, t: 相对 beat 开始的秒数, dur: beat 时长, box: {w,h} 布局区像素, beat, data}
 import React from 'react';
 import {Img, Video, staticFile} from 'remotion';
-import {C, FONT, TITLE, SERIF, MONO, GRAD, gradText, isWarm} from './DocReel';
+import {C, FONT, TITLE, SERIF, MONO, GRAD, gradText} from './DocReel';
 
 export type V3CompProps = {p: any; t: number; dur: number; box: {w: number; h: number}; beat?: any; data?: any};
 
@@ -29,7 +29,7 @@ const TONES = (): Record<string, string> => ({cyan: C.cyan, blue: C.blue, pink: 
 const tone = (v: any) => TONES()[v] || C.cyan;
 
 /** 把 text 中出现的 hl 片段染色/渐变 */
-const mark = (text: any, hl: any, style: React.CSSProperties = isWarm() ? {color: C.cyan, fontWeight: 900} : {...gradText, fontWeight: 900}): React.ReactNode => {
+const mark = (text: any, hl: any, style: React.CSSProperties = {color: C.yellow, fontWeight: 900}): React.ReactNode => {
   const s = String(text ?? '');
   const h = hl ? String(hl) : '';
   if (!h || !s.includes(h)) return s;
@@ -665,9 +665,53 @@ const MediaScreenshot: React.FC<V3CompProps> = ({p, t, box}) => {
   const s = sc(box);
   const ap = ease(t, 0, 0.45);
   const f = p.focus && typeof p.focus === 'object' ? p.focus : null;
-  const zoom = f?.zoom ? 1 + (Number(f.zoom) - 1) * ease(t, 0.3, 1.1) : 1;
-  const tx = f ? -((Number(f.x) || 0) - 0.5) * (zoom - 1) * 100 : 0;
-  const ty = f ? -((Number(f.y) || 0) - 0.5) * (zoom - 1) * 100 : 0;
+  // 运镜关键帧：camera = [{at, x, y, zoom}]（x/y/zoom 均已按真实元素坐标归一化）
+  const keys = (Array.isArray(p.camera) ? p.camera : [])
+    .filter((k: any) => k && typeof k === 'object')
+    .map((k: any) => ({
+      at: Math.max(0, Number(k.at) || 0),
+      x: clamp01(Number.isFinite(Number(k.x)) ? Number(k.x) : 0.5),
+      y: clamp01(Number.isFinite(Number(k.y)) ? Number(k.y) : 0.5),
+      zoom: Math.max(1, Math.min(4, Number(k.zoom) || 1.04)),
+    }))
+    .sort((a: any, b: any) => a.at - b.at);
+  let cx = 0.5;
+  let cy = 0.5;
+  let zoom = 1;
+  if (keys.length) {
+    const tt = Math.max(0, t);
+    if (tt <= keys[0].at) {
+      cx = keys[0].x;
+      cy = keys[0].y;
+      zoom = keys[0].zoom;
+    } else if (tt >= keys[keys.length - 1].at) {
+      const k = keys[keys.length - 1];
+      cx = k.x;
+      cy = k.y;
+      zoom = k.zoom;
+    } else {
+      let i = 0;
+      while (i < keys.length - 2 && tt >= keys[i + 1].at) i++;
+      const a = keys[i];
+      const b = keys[i + 1];
+      const u = b.at > a.at ? clamp01((tt - a.at) / (b.at - a.at)) : 1;
+      const e = u * u * (3 - 2 * u);
+      cx = a.x + (b.x - a.x) * e;
+      cy = a.y + (b.y - a.y) * e;
+      zoom = a.zoom + (b.zoom - a.zoom) * e;
+    }
+  } else {
+    zoom = f?.zoom ? 1 + (Number(f.zoom) - 1) * ease(t, 0.3, 1.1) : 1;
+    if (f) {
+      cx = clamp01(Number.isFinite(Number(f.x)) ? Number(f.x) : 0.5);
+      cy = clamp01(Number.isFinite(Number(f.y)) ? Number(f.y) : 0.5);
+    }
+  }
+  // translate 以画面尺寸百分比计：把焦点移动到画面中心，并夹紧到不露黑边
+  const maxShift = (zoom - 1) * 50;
+  const tx = Math.max(-maxShift, Math.min(maxShift, -zoom * (cx - 0.5) * 100));
+  const ty = Math.max(-maxShift, Math.min(maxShift, -zoom * (cy - 0.5) * 100));
+  const iz = 1 / Math.max(0.5, zoom);
   return (
     <div style={{display: 'flex', flexDirection: 'column', gap: 20 * s, opacity: ap}}>
       <div style={{borderRadius: 26 * s, overflow: 'hidden', border: `1.5px solid ${C.line}`, background: C.mediaBg, boxShadow: C.shadowMedia}}>
@@ -680,40 +724,44 @@ const MediaScreenshot: React.FC<V3CompProps> = ({p, t, box}) => {
           </div>
         </div>
         <div style={{height: 720 * s, overflow: 'hidden', position: 'relative'}}>
-          <Img src={asset(p.src || p.img)} style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${zoom}) translate(${tx}%, ${ty}%)`}} />
-          {Array.isArray(p.annotations) && p.annotations.length ? (
-            <div style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
-              {p.annotations.slice(0, 4).map((an: any, i: number) => {
-                const a = ease(t, 0.55 + i * 0.22, 0.95 + i * 0.22);
-                const col = an.tone ? tone(an.tone) : C.cyan;
-                const x = clamp01(Number(an.x) || 0);
-                const y = clamp01(Number(an.y) || 0);
-                const w = Math.max(0.02, Math.min(1 - x, Number(an.w) || 0.1));
-                const h = Math.max(0.02, Math.min(1 - y, Number(an.h) || 0.1));
-                return (
-                  <div
-                    key={i}
-                    style={{
-                      position: 'absolute',
-                      left: `${x * 100}%`,
-                      top: `${y * 100}%`,
-                      width: `${w * 100}%`,
-                      height: `${h * 100}%`,
-                      border: `${4 * s}px solid ${col}`,
-                      borderRadius: 12 * s,
-                      boxShadow: p.dim === false ? `0 0 0 3px ${col}33` : `0 0 0 3px ${col}33, 0 0 0 4000px ${C.annotationShade}`,
-                      opacity: a,
-                      transform: `scale(${1.12 - 0.12 * a})`,
-                    }}
-                  >
-                    {an.label ? (
-                      <span style={{position: 'absolute', left: -4 * s, top: '100%', marginTop: 8 * s, background: col, color: C.annotationLabelInk, fontFamily: FONT, fontWeight: 800, fontSize: 26 * s, lineHeight: 1.2, padding: `${4 * s}px ${14 * s}px`, borderRadius: 99, whiteSpace: 'nowrap'}}>{an.label}</span>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-          ) : null}
+          {/* 镜头：图片与标注框同一坐标系，一起缩放/平移，标注随镜头移动不跑位 */}
+          <div style={{position: 'absolute', inset: 0, transform: `translate(${tx}%, ${ty}%) scale(${zoom})`, transformOrigin: 'center center'}}>
+            <Img src={asset(p.src || p.img)} style={{width: '100%', height: '100%', objectFit: 'cover', display: 'block'}} />
+            {Array.isArray(p.annotations) && p.annotations.length ? (
+              <div style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
+                {p.annotations.slice(0, 4).map((an: any, i: number) => {
+                  const t0 = an.at != null && Number.isFinite(Number(an.at)) ? Math.max(0, Number(an.at)) : 0.55 + i * 0.22;
+                  const a = ease(t, t0, t0 + 0.4);
+                  const col = an.tone ? tone(an.tone) : C.cyan;
+                  const x = clamp01(Number(an.x) || 0);
+                  const y = clamp01(Number(an.y) || 0);
+                  const w = Math.max(0.02, Math.min(1 - x, Number(an.w) || 0.1));
+                  const h = Math.max(0.02, Math.min(1 - y, Number(an.h) || 0.1));
+                  return (
+                    <div
+                      key={i}
+                      style={{
+                        position: 'absolute',
+                        left: `${x * 100}%`,
+                        top: `${y * 100}%`,
+                        width: `${w * 100}%`,
+                        height: `${h * 100}%`,
+                        border: `${4 * s * iz}px solid ${col}`,
+                        borderRadius: 12 * s * iz,
+                        boxShadow: p.dim === false ? `0 0 0 ${3 * s * iz}px ${col}33` : `0 0 0 ${3 * s * iz}px ${col}33, 0 0 0 ${4000 * iz}px ${C.annotationShade}`,
+                        opacity: a,
+                        transform: `scale(${1.12 - 0.12 * a})`,
+                      }}
+                    >
+                      {an.label ? (
+                        <span style={{position: 'absolute', left: -4 * s * iz, top: '100%', marginTop: 8 * s * iz, background: col, color: C.annotationLabelInk, fontFamily: FONT, fontWeight: 800, fontSize: 26 * s * iz, lineHeight: 1.2, padding: `${4 * s * iz}px ${14 * s * iz}px`, borderRadius: 99, whiteSpace: 'nowrap'}}>{an.label}</span>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
         </div>
       </div>
       {p.caption ? <div style={{fontFamily: FONT, fontWeight: 700, fontSize: 34 * s, color: C.inkSoft, textAlign: 'center'}}>{p.caption}</div> : null}

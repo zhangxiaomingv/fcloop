@@ -13,9 +13,9 @@ const src = (f) => fs.readFileSync(path.join(PKG, 'src', f), 'utf8');
 test('manifest 与 fc-spec 协议表一致', () => {
   assert.equal(manifest.name, 'fc-scenes');
   assert.ok(manifest.manifestVersion);
-  assert.equal(manifest.scenes.length, 27);
+  assert.equal(manifest.scenes.length, 26);
   const names = manifest.scenes.map((s) => s.name);
-  assert.equal(new Set(names).size, 27, '场景名不可重复');
+  assert.equal(new Set(names).size, 26, '场景名不可重复');
   assert.deepEqual([...names].sort(), [...SCENE_NAMES].sort());
   const vert = manifest.scenes.filter((s) => s.orientation === 'vertical').map((s) => s.name);
   const horz = manifest.scenes.filter((s) => s.orientation === 'horizontal').map((s) => s.name);

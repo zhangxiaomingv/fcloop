@@ -2,7 +2,7 @@
 """FC Pipeline v2 — 抽帧拼图（stdin JSON: {images:[{path,label}], out, cols, cellW, cellH, cols?}）"""
 import json
 import sys
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageStat
 
 
 def fit(im, tw, th):
@@ -34,22 +34,42 @@ def main():
         font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 20)
     except Exception:
         font = ImageFont.load_default()
+    frame_stats = []
     for i, it in enumerate(images):
         r, k = divmod(i, cols)
         x, y = pad + k * (cw + pad), pad + r * (ch + pad)
+        st = None
         try:
             im = Image.open(it["path"]).convert("RGB")
             canvas.paste(fit(im, cw, ch), (x, y))
+            gray = im.convert("L")
+            ist = ImageStat.Stat(gray)
+            hist = gray.histogram()
+            total = max(1, sum(hist))
+            st = {
+                "label": it.get("label") or str(i + 1),
+                "path": it.get("path"),
+                "mean": round(ist.mean[0], 2),
+                "std": round(ist.stddev[0], 2),
+                "dark": round(sum(hist[:12]) / total, 3),
+                "w": im.size[0],
+                "h": im.size[1],
+            }
         except Exception as e:
             draw.rectangle([x, y, x + cw, y + ch], fill=(60, 20, 20))
             draw.text((x + 8, y + 8), f"ERR {e}"[:30], fill=(255, 200, 200), font=font)
+            st = {"label": it.get("label") or str(i + 1), "path": it.get("path"), "error": str(e)[:120]}
+        frame_stats.append(st)
         label = it.get("label")
         if label:
             tw = draw.textlength(label, font=font)
             draw.rectangle([x, y, x + tw + 16, y + 28], fill=(0, 0, 0))
             draw.text((x + 8, y + 3), label, fill=(255, 255, 255), font=font)
     canvas.save(job["out"], "JPEG", quality=86, optimize=True)
-    print(job["out"])
+    if job.get("stats"):
+        print(json.dumps({"out": job["out"], "frames": frame_stats}, ensure_ascii=False))
+    else:
+        print(job["out"])
 
 
 if __name__ == "__main__":

@@ -21,9 +21,18 @@ import {
   addTopic,
   listTopics,
   pickTopic,
+  getTopic,
+  topicToArticle,
   useTopic,
   topicToBrief,
   importTopics,
+  listIndustries,
+  getIndustry,
+  resolveIndustry,
+  industryPromptBlock,
+  topicComplianceHints,
+  fetchTopics,
+  HOT_SOURCES,
   briefProject,
   briefFromTopic,
   parseBriefJson,
@@ -84,11 +93,15 @@ const HELP = `fc / fcx — fcloop 自媒体内容生产系统（fc 引擎 · Pip
   fc template list           列出 spec 数据模板
   fc template show <id>      打印模板详情（含 spec）
 
-  fc topic list [--status new|used|archived] [--structure <s>]   选题库列表（按热度+新鲜度打分排序）
+  fc topic list [--status new|used|archived] [--structure <s>] [--industry=<id>]   选题库列表（按热度+新鲜度打分排序；--industry 加行业相关度分）
   fc topic add <标题|JSON> [--structure= --hook= --searchKeyword= --saveReason= --evidence= "证据｜来源" ...]
   fc topic import <file|-> [--format csv|json] [--upsert]   批量导入选题（CSV/JSON）
-  fc topic pick [--structure= --tag= --minHeat=] [--includeUsed] [--asBrief]   按打分挑一个待做选题
+  fc topic pick [--structure= --tag= --minHeat=] [--industry=<id>] [--includeUsed] [--asBrief]   按打分挑一个待做选题（行业包加分 + 合规提示，仅提示不阻断）
+  fc topic fetch [--industry=<id>] [--source=zhihu,baidu,toutiao,bilibili] [--limit=N] [--minMatch=] [--expand] [--maxExpand=5] [--timeout=ms] [--dry] [--json]
+                              抓热榜 → 按行业关键词筛选打分 → 写入选题库（同 id 自动更新；--expand 用 LLM 改写成借势行业选题）
   fc topic use <id> <project>   标记选题已使用
+  fc industry list [--json]   列出行业包（industries/<id>/industry.json）
+  fc industry show [id]       打印行业包（定位/人群/痛点/钩子公式/内容矩阵/合规提示；默认 fcloop）
   fc brief <project> --from <brief.json|-> [--orientation=] [--template=] [--dry]
   fc brief <project> --topic <id> [--structure= --title= --hook= --searchKeyword= --saveReason=] [--dry]
                               brief → 合法 spec v2 写入 scripts/spec.json（工程不存在自动 fc new；旧 spec 备份 spec.bak.json）
@@ -104,7 +117,8 @@ const HELP = `fc / fcx — fcloop 自媒体内容生产系统（fc 引擎 · Pip
                              一条命令自动出片：文章 → LLM 分镜+发布文案 → 配音 → 构建 → 渲染 → 封面 → QC → 交付包
                              （旧 --engine=v3 已禁用；新的 FC AI Director 用 fc produce）
                              → <workspace>/output/<id>/{video.mp4,cover.png,script.md,subtitles.srt,publish.md,qc-report.json,manifest.json}
-  fc produce <article.md|-> <project> [--orientation=vertical|horizontal] [--model= --source= --title= --defaults=<json>] [--profile=seo|editorial|minimal] [--dry]
+  fc produce <article.md|-> <project> [--topic=<id>] [--orientation=vertical|horizontal] [--model= --source= --title= --defaults=<json>] [--profile=seo|editorial|minimal] [--industry=<id>] [--dry]
+                             （--topic=<id> 时从选题库取题：先由 LLM 按行业包写成 article.md，再进 Director v4）
                              文章 → FC AI Director（spec v4：创意方向/叙事/视觉语言/分镜 + 动态组件 gen.* 自动生成/同步/降级）→ 写入工程
                              工程不存在/空目录自动 fc new；之后 fc run <project> 出片；--dry 只打印 spec 不写盘
   fc direct <article|-> <project>   [已禁用] 旧 Pipeline v3 单次直出链路；请改用 fc produce
@@ -117,7 +131,7 @@ const HELP = `fc / fcx — fcloop 自媒体内容生产系统（fc 引擎 · Pip
   fc preview <p> [--beat a,b]  渲染代表帧 + 拼图 → out/preview/sheet.jpg
   fc render  <p> [--concurrency=4] [--crf=20]  Remotion 渲染 raw 成片（原子落盘，可续跑）
   fc post    <p> [--noDeliver] [--deliverDir=<dir>]  封面 still + 0.8s 封面拼接 + 交付拷贝 + manifest（原子落盘）
-  fc qc      <p> [--frames] [--strict] [--final path] [--allowSimilar]  自动质检（非 0 即门禁失败）
+  fc qc      <p> [--frames] [--review] [--reviewStrict] [--strict] [--final path] [--allowSimilar]  自动质检（非 0 即门禁失败；--review 抽帧拼图送多模态 LLM 审片，问题默认只提醒）
   fc accept  <p>             完整验收：连跑两次验证零重做/零覆盖 + 视觉/字幕/配音/封面/BGM/QC/交付 → out/accept-report.json
   fc selftest [base]         可重复构建自检：指定阶段续跑/中断恢复/批量失败隔离/资源控制/并发安全/版本守卫
   fc run     <p> [--force] [--from=<stage>] [--to=<stage>] [--resume] [--skip=a,b]
@@ -201,14 +215,15 @@ function cmdTemplate(sub) {
   throw new Error('用法: fc template <list|show <id>>');
 }
 
-function cmdTopic(sub, flags) {
+async function cmdTopic(sub, flags) {
   const sc = sub[0] || 'list';
   if (sc === 'list') {
-    const topics = listTopics({status: flags.status, structure: flags.structure, tag: flags.tag, all: !!flags.all});
+    const industry = resolveIndustry(flags.industry);
+    const topics = listTopics({status: flags.status, structure: flags.structure, tag: flags.tag, all: !!flags.all, industry});
     if (flags.json) return {topics};
     if (!topics.length) console.log('选题库为空（fc topic add 或 fc topic import 添加）');
     for (const t of topics) {
-      console.log(`${t.id.padEnd(18)} ${String(t.structure).padEnd(8)} ${String(t.status).padEnd(8)} heat=${String(t.heat).padEnd(4)} score=${String(t.score).padEnd(6)} ${t.title}${t.searchKeyword ? `  [搜:${t.searchKeyword}]` : ''}`);
+      console.log(`${t.id.padEnd(18)} ${String(t.structure).padEnd(8)} ${String(t.status).padEnd(8)} heat=${String(t.heat).padEnd(4)} score=${String(t.score).padEnd(6)}${industry ? ` 行业+${t.industryBonus}` : ''} ${t.title}${t.searchKeyword ? `  [搜:${t.searchKeyword}]` : ''}`);
     }
     return {topics};
   }
@@ -243,7 +258,8 @@ function cmdTopic(sub, flags) {
     return res;
   }
   if (sc === 'pick') {
-    const topic = pickTopic({structure: flags.structure, tag: flags.tag, minHeat: flags.minHeat, includeUsed: !!flags.includeUsed});
+    const industry = resolveIndustry(flags.industry);
+    const topic = pickTopic({structure: flags.structure, tag: flags.tag, minHeat: flags.minHeat, includeUsed: !!flags.includeUsed, industry});
     if (!topic) {
       warn('没有符合条件的可用选题（试试放宽 --structure / --includeUsed，或先 fc topic add）');
       return {topic: null};
@@ -260,9 +276,36 @@ function cmdTopic(sub, flags) {
       if (topic.searchKeyword) console.log(`  搜索词: ${topic.searchKeyword}`);
       if (topic.saveReason) console.log(`  收藏理由: ${topic.saveReason}`);
       if (topic.evidence?.length) console.log(`  证据: ${topic.evidence.map((e) => `${e.text}｜${e.source || '（缺来源）'}`).join('；')}`);
+      if (topic.reason?.industry) console.log(`  行业: ${topic.reason.industry}（相关度 +${topic.reason.industryBonus}）`);
+      if (topic.reason?.complianceHints?.length) for (const h of topic.reason.complianceHints) console.log(`  提示: ${h}`);
       console.log(`  下一步: fc brief <project> --topic ${topic.id}`);
     }
     return {topic};
+  }
+  if (sc === 'fetch') {
+    const industry = resolveIndustry(flags.industry, {fallback: 'fcloop'});
+    const sources = flags.source && flags.source !== true ? String(flags.source).split(',').map((x) => x.trim()).filter(Boolean) : industry.hotSources || Object.keys(HOT_SOURCES);
+    log(`行业包: ${industry.id}（${industry.name}）· 热点源: ${sources.join(', ')}`);
+    const res = await fetchTopics({
+      industry,
+      sources,
+      limit: flags.limit ? Number(flags.limit) : 0,
+      minMatch: flags.minMatch !== undefined && flags.minMatch !== true ? Number(flags.minMatch) : 8,
+      timeoutMs: flags.timeout ? Number(flags.timeout) : 10000,
+      expand: !!flags.expand,
+      maxExpand: flags.maxExpand ? Number(flags.maxExpand) : 5,
+      dryRun: !!flags.dry,
+    });
+    for (const e of res.errors) warn(`源 ${e.source}: ${e.error}`);
+    if (!flags.json) {
+      console.log(`抓取 ${res.total} 条，行业匹配 ${res.matched} 条${flags.dry ? '（dry，未入库）' : `，新增 ${res.added}，更新 ${res.updated}`}`);
+      for (const t of res.topics) {
+        console.log(`${String(t.id).padEnd(22)} ${String(t.structure).padEnd(8)} heat=${String(t.heat).padEnd(4)} ${t.matchScore ? `行业+${t.matchScore} ` : ''}${t.title}  [${t.source || ''}${t.hotWord ? `·${t.hotWord}` : ''}]`);
+      }
+      for (const h of res.hints) console.log(`  提示 ${h.title}: ${h.hints.join('；')}`);
+      if (!res.topics.length) console.log('没有匹配到行业相关热点（可放宽 --minMatch / 换 --source；或 --dry 看看各源抓到多少条）');
+    }
+    return res;
   }
   if (sc === 'use') {
     const id = sub[1];
@@ -271,7 +314,38 @@ function cmdTopic(sub, flags) {
     log(`选题 ${t.id} 已标记 used（第 ${t.useCount} 次）`);
     return {topic: t};
   }
-  throw new Error('用法: fc topic <list|add|import|pick|use> ...');
+  throw new Error('用法: fc topic <list|add|import|fetch|pick|use> ...');
+}
+
+function cmdIndustry(sub, flags) {
+  const sc = sub[0] || 'list';
+  if (sc === 'list') {
+    const items = listIndustries();
+    if (!flags.json) {
+      if (!items.length) console.log(`没有行业包（目录 ${path.join(process.cwd(), 'industries')}；可新建 industries/<id>/industry.json）`);
+      for (const it of items) console.log(`${it.id.padEnd(14)} ${it.name}  ${it.category ? `[${it.category}]` : ''}  ${it.positioning || ''}`);
+    }
+    return {industries: items};
+  }
+  if (sc === 'show') {
+    const ind = resolveIndustry(sub[1] || flags.id, {fallback: 'fcloop'});
+    if (!flags.json) {
+      console.log(`行业包: ${ind.id}（${ind.name}）`);
+      console.log(`定位: ${ind.positioning}`);
+      if (ind.audience) console.log(`人群: ${ind.audience}`);
+      if (ind.pains?.length) console.log(`痛点: ${ind.pains.join('；')}`);
+      if (ind.sellingPoints?.length) console.log(`卖点: ${ind.sellingPoints.join('；')}`);
+      if (ind.forbiddenPositioning?.length) console.log(`禁用定位: ${ind.forbiddenPositioning.join('、')}`);
+      if (ind.searchKeywords?.length) console.log(`搜索词: ${ind.searchKeywords.join('、')}`);
+      if (ind.hotSources?.length) console.log(`热点源: ${ind.hotSources.join(', ')}`);
+      if (ind.contentMatrix?.length) for (const c of ind.contentMatrix) console.log(`  栏目 ${c.column}｜${c.share}｜${c.duration || ''}｜${c.desc || ''}`);
+      if (ind.hookFormulas?.length) for (const h of ind.hookFormulas) console.log(`  钩子 [${h.name}] ${h.template}${h.example ? `  例：${h.example}` : ''}`);
+      if (ind.structures) console.log(`结构倾向: ${Object.entries(ind.structures).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}:${v}`).join(' ')}`);
+      if (ind.complianceHints?.length) for (const c of ind.complianceHints) console.log(`  提示: ${c}`);
+    }
+    return {industry: ind};
+  }
+  throw new Error('用法: fc industry <list|show> [id]');
 }
 
 async function cmdBrief(args, flags) {
@@ -421,13 +495,32 @@ async function cmdDirectLegacy(args, flags) {
 }
 
 async function cmdProduce(args, flags) {
-  const article = args[0];
-  const projectDir = args[1];
-  if (!article || article === true || !projectDir || projectDir === true) {
-    throw new Error('用法: fc produce <article.md|-> <project> [--orientation=] [--model=] [--source=] [--title=] [--defaults=] [--profile=seo|editorial|minimal] [--dry]');
+  const topicId = flags.topic !== undefined && flags.topic !== true ? String(flags.topic).trim() : '';
+  const article = topicId ? null : args[0];
+  const projectDir = topicId ? args[0] : args[1];
+  if ((!topicId && (!article || article === true)) || !projectDir || projectDir === true) {
+    throw new Error('用法: fc produce <article.md|-> <project> [--topic=<id>] [--orientation=] [--model=] [--source=] [--title=] [--defaults=] [--profile=seo|editorial|minimal] [--industry=<id>] [--dry]');
   }
-  const text = readArticleFile(String(article));
-  if (!text.trim()) throw new Error(`文章内容为空: ${article}`);
+  // 行业包（--industry 或 FC_INDUSTRY）：口径注入 analyst/director prompt，合规提示仅作提示不阻断
+  let industry = null;
+  let industryBlock = '';
+  if ((flags.industry !== undefined && flags.industry !== true) || process.env.FC_INDUSTRY || topicId) {
+    industry = resolveIndustry(flags.industry, {fallback: topicId ? 'fcloop' : ''});
+    industryBlock = industryPromptBlock(industry);
+    log(`行业包: ${industry.id}（${industry.name}）· 已注入导演/分析提示（不阻断）`);
+  }
+  let text = '';
+  let topic = null;
+  if (topicId) {
+    topic = getTopic(topicId);
+    const gen = await topicToArticle(topic, industry, {model: flags.model ? String(flags.model) : undefined});
+    text = gen.article;
+    log(`选题: ${topic.id} · ${topic.title}（结构=${gen.structure}）`);
+    log(`已按选题生成原稿: ${gen.article.replace(/\s+/g, '').length} 字 · 搜索词=${gen.keyword} · model=${gen.model || '-'}`);
+  } else {
+    text = readArticleFile(String(article));
+    if (!text.trim()) throw new Error(`文章内容为空: ${article}`);
+  }
   let defaults = {};
   if (flags.defaults) {
     const f = path.resolve(String(flags.defaults));
@@ -440,20 +533,54 @@ async function cmdProduce(args, flags) {
   } else if (defaults.quality_control?.profile) {
     resolveQualityProfile(defaults);
   }
+  const minGenerated = industry && Number(industry.genComponentsMin) > 1 ? Number(industry.genComponentsMin) : 1;
+  const minScreenshots = industry && Number(industry.minScreenshots) > 0 ? Number(industry.minScreenshots) : 0;
+  const minInfoScenes = industry && Number(industry.minInfoScenes) > 0 ? Number(industry.minInfoScenes) : 0;
+  const shotCatalog = industry?.materialShots?.length ? industry.materialShots : null;
   const opts = {
     orientation: flags.orientation ? String(flags.orientation) : undefined,
     model: flags.model ? String(flags.model) : undefined,
     engineerModel: flags.engineerModel ? String(flags.engineerModel) : undefined,
-    source: flags.source !== undefined && flags.source !== true ? String(flags.source) : '',
+    source: flags.source !== undefined && flags.source !== true ? String(flags.source) : topic?.source || '',
     title: flags.title !== undefined && flags.title !== true ? String(flags.title) : '',
+    industry: industryBlock,
+    minGenerated,
+    minScreenshots,
+    minInfoScenes,
+    shotCatalog,
     defaults,
     maxTokens: flags.maxTokens ? Number(flags.maxTokens) : undefined,
-    maxAttempts: flags.maxAttempts ? Number(flags.maxAttempts) : 3,
+    maxAttempts: flags.maxAttempts ? Number(flags.maxAttempts) : 5,
     maxEngineerAttempts: flags.maxEngineerAttempts ? Number(flags.maxEngineerAttempts) : 2,
     dry: !!flags.dry,
     log: (m) => log(m),
   };
   const res = await articleToDirectorV4Project(String(projectDir), text, opts);
+  if (industry) {
+    const hints = topicComplianceHints({title: res.spec?.meta?.title || '', searchKeyword: res.spec?.meta?.search?.keyword || '', saveReason: res.spec?.meta?.save?.reason || ''}, industry);
+    if (hints.length) {
+      res.industryHints = hints;
+      for (const h of hints) warn(`提示: ${h}`);
+    }
+  }
+  if (!flags.dry && !res.project?.dry) {
+    // 选题模式：把生成的原文与来源落在工程目录，便于回溯与重跑
+    const dirAbs = path.resolve(String(projectDir));
+    if (topicId) {
+      const articlePath = path.join(dirAbs, 'article.md');
+      if (!fs.existsSync(articlePath)) {
+        fs.mkdirSync(dirAbs, {recursive: true});
+        fs.writeFileSync(articlePath, text + '\n');
+        log(`原稿已保存: ${articlePath}`);
+      }
+      fs.writeFileSync(path.join(dirAbs, 'scripts', 'topic.json'), JSON.stringify({topic, keyword: res.spec?.meta?.search?.keyword || '', industry: industry?.id || ''}, null, 2) + '\n');
+      try {
+        useTopic(topicId, {project: dirAbs, slug: res.spec?.meta?.slug});
+      } catch (e) {
+        warn(`标记选题已用失败（不影响成片）: ${e.message}`);
+      }
+    }
+  }
   const spec = res.spec;
   log(`FC AI Director v4 · 标题=${spec.meta?.title} · 结构=${spec.meta?.structure || 'opinion'} · 搜索词=${spec.meta?.search?.keyword || ''} · 档位=${spec.quality_control?.profile || 'seo'}`);
   log(`叙事: ${spec.narrative?.structure || '-'} · 幕数=${spec.narrative?.acts?.length || 0} · 视觉主题=${spec.visual_language?.theme || '-'}`);
@@ -652,7 +779,8 @@ async function main() {
   }
   if (cmd === 'spec') return done(cmdSpec(args.slice(1), flags));
   if (cmd === 'template') return done(cmdTemplate(args.slice(1), flags));
-  if (cmd === 'topic') return done(cmdTopic(args.slice(1), flags));
+  if (cmd === 'topic') return done(await cmdTopic(args.slice(1), flags));
+  if (cmd === 'industry') return done(cmdIndustry(args.slice(1), flags));
   if (cmd === 'brief') return done(await cmdBrief(args.slice(1), flags));
   if (cmd === 'article') return done(await cmdArticle(args.slice(1), flags));
   if (cmd === 'create') return done(await cmdCreate(args.slice(1), flags));

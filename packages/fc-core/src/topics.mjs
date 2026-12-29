@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {KIT, readJson, writeJson, ensureDir} from '../pipeline/common.mjs';
 import {STRUCTURE_NAMES} from '../../fc-brain/src/index.mjs';
+import {industryBonus, topicComplianceHints} from './industry.mjs';
 
 export const TOPIC_STATUSES = ['new', 'used', 'archived'];
 
@@ -76,13 +77,13 @@ export function saveTopics(store) {
   return file;
 }
 
-function hashId(s) {
+export function hashId(s) {
   let h = 5381;
   for (const ch of String(s)) h = ((h << 5) + h + ch.codePointAt(0)) >>> 0;
   return h.toString(36).slice(0, 6);
 }
 
-function slugId(title) {
+export function slugId(title) {
   const ascii = String(title || '')
     .trim()
     .toLowerCase()
@@ -185,14 +186,18 @@ export function getTopic(id) {
   return t;
 }
 
-export function listTopics({status, structure, tag, all = false} = {}) {
+export function listTopics({status, structure, tag, all = false, industry = null} = {}) {
   const store = loadTopics();
   return store.topics
     .filter((t) => all || status || t.status !== 'archived')
     .filter((t) => !status || t.status === status)
     .filter((t) => !structure || t.structure === structure)
     .filter((t) => !tag || (t.tags || []).includes(tag))
-    .map((t) => ({...t, score: scoreTopic(t)}))
+    .map((t) => {
+      const bonus = industry ? industryBonus(t, industry) : 0;
+      const b = scoreTopic(t) + bonus;
+      return {...t, score: +b.toFixed(2), ...(industry ? {industryBonus: bonus} : {})};
+    })
     .sort((a, b) => b.score - a.score || String(b.createdAt).localeCompare(String(a.createdAt)));
 }
 
@@ -256,19 +261,20 @@ export function importTopics(items, {format, upsert = false} = {}) {
   return result;
 }
 
-/** 选题打分：热度 + 新鲜度 + 新选题加分 - 已用次数惩罚 */
-export function scoreTopic(t, now = Date.now()) {
+/** 选题打分：热度 + 新鲜度 + 新选题加分 - 已用次数惩罚 (+ 可选行业相关度加成) */
+export function scoreTopic(t, now = Date.now(), industry = null) {
   const heat = Number(t.heat) || 0;
   const created = Date.parse(t.createdAt || '') || now;
   const ageDays = Math.max(0, (now - created) / 86400000);
   const recency = Math.max(0, 10 - ageDays);
   const usedPenalty = (Number(t.useCount) || 0) * 15;
   const statusBonus = t.status === 'new' ? 10 : t.status === 'used' ? -5 : -100;
-  return +(heat + recency + statusBonus - usedPenalty).toFixed(2);
+  const bonus = industry ? industryBonus(t, industry) : 0;
+  return +(heat + recency + statusBonus - usedPenalty + bonus).toFixed(2);
 }
 
 /** 选题推荐：按结构/标签/最低热度过滤，热度+新鲜度-已用惩罚 + 结构轮换 */
-export function pickTopic({structure, tag, minHeat = 0, includeUsed = false, excludeIds = []} = {}) {
+export function pickTopic({structure, tag, minHeat = 0, includeUsed = false, excludeIds = [], industry = null} = {}) {
   const used = new Set(excludeIds);
   const store = loadTopics();
   const pool = store.topics
@@ -278,7 +284,7 @@ export function pickTopic({structure, tag, minHeat = 0, includeUsed = false, exc
     .filter((t) => !tag || (t.tags || []).includes(tag))
     .filter((t) => (Number(t.heat) || 0) >= Number(minHeat || 0))
     .filter((t) => !used.has(t.id))
-    .map((t) => ({...t, score: scoreTopic(t)}))
+    .map((t) => ({...t, score: scoreTopic(t, Date.now(), industry), ...(industry ? {industryBonus: industryBonus(t, industry)} : {})}))
     .sort((a, b) => b.score - a.score || String(b.createdAt).localeCompare(String(a.createdAt)));
   if (!pool.length) return null;
   // 结构轮换：优先最近没用过的结构（按已用次数的结构分布），同分时冷却更久的结构优先
@@ -293,7 +299,14 @@ export function pickTopic({structure, tag, minHeat = 0, includeUsed = false, exc
   const close = pool.filter((t) => top - t.score <= 5);
   close.sort((a, b) => String(structureLastUsed[a.structure] || '').localeCompare(String(structureLastUsed[b.structure] || '')) || b.score - a.score);
   const picked = close[0];
-  return {...picked, reason: {heat: picked.heat, score: picked.score, structureLastUsed: structureLastUsed[picked.structure] || null}};
+  const reason = {heat: picked.heat, score: picked.score, structureLastUsed: structureLastUsed[picked.structure] || null};
+  if (industry) {
+    reason.industry = industry.id;
+    reason.industryBonus = picked.industryBonus || 0;
+    const hints = topicComplianceHints(picked, industry);
+    if (hints.length) reason.complianceHints = [...(hints || []), '（仅提示，不阻断生产）'];
+  }
+  return {...picked, reason};
 }
 
 /** 标记选题已使用（fc brief 成功后调用） */

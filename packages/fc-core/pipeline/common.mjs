@@ -19,7 +19,7 @@ export const KIT_BIN = path.join(KIT, 'bin', 'fc.mjs');
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const BOOL_FLAGS = new Set(['force', 'frames', 'strict', 'noDeliver', 'noTransitions', 'help', 'allowKitMismatch', 'resume', 'repeat', 'list', 'noCache', 'json', 'write', 'allowSimilar', 'quiet', 'all', 'dryRun', 'dry', 'prompt', 'includeUsed', 'asBrief', 'upsert', 'allowMedia']);
+const BOOL_FLAGS = new Set(['force', 'frames', 'strict', 'review', 'reviewStrict', 'noDeliver', 'noTransitions', 'help', 'allowKitMismatch', 'resume', 'repeat', 'list', 'noCache', 'json', 'write', 'allowSimilar', 'quiet', 'all', 'dryRun', 'dry', 'prompt', 'includeUsed', 'asBrief', 'upsert', 'allowMedia']);
 export function parseArgs(argv) {
   const _ = [];
   const flags = {};

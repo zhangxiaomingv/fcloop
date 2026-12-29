@@ -1,0 +1,514 @@
+{
+  "id": "fcloop",
+  "version": 1,
+  "name": "fcloop 自媒体系统",
+  "aliases": [
+    "fcloop",
+    "fc",
+    "FC引擎",
+    "自媒体系统",
+    "AI 内容生产"
+  ],
+  "category": "自媒体系统 / AI 内容生产引擎",
+  "positioning": "给个人创作者的自动化内容生产引擎",
+  "slogan": "一个人，用 AI 能不能把自媒体稳定做起来？",
+  "audience": "想做或正在做自媒体的个人创作者：一个人、没团队、不想露脸或没时间剪、想稳定更新",
+  "pains": [
+    "没选题，不知道每天发什么",
+    "写不出稿，有了题目也憋不出内容",
+    "不会剪、没时间剪，剪辑卡住更新",
+    "配音麻烦，录音难听、怕口音",
+    "更新不稳定，做几天就断更",
+    "怕 AI 味太重、怕平台判违规限流",
+    "买了一堆课，学的还是剪辑不是生产系统"
+  ],
+  "sellingPoints": [
+    "不是剪辑软件，是内容生产流水线（引擎）",
+    "选题 → 成稿 → 分镜 → 配音 → 字幕 → 成片 → 封面 → 发布文案整条链自动化",
+    "3 分 12 秒出一条视频；0 出镜、0 剪辑、0 录音",
+    "一个人也能稳定更新；先备 10 条再开号"
+  ],
+  "forbiddenPositioning": [
+    "文章转视频",
+    "文章生成视频工具",
+    "一键成片工具"
+  ],
+  "searchKeywords": [
+    "AI 做自媒体",
+    "AI 做视频",
+    "AI 出片",
+    "自动做视频",
+    "自媒体系统",
+    "AI 内容生产",
+    "AI 工作流",
+    "不露脸做自媒体",
+    "一个人做自媒体",
+    "FC 引擎"
+  ],
+  "matchKeywords": [
+    "AI",
+    "人工智能",
+    "大模型",
+    "DeepSeek",
+    "豆包",
+    "元宝",
+    "即梦",
+    "可灵",
+    "海螺",
+    "Sora",
+    "Veo",
+    "HeyGen",
+    "数字人",
+    "AIGC",
+    "生成式",
+    "智能体",
+    "Agent",
+    "自动化",
+    "工作流",
+    "提示词",
+    "Prompt",
+    "自媒体",
+    "短视频",
+    "创作者",
+    "博主",
+    "网红",
+    "UP主",
+    "剪辑",
+    "视频号",
+    "抖音",
+    "小红书",
+    "B站",
+    "快手",
+    "流量",
+    "涨粉",
+    "变现",
+    "内容创作",
+    "内容生产",
+    "内容营销",
+    "个人IP",
+    "超级个体",
+    "副业",
+    "起号",
+    "算法",
+    "直播",
+    "带货",
+    "IP",
+    "工具",
+    "效率",
+    "Remotion",
+    "开源",
+    "软件",
+    "App",
+    "产品"
+  ],
+  "strongKeywords": [
+    "大模型",
+    "AIGC",
+    "数字人",
+    "自媒体",
+    "短视频",
+    "创作者",
+    "剪辑",
+    "视频号",
+    "抖音",
+    "小红书",
+    "流量",
+    "涨粉",
+    "变现",
+    "内容生产",
+    "内容创作",
+    "个人IP",
+    "超级个体",
+    "Sora",
+    "Veo",
+    "HeyGen",
+    "DeepSeek",
+    "豆包"
+  ],
+  "hotSources": [
+    "zhihu",
+    "baidu",
+    "toutiao",
+    "bilibili"
+  ],
+  "platforms": [
+    "抖音",
+    "视频号",
+    "小红书"
+  ],
+  "cta": "关注我，教你搭建一套自己的自媒体系统。",
+  "contentMatrix": [
+    {
+      "column": "实录",
+      "share": 4,
+      "duration": "45-60s",
+      "desc": "一个个人创作者用 FC 引擎做一条内容的全过程：选题/原文 → 引擎跑 → 成片",
+      "role": "证明引擎是真的、快"
+    },
+    {
+      "column": "成片/案例",
+      "share": 4,
+      "duration": "30-75s",
+      "desc": "直接放一条引擎产出的竖屏成片 + 真实数据角标",
+      "role": "展示结果，吸引想用的人"
+    },
+    {
+      "column": "观点/对比",
+      "share": 2,
+      "duration": "20-30s",
+      "desc": "「不是剪辑软件，是内容生产引擎」「一个人做自媒体的卡点是生产」；传统 5-6 小时 vs 引擎 3 分 12 秒",
+      "role": "扩圈，立认知"
+    }
+  ],
+  "hookFormulas": [
+    {
+      "id": "ai-number-promise",
+      "name": "我+AI+数字+承诺",
+      "structure": "case",
+      "template": "我用 AI，{时间或数量}做出一条视频，{真实结果}。看完这期，你也可以。",
+      "example": "我用 AI，三分十二秒做出一条视频，上万浏览。看完这期，你也可以。"
+    },
+    {
+      "id": "pain-question",
+      "name": "痛点反问",
+      "structure": "opinion",
+      "template": "一个人做自媒体，{最卡的环节}到底卡在哪？",
+      "example": "一个人做自媒体，到底是不会剪，还是根本没得剪？"
+    },
+    {
+      "id": "myth-truth",
+      "name": "反常识",
+      "structure": "debunk",
+      "template": "你以为做自媒体要{常见误区}，其实{真相}。",
+      "example": "你以为做自媒体要会剪辑，其实卡住你的是生产。"
+    },
+    {
+      "id": "stop-pitfall",
+      "name": "避坑警告",
+      "structure": "pitfall",
+      "template": "别再{常见做法}了：{N} 个信号说明你缺的不是{他以为的东西}。",
+      "example": "别再买剪辑课了：3 个信号说明你缺的不是剪辑，是内容系统。"
+    },
+    {
+      "id": "platform-news",
+      "name": "平台新规借势",
+      "structure": "data",
+      "template": "{平台或行业新规来了}：{热点}，对个人创作者意味着什么？",
+      "example": "平台开始强制标 AI 了，对个人创作者意味着什么？"
+    },
+    {
+      "id": "pipeline-reveal",
+      "name": "幕后流水线",
+      "structure": "sop",
+      "template": "一个人做{领域}，我是怎么把 {N} 件事变成 1 条流水线的？",
+      "example": "一个人做自媒体，我是怎么把选题到发布 8 件事变成 1 条流水线的？"
+    }
+  ],
+  "titleFormulas": [
+    "我用 AI {时间}做出一条视频，{真实结果}",
+    "{热点事件}：对自媒体人意味着什么",
+    "不露脸、不剪辑，一个人怎么稳定更新",
+    "{N} 个信号：你缺的不是剪辑，是内容系统",
+    "同题不同行业：同一个选题，{N} 个行业各出一条"
+  ],
+  "structures": {
+    "sop": 3,
+    "case": 3,
+    "pitfall": 2,
+    "debunk": 2,
+    "data": 2,
+    "opinion": 1,
+    "counter": 1
+  },
+  "structureHints": {
+    "sop": "教程/流程拆解（引擎怎么跑、SOP 步骤）",
+    "case": "实录/案例（真实成片 + 耗时/数据角标）",
+    "pitfall": "避坑（别买课、别踩的坑）",
+    "debunk": "反常识（不是剪辑软件，是内容生产引擎）",
+    "data": "数据/新规解读（平台政策、行业数据）",
+    "opinion": "观点（一个人做自媒体的卡点）",
+    "counter": "怼观点/答疑（回应评论区和同行说法）"
+  },
+  "evidenceSources": [
+    "FC 引擎实录计时/运行日志",
+    "真实成片（fc-kit 产出）",
+    "fcloop.com 在线出片",
+    "fc-promo / fc-tutorial 已有成片与数据",
+    "fc-kit CHANGELOG 版本更新",
+    "真实发布数据（播放/涨粉/耗时）"
+  ],
+  "materialIdeas": [
+    "引擎运行录屏与计时",
+    "原文 vs 成片前后对比",
+    "官网 fcloop.com / 控制台截图",
+    "教程 EP 画面与版式",
+    "真实发布数据截图",
+    "数字人 B-roll（HeyGen ai_video）"
+  ],
+  "proofPoints": [
+    "文章 200-6000 字即可起做",
+    "提交到成片约 2-4 分钟，引擎实测一条视频 3 分 12 秒",
+    "成片 1080×1920 竖屏 30fps",
+    "五个阶段：理解 → 分镜 → 配音 → 渲染 → 交付",
+    "四种画面组件轮换着演",
+    "五首 BGM 曲库按内容自动选曲",
+    "0 出镜、0 剪辑、0 录音",
+    "先备 10 条再开号",
+    "52 秒竖屏正片案例",
+    "传统手工：一条片 3-5 小时；引擎：文章一丢 2-4 分钟"
+  ],
+  "materialShots": [
+    {
+      "id": "site-home",
+      "name": "fcloop 官网首页",
+      "url": "https://fcloop.com/",
+      "barLabel": "fcloop 官网 · 首页",
+      "desc": "首屏：把一篇文章，变成能直接发布的视频；下方流程关键词条：文章理解→分镜编排→AI 口播→声画字幕→BGM 选曲→封面片头→发布文案",
+      "useFor": "开场定位、讲「文章进→成片出」",
+      "credit": "fcloop.com",
+      "license": "own",
+      "w": 1620,
+      "h": 1200,
+      "wait": 5000,
+      "scrollY": 0,
+      "annotate": [
+        {"sel": ".hero h1", "label": "把一篇文章", "tone": "cyan", "at": 0.65},
+        {"sel": ".hero .btn-primary", "label": "在线试出片", "tone": "green", "at": 2.15}
+      ],
+      "camera": [
+        {"at": 0, "x": 0.5, "y": 0.47, "zoom": 1.04},
+        {"at": 0.55, "sel": ".hero h1", "x": 0.324, "y": 0.284, "zoom": 1.5},
+        {"at": 2.1, "sel": ".hero .btn-primary", "x": 0.178, "y": 0.464, "zoom": 1.75},
+        {"at": 3.6, "x": 0.5, "y": 0.45, "zoom": 1.04}
+      ],
+      "annotations": [
+        {"x": 0.128, "y": 0.213, "w": 0.393, "h": 0.142, "label": "把一篇文章", "tone": "cyan", "at": 0.65},
+        {"x": 0.128, "y": 0.433, "w": 0.101, "h": 0.063, "label": "在线试出片", "tone": "green", "at": 2.15}
+      ]
+    },
+    {
+      "id": "site-workflow",
+      "name": "fcloop 官网出片流页",
+      "url": "https://fcloop.com/workflow",
+      "barLabel": "fcloop 官网 · 出片流",
+      "desc": "出片流：从文章到发布包；总览五个阶段：理解→分镜→配音→渲染→交付；在线出片流程卡片",
+      "useFor": "讲流水线/五个阶段/每个阶段的产物",
+      "credit": "fcloop.com",
+      "license": "own",
+      "w": 1620,
+      "h": 1200,
+      "wait": 5000,
+      "selector": "#overview",
+      "scrollOffset": -64,
+      "annotate": [
+        {"sel": "#overview .steps", "label": "五个阶段", "tone": "cyan", "at": 0.65},
+        {"sel": "#online .flow-card", "label": "AI 正在拆解文章", "tone": "green", "at": 2.15}
+      ],
+      "camera": [
+        {"at": 0, "x": 0.5, "y": 0.25, "zoom": 1.04},
+        {"at": 0.55, "sel": "#overview .steps", "x": 0.582, "y": 0.241, "zoom": 1.35},
+        {"at": 2.1, "sel": "#online .flow-card", "x": 0.44, "y": 0.515, "zoom": 1.7},
+        {"at": 3.6, "x": 0.5, "y": 0.3, "zoom": 1.04}
+      ],
+      "annotations": [
+        {"x": 0.293, "y": 0.145, "w": 0.579, "h": 0.193, "label": "五个阶段", "tone": "cyan", "at": 0.65},
+        {"x": 0.293, "y": 0.466, "w": 0.293, "h": 0.098, "label": "AI 正在拆解文章", "tone": "green", "at": 2.15}
+      ]
+    },
+    {
+      "id": "site-features",
+      "name": "fcloop 官网功能页",
+      "url": "https://fcloop.com/features",
+      "barLabel": "fcloop 官网 · 功能",
+      "desc": "一条视频需要的每一步，引擎都做了；01 读懂文章，自己写分镜（分镜时间线示例 52.09s）；02 四种组件，轮换着演",
+      "useFor": "讲文章理解、分镜生成、组件轮换",
+      "credit": "fcloop.com",
+      "license": "own",
+      "w": 1620,
+      "h": 1200,
+      "wait": 5000,
+      "selector": ".feature-row",
+      "annotate": [
+        {"sel": ".feature-row .feature-copy h2", "label": "读懂文章，自己写分镜", "tone": "cyan", "at": 0.65},
+        {"sel": ".feature-row.reverse .feature-visual", "label": "四种组件，轮换着演", "tone": "green", "at": 2.15}
+      ],
+      "camera": [
+        {"at": 0, "x": 0.5, "y": 0.25, "zoom": 1.04},
+        {"at": 0.55, "sel": ".feature-row .feature-copy h2", "x": 0.31, "y": 0.103, "zoom": 1.55},
+        {"at": 2.1, "sel": ".feature-row.reverse .feature-visual", "x": 0.31, "y": 0.673, "zoom": 1.3},
+        {"at": 3.6, "x": 0.5, "y": 0.45, "zoom": 1.04}
+      ],
+      "annotations": [
+        {"x": 0.128, "y": 0.069, "w": 0.363, "h": 0.067, "label": "读懂文章，自己写分镜", "tone": "cyan", "at": 0.65},
+        {"x": 0.128, "y": 0.38, "w": 0.363, "h": 0.586, "label": "四种组件，轮换着演", "tone": "green", "at": 2.15}
+      ]
+    },
+    {
+      "id": "site-app",
+      "name": "fcloop 在线出片工作台",
+      "url": "https://fcloop.com/app",
+      "barLabel": "fcloop 官网 · 在线出片",
+      "desc": "在线出片工作台：左侧文章输入与配色/音乐选项，右侧 4 步出片流程与体验说明",
+      "useFor": "展示真实产品界面、在线出片",
+      "credit": "fcloop.com",
+      "license": "own",
+      "w": 1620,
+      "h": 1200,
+      "wait": 5500,
+      "scrollY": 0,
+      "annotate": [
+        {"sel": "form#jobForm h2", "label": "文章内容", "tone": "cyan", "at": 0.65},
+        {"sel": ".try-side .panel", "label": "出片流程", "tone": "green", "at": 2.15}
+      ],
+      "camera": [
+        {"at": 0, "x": 0.5, "y": 0.5, "zoom": 1.03},
+        {"at": 0.55, "sel": "form#jobForm", "x": 0.396, "y": 0.5885, "zoom": 1.3},
+        {"at": 2.1, "sel": ".try-side .panel", "x": 0.8075, "y": 0.286, "zoom": 1.65},
+        {"at": 3.6, "sel": ".try-layout", "x": 0.5775, "y": 0.5885, "zoom": 1.12}
+      ],
+      "annotations": [
+        {"x": 0.183, "y": 0.185, "w": 0.427, "h": 0.046, "label": "文章内容", "tone": "cyan", "at": 0.65},
+        {"x": 0.625, "y": 0.163, "w": 0.365, "h": 0.246, "label": "出片流程", "tone": "green", "at": 2.15}
+      ]
+    },
+    {
+      "id": "site-demo",
+      "name": "fcloop 真实成片案例页",
+      "url": "https://fcloop.com/demo",
+      "barLabel": "fcloop 官网 · 案例",
+      "desc": "真实成片，不是演示动画；案例《做自媒体，别急着涨粉》52.09s、8 镜、1080×1920 30fps、2.8MB",
+      "useFor": "展示真实成片与成片数据",
+      "credit": "fcloop.com",
+      "license": "own",
+      "w": 1620,
+      "h": 1200,
+      "wait": 5000,
+      "selector": ".case-block",
+      "annotate": [
+        {"sel": ".case-block h2", "label": "做自媒体，别急着涨粉", "tone": "cyan", "at": 0.65},
+        {"sel": ".case-block .case-meta", "label": "52.09s", "tone": "green", "at": 2.15}
+      ],
+      "camera": [
+        {"at": 0, "x": 0.5, "y": 0.3, "zoom": 1.04},
+        {"at": 0.55, "sel": ".case-block h2", "x": 0.672, "y": 0.1615, "zoom": 1.55},
+        {"at": 2.1, "sel": ".case-block .case-meta", "x": 0.672, "y": 0.298, "zoom": 1.85},
+        {"at": 3.6, "sel": ".case-block", "x": 0.5, "y": 0.304, "zoom": 1.12}
+      ],
+      "annotations": [
+        {"x": 0.472, "y": 0.132, "w": 0.4, "h": 0.059, "label": "做自媒体，别急着涨粉", "tone": "cyan", "at": 0.65},
+        {"x": 0.472, "y": 0.273, "w": 0.4, "h": 0.05, "label": "52.09s", "tone": "green", "at": 2.15}
+      ]
+    },
+    {
+      "id": "site-compare",
+      "name": "fcloop 官网上手对比页",
+      "url": "https://fcloop.com/compare",
+      "barLabel": "fcloop 官网 · 对比",
+      "desc": "以前·手工流程 vs 现在·fcloop：以前一条片 3-5 小时；现在文章一丢 2-4 分钟",
+      "useFor": "前后对比、耗时反差、为什么不是剪辑软件",
+      "credit": "fcloop.com",
+      "license": "own",
+      "w": 1620,
+      "h": 1200,
+      "wait": 5000,
+      "selector": ".bento",
+      "annotate": [
+        {"sel": ".bento .card:first-child h3", "label": "以前：一条片 3–5 小时", "tone": "red", "at": 0.65},
+        {"sel": ".bento .card:nth-child(2) h3", "label": "现在：文章一丢，2–4 分钟", "tone": "green", "at": 2.15}
+      ],
+      "camera": [
+        {"at": 0, "x": 0.5, "y": 0.35, "zoom": 1.04},
+        {"at": 0.55, "sel": ".bento .card:first-child h3", "x": 0.315, "y": 0.0825, "zoom": 1.7},
+        {"at": 2.1, "sel": ".bento .card:nth-child(2) h3", "x": 0.684, "y": 0.0825, "zoom": 1.7},
+        {"at": 3.6, "sel": ".bento", "x": 0.5, "y": 0.0815, "zoom": 1.2}
+      ],
+      "annotations": [
+        {"x": 0.144, "y": 0.06, "w": 0.342, "h": 0.045, "label": "以前：一条片 3–5 小时", "tone": "red", "at": 0.65},
+        {"x": 0.513, "y": 0.06, "w": 0.342, "h": 0.045, "label": "现在：文章一丢，2–4 分钟", "tone": "green", "at": 2.15}
+      ]
+    }
+  ],
+  "minScreenshots": 2,
+  "minInfoScenes": 2,
+  "topicEngines": [
+    "评论区/粉丝群问题：每条提问都是选题",
+    "同题不同行业：同一篇原文换 10 个行业各出 1 条",
+    "里程碑连载：第 1/10/50/100 条成片，本月真实涨粉/播放/耗时",
+    "自指幕后：用 FC 做 FC 的内容，怎么产出、脚本改了几版",
+    "借势：平台热点/新规、同行爆款（拆前 5 秒钩子）"
+  ],
+  "bannedTerms": [
+    "最好",
+    "最佳",
+    "最强",
+    "最便宜",
+    "第一",
+    "顶级",
+    "绝对",
+    "100%",
+    "唯一",
+    "国家级",
+    "万能",
+    "包过"
+  ],
+  "offsiteTerms": [
+    "http://",
+    "https://",
+    "www.",
+    "微信",
+    "二维码",
+    "私信领",
+    "加群",
+    "点击链接"
+  ],
+  "genComponentsMin": 3,
+  "visualKit": [
+    {
+      "name": "引擎运行窗口",
+      "desc": "自绘仿 CLI/终端窗口：命令行输入、逐行日志、进度条、计时器（等宽字体），表现「引擎在跑」",
+      "useFor": "实录、流水线步骤、耗时证明"
+    },
+    {
+      "name": "计时器/耗时表",
+      "desc": "大号数字秒表 + 分段计时（选题/写稿/出片），数字逐帧跳动",
+      "useFor": "3 分 12 秒出片、前后对比"
+    },
+    {
+      "name": "流水线管道图",
+      "desc": "多个工序节点横向/纵向串联，节点逐个点亮并带小图标，表现「一条流水线」",
+      "useFor": "选题→成稿→分镜→配音→字幕→成片"
+    },
+    {
+      "name": "前后对比分屏",
+      "desc": "左「传统流程 / 人工几小时」vs 右「引擎 3 分 12 秒」，反差数字与步骤数",
+      "useFor": "观点/对比、为什么不是剪辑软件"
+    },
+    {
+      "name": "成片播放器模拟",
+      "desc": "竖屏手机外框 + 视频画面占位 + 字幕条 + 进度条，模拟成品在平台播放",
+      "useFor": "成片案例、展示结果"
+    },
+    {
+      "name": "日志/数据监控面板",
+      "desc": "卡片式面板：产出条数、耗时、字数等真实指标，小折线或柱条",
+      "useFor": "数据解读、里程碑"
+    }
+  ],
+  "formatRecipes": {
+    "sop": "开头先给结果（如一条视频的真实耗时）→ 用引擎运行窗口逐步展示流水线节点 → 每一步用原文一句点明人做什么、引擎做什么 → 结尾落到「稳定更新的生产系统」+ CTA",
+    "case": "开头亮成片与耗时 → 三步实录（选题/写稿/出片）并用计时器与窗口画面 → 原文收束 → CTA",
+    "opinion": "开头抛反常识观点或热点设问 → 前后对比分屏（传统流程 vs 引擎流水线）→ 原文论据 → CTA",
+    "pitfall": "开头说别再做某事 → 列出误区信号（流水线/对比装置）→ 正确做法（引擎跑一遍）→ CTA",
+    "debunk": "开头「你以为…其实…」→ 拆误区 → 展示真实流程窗口 → CTA",
+    "data": "开头引用热点中的真实信息（不编造数字）→ 对个人创作者意味着什么 → 行动建议与流水线画面 → CTA",
+    "counter": "开头复述对方说法 → 逐条回应 → 用流程/对比装置证明 → CTA"
+  },
+  "complianceHints": [
+    "不用绝对化词（最/第一/100%/绝对/唯一/国家级等）",
+    "不站外导流（成片/简介/评论不放网址、微信、二维码、私信领）",
+    "数字必须真实（播放/涨粉/耗时等只用真实记录，没有就不写，不编造）",
+    "AI 声明只放发布文案（description 含 AI 声明，成片口播/画面不追加）",
+    "不拿「一键成片工具 / 文章转视频工具」当定位（对外说「自动化内容生产引擎」，钩子可说「我用 AI」）",
+    "以上仅作创作提示（fc topic pick / produce 会提示），不阻断生产"
+  ]
+}

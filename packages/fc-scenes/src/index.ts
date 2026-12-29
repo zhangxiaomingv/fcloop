@@ -8,20 +8,7 @@ export {SCENE_REGISTRY} from './scenes';
 export {H_SCENE_REGISTRY, HBackground, HTopBar, HCaptions, H_COMPONENTS} from './scenes-h';
 export {THEMES, THEME_NAMES, getTheme} from './themes/index';
 export {
-  FCLoopVideo,
-  FCLoopLayout,
-  BrandHeader,
-  BrandRow,
-  VideoStage,
-  SubtitlePanel,
-  HighlightText,
-  splitHighlight,
-  ProgressIndicator,
-  StageMetaRow,
-  BrandOutro,
-  FCLOOP_THEME,
-  FCLOOP_TOKENS,
-  STAGE_REGISTRY as FCLOOP_STAGES,
-  FCLoopStageContent,
-} from './fcloop';
+  BlueBackground, GlassPill, GlowRings, IconTile, ChatTile, EyeTile, EyeGlyph, CheckGlyph, PlayGlyph, BlueTitle,
+  splitHl, prog, pop, rise, popStyle, clamp, BLUE_C, BLUE_FONT, BLUE_MONO, BLUE_OUTLINE,
+} from './blue-ui';
 export type {Beat, KChar, Caption, SceneProps, PromoData} from './types';

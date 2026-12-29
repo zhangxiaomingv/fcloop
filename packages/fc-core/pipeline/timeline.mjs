@@ -344,6 +344,35 @@ export function resolveVisualProps(root, spec, item, manifest = null, opts = {})
       p.src = p.img;
     }
   }
+  // 真实网页镜头：用拍摄阶段采集到的真实元素坐标补全标注框与运镜关键帧
+  if (comp === 'media.screenshot') {
+    const decl = (p.asset && decls.find((d) => String(d.id) === String(p.asset))) || decls.find((d) => d.kind === 'screenshot') || decls[0];
+    const meta = decl ? man[`v3_${decl.id}`] : null;
+    if (decl && meta) {
+      if (Array.isArray(decl.annotate) && decl.annotate.length && Array.isArray(meta.autoAnnotations) && meta.autoAnnotations.length) {
+        p.annotations = structuredClone(meta.autoAnnotations);
+      }
+      const els = meta.elements && typeof meta.elements === 'object' ? meta.elements : {};
+      const camDecl = Array.isArray(decl.camera) ? decl.camera : null;
+      if (camDecl && camDecl.length) {
+        p.camera = camDecl
+          .filter((k) => k && typeof k === 'object')
+          .map((k) => {
+            const sel = k.sel || k.selector;
+            const r = sel && els[sel];
+            const rawX = r && Number.isFinite(Number(r.x)) && Number.isFinite(Number(r.w)) ? Number(r.x) + Number(r.w) / 2 : Number(k.x);
+            const rawY = r && Number.isFinite(Number(r.y)) && Number.isFinite(Number(r.h)) ? Number(r.y) + Number(r.h) / 2 : Number(k.y);
+            return {
+              at: Math.max(0, Number(k.at) || 0),
+              x: Math.max(0, Math.min(1, Number.isFinite(rawX) ? rawX : 0.5)),
+              y: Math.max(0, Math.min(1, Number.isFinite(rawY) ? rawY : 0.5)),
+              zoom: Math.max(1, Math.min(4, Number(k.zoom) || 1.04)),
+            };
+          })
+          .sort((a, b) => a.at - b.at);
+      }
+    }
+  }
   return {scene: comp, props: {}, visual: {...v, props: p}};
 }
 

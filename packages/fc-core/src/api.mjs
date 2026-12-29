@@ -55,6 +55,9 @@ export {
   useTopic,
   topicToBrief,
 } from './topics.mjs';
+export {INDUSTRIES_DIR, DEFAULT_INDUSTRY, industryPackFile, listIndustries, getIndustry, resolveIndustry, industryMatchScore, industryBonus, industryPromptBlock, topicComplianceHints} from './industry.mjs';
+export {HOT_SOURCES, parseZhihu, parseBaidu, parseToutiao, parseBilibili, fetchHotSource, collectHotItems, hotToHeat, guessStructure, filterByIndustry, hotToTopic, expandHotTopic, fetchTopics, hotTopicId} from './hotlist.mjs';
+export {topicToArticle, topicArticlePrompt, pickSearchKeyword} from './topicarticle.mjs';
 export {briefProject, briefFromTopic, parseBriefJson, briefHelp} from './brief.mjs';
 export {ARTICLE_DEFAULTS, extractJson, callArticleLLM, applyArticleDefaults, checkAccountBrief, checkArticleVerbatim, articleToBrief, articleToProject, writeBriefFile, readArticleFile, derivePublish, normalizePublish, checkPublish} from './article.mjs';
 export {createFromArticle, allocateProjectId} from './create.mjs';

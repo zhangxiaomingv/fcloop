@@ -6,7 +6,7 @@
     "paper",
     "violet",
     "gold",
-    "fcloop"
+    "blue"
   ],
   "transitions": [
     "push-left",
@@ -1233,24 +1233,6 @@
           "footer": {
             "type": "string"
           }
-        }
-      }
-    },
-    {
-      "name": "FCLoop",
-      "orientation": "vertical",
-      "component": "FCLoop",
-      "summary": "fcloop 三段式视觉系统：顶部品牌+动态标题 / 中部 4:3 内容舞台 / 紧贴其下大字幕 / 底部平台安全区；props.stage.type 决定舞台内容（points/article/demo/terminal/repo/chart/media/quote/features/flow/code）",
-      "propsSchema": {
-        "type": "object",
-        "additionalProperties": true,
-        "properties": {
-          "title": {"type": "string"},
-          "hl": {"type": ["string", "array"]},
-          "category": {"type": "string"},
-          "section": {"type": "string"},
-          "outro": {"type": "boolean"},
-          "stage": {"type": "object", "additionalProperties": true, "properties": {"type": {"type": "string"}}}
         }
       }
     }

@@ -9,6 +9,7 @@ import {AI_MEDIA_ALLOWED_ROLES, resolveQualityProfile} from '../../fc-spec/src/i
 import {fingerprint, registerFingerprint} from './diversity.mjs';
 import {coverDuration} from './render.mjs';
 import {hashInputs, sha256File, atomicWriteJson, isStageFresh, beginStage, completeStage, failStage} from './state.mjs';
+import {extractJson} from '../src/article.mjs';
 
 const RULES = [
   {level: 'block', cat: '绝对化用语', re: /最(好|佳|优|强|大|便宜|低价|先进|有效|安全|权威)|全网第一|销量第一|排名第一|第一品牌|NO\.?1|顶级|极品|国家级|世界级|唯一|绝对|永久|万能|包治|根治|100%|百分百/gi},
@@ -324,7 +325,199 @@ function parseEbur(text) {
   return {I: m1 ? +m1[1] : null, TP: m2 ? +m2[1] : null, LRA: m3 ? +m3[1] : null};
 }
 
-function videoCheck(file, spec, add, framesOut) {
+export function parseFreezeWindows(stderr, totalDur = null) {
+  const out = [];
+  let open = null;
+  for (const line of String(stderr || '').split(/\r?\n/)) {
+    const ms = /freeze_start:\s*([\d.]+)/.exec(line);
+    if (ms) {
+      open = {start: +ms[1], end: null, duration: null};
+      continue;
+    }
+    if (!open) continue;
+    const md = /freeze_duration:\s*([\d.]+)/.exec(line);
+    if (md) {
+      open.duration = +md[1];
+      continue;
+    }
+    const me = /freeze_end:\s*([\d.]+)/.exec(line);
+    if (me) {
+      open.end = +me[1];
+      if (open.duration === null) open.duration = +(open.end - open.start).toFixed(2);
+      out.push(open);
+      open = null;
+    }
+  }
+  if (open) {
+    if (open.duration !== null && open.end === null) open.end = +(open.start + open.duration).toFixed(2);
+    else if (open.duration === null && open.end === null && Number.isFinite(totalDur) && totalDur > open.start) {
+      open.end = +totalDur.toFixed(2);
+      open.duration = +(totalDur - open.start).toFixed(2);
+    }
+    out.push(open);
+  }
+  return out
+    .filter((w) => Number.isFinite(w.start))
+    .map((w) => ({
+      start: +w.start.toFixed(2),
+      end: w.end !== null ? +w.end.toFixed(2) : w.duration !== null ? +(w.start + w.duration).toFixed(2) : null,
+      duration: w.duration !== null ? +w.duration.toFixed(2) : w.end !== null ? +(w.end - w.start).toFixed(2) : null,
+    }));
+}
+
+function beatAtTime(data, t) {
+  for (const b of data?.beats || []) {
+    if (typeof b.start === 'number' && typeof b.end === 'number' && t >= b.start && t <= b.end) return b;
+  }
+  return null;
+}
+
+function decodePcm(file, af) {
+  const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', file, '-vn', '-af', af, '-ac', '1', '-ar', '16000', '-f', 'f32le', '-'], {maxBuffer: 512 * 1024 * 1024});
+  if (r.status !== 0 || !r.stdout || !r.stdout.length) return null;
+  const buf = r.stdout;
+  const n = Math.floor(buf.length / 4);
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) out[i] = buf.readFloatLE(i * 4);
+  return out;
+}
+
+function envelopeOf(pcm, hop = 160) {
+  const n = Math.floor(pcm.length / hop);
+  const env = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let s = 0;
+    for (let j = 0; j < hop; j++) {
+      const v = pcm[i * hop + j];
+      s += v * v;
+    }
+    env[i] = Math.sqrt(s / hop);
+  }
+  return env;
+}
+
+function prepSfxTemplate(env, maxLen = 150) {
+  let mx = 0;
+  for (const v of env) if (v > mx) mx = v;
+  if (mx <= 1e-6) return {seg: env.subarray(0, 0), lead: 0};
+  let a = 0;
+  while (a < env.length && env[a] < mx * 0.06) a++;
+  let b = env.length - 1;
+  while (b > a && env[b] < mx * 0.06) b--;
+  a = Math.max(0, a - 2);
+  const len = Math.min(maxLen, b - a + 1);
+  return {seg: env.subarray(a, a + len), lead: a};
+}
+
+function bestCorr(env, seg, center, radius = 25) {
+  const m = seg.length;
+  if (m < 3) return {corr: -1, lag: 0};
+  let tm = 0;
+  for (let i = 0; i < m; i++) tm += seg[i];
+  tm /= m;
+  let tn = 0;
+  for (let i = 0; i < m; i++) {
+    const x = seg[i] - tm;
+    tn += x * x;
+  }
+  if (tn < 1e-12) return {corr: -1, lag: 0};
+  let best = {corr: -2, lag: 0};
+  for (let lag = -radius; lag <= radius; lag++) {
+    const s0 = center + lag;
+    if (s0 < 0 || s0 + m > env.length) continue;
+    let sm = 0;
+    for (let i = 0; i < m; i++) sm += env[s0 + i];
+    sm /= m;
+    let cov = 0;
+    let sv = 0;
+    for (let i = 0; i < m; i++) {
+      const x = seg[i] - tm;
+      const y = env[s0 + i] - sm;
+      cov += x * y;
+      sv += y * y;
+    }
+    const c = cov / Math.sqrt(tn * sv + 1e-18);
+    if (c > best.corr) best = {corr: c, lag};
+  }
+  return best;
+}
+
+/** 音效 cue 校验：源文件存在 + 成片时间范围内 + 高频包络相关性（偏移 cover 时长） */
+function audioCueCheck(file, root, spec, data, add, dur, offset) {
+  const cues = Array.isArray(data?.sfx) ? data.sfx : [];
+  if (!cues.length) {
+    add('info', '音效 cue: 0 条（data.sfx 为空）');
+    return {total: 0, hit: 0, missed: [], missing: 0};
+  }
+  const CORR_MIN = 0.2;
+  const cache = new Map();
+  let videoEnv = null;
+  let hit = 0;
+  const missed = [];
+  let missing = 0;
+  let minCorr = 1;
+  for (const cue of cues) {
+    const src = String(cue?.src || '');
+    const at = Number(cue?.at);
+    if (!src) {
+      missing++;
+      add('warn', '音效 cue 缺少 src');
+      continue;
+    }
+    if (!Number.isFinite(at)) {
+      missing++;
+      add('warn', `音效 cue 时间非法: ${src}`);
+      continue;
+    }
+    const sf = path.join(root, 'public', src);
+    const rootPublic = path.resolve(root, 'public') + path.sep;
+    if (!path.resolve(sf).startsWith(rootPublic) || !exists(sf) || fs.statSync(sf).size < 500) {
+      missing++;
+      add('warn', `音效文件缺失: public/${src}（cue @${at}s）`);
+      continue;
+    }
+    const pos = offset + at;
+    if (pos < 0 || (dur && pos > dur + 0.05)) {
+      missing++;
+      add('warn', `音效 cue 超出成片时长: ${src} @${pos.toFixed(2)}s（成片 ${dur}s）`);
+      continue;
+    }
+    if (!videoEnv) {
+      const pcm = decodePcm(file, 'highpass=f=1000');
+      if (!pcm) {
+        add('warn', '音效 cue 校验跳过：成片音轨解码失败');
+        return {total: cues.length, hit, missed, missing, error: 'decode-failed'};
+      }
+      videoEnv = envelopeOf(pcm);
+    }
+    let tpl = cache.get(src);
+    if (tpl === undefined) {
+      const pcm = decodePcm(sf, 'highpass=f=1000');
+      tpl = pcm ? prepSfxTemplate(envelopeOf(pcm)) : null;
+      cache.set(src, tpl);
+    }
+    if (!tpl || !tpl.seg.length) {
+      missing++;
+      add('warn', `音效文件无法解码/静音: public/${src}`);
+      continue;
+    }
+    const center = Math.round(pos * 100) + tpl.lead;
+    const {corr, lag} = bestCorr(videoEnv, tpl.seg, center, 25);
+    if (corr < minCorr) minCorr = corr;
+    if (corr >= CORR_MIN) hit++;
+    else missed.push({src, at, pos: +pos.toFixed(2), corr: +corr.toFixed(2), lagMs: lag * 10});
+  }
+  for (const m of missed.slice(0, 6)) {
+    add('warn', `音效 cue 疑似未入片: ${m.src} @${m.pos}s（包络相似度 ${m.corr}，阈值 ${CORR_MIN}）`);
+  }
+  if (missed.length > 6) add('warn', `音效 cue 另有 ${missed.length - 6} 条疑似未入片（已省略）`);
+  add('info', `音效 cue: ${cues.length} 条 · 命中 ${hit} · 疑似未命中 ${missed.length} · 源缺失/越界 ${missing}${hit ? `（最低相似度 ${minCorr.toFixed(2)}）` : ''}`);
+  return {total: cues.length, hit, missed: missed.length, missing, corrMin: hit ? +minCorr.toFixed(2) : null};
+}
+
+function videoCheck(file, spec, add, framesOut, ctx = {}) {
+  const offset = ctx.offset ?? 0;
+  const data = ctx.data || null;
   const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration,size,bit_rate:stream=codec_type,codec_name,width,height,r_frame_rate', '-of', 'json', file], {encoding: 'utf8'});
   let info;
   try {
@@ -361,33 +554,196 @@ function videoCheck(file, spec, add, framesOut) {
   const sd = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-af', 'silencedetect=noise=-45dB:d=1.6', '-f', 'null', '-'], {encoding: 'utf8'});
   const sil = [...(sd.stderr || '').matchAll(/silence_start: ([\d.]+)[\s\S]*?silence_end: ([\d.]+)/g)].map((m) => [+m[1], +m[2]]);
   if (sil.length) add('block', `检测到长静音段: ${sil.map(([s, e]) => `${s.toFixed(1)}–${e.toFixed(1)}s`).join(', ')}`);
-  // 冻结帧（提醒）
+  // 冻结帧：≥2s 提醒，≥ maxFreezeSec（默认 4s）阻断
   const fd = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-vf', 'freezedetect=n=0.002:d=2.0', '-an', '-f', 'null', '-'], {encoding: 'utf8'});
-  const frz = [...(fd.stderr || '').matchAll(/freeze_start: ([\d.]+)/g)].map((m) => +m[1]);
-  if (frz.length) add('warn', `疑似静止画面 ≥2s 起点: ${frz.slice(0, 6).map((x) => x.toFixed(1) + 's').join(', ')}`);
-  // 抽帧拼图
+  const freezes = parseFreezeWindows(fd.stderr || '', dur);
+  const maxFreeze = Number(spec.qc?.maxFreezeSec ?? 4);
+  let maxFreezeDur = 0;
+  for (const w of freezes) {
+    const d = w.duration ?? 0;
+    if (d > maxFreezeDur) maxFreezeDur = d;
+    const beat = beatAtTime(data, offset + w.start);
+    const where = beat ? `（beat ${beat.id}）` : '';
+    if (d >= maxFreeze) add('block', `静止画面 ${d.toFixed(1)}s ≥ ${maxFreeze}s @${w.start.toFixed(1)}s${where}`);
+    else if (d >= 2) add('warn', `疑似静止画面 ${d.toFixed(1)}s @${w.start.toFixed(1)}s${where}`);
+  }
+  if (freezes.length) add('info', `静止帧检测: ${freezes.length} 段 ≥2s（最长 ${maxFreezeDur.toFixed(1)}s，阻断线 ${maxFreeze}s）`);
+  // 音效 cue
+  const sfx = audioCueCheck(file, ctx.root || process.cwd(), spec, data, add, dur, offset);
+  // 抽帧拼图（按 beat 中点采样，带画面统计）
+  let frameInfo = null;
   if (framesOut) {
     ensureDir(framesOut);
     for (const f of fs.readdirSync(framesOut)) if (/^frame_\d+\.jpg$/.test(f)) fs.unlinkSync(path.join(framesOut, f));
-    const n = 12;
-    const start = (coverDuration(spec)) + 0.4;
-    const span = Math.max(1, dur - start - 0.5);
-    const imgs = [];
-    for (let i = 0; i < n; i++) {
-      const t = start + (span * (i + 0.5)) / n;
-      const f = path.join(framesOut, `frame_${String(i + 1).padStart(2, '0')}.jpg`);
-      const r = spawnSync('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-ss', t.toFixed(2), '-i', file, '-frames:v', '1', '-q:v', '3', f], {encoding: 'utf8'});
-      if (r.status === 0 && exists(f)) imgs.push({path: f, label: `${i + 1}@${t.toFixed(1)}s`});
+    const beats = (data?.beats || []).filter((b) => typeof b.start === 'number' && typeof b.end === 'number' && b.end > b.start + 0.15);
+    const picks = [];
+    if (offset > 0.05) {
+      const ct = Math.min(0.45, offset * 0.55);
+      picks.push({t: ct, label: `cover@${ct.toFixed(1)}s`});
     }
+    const room = Math.max(0, 16 - picks.length);
+    let chosen = beats;
+    if (beats.length > room) chosen = Array.from({length: room}, (_, i) => beats[Math.floor(((i + 0.5) * beats.length) / room)]);
+    for (const b of chosen) {
+      const mid = (b.start + b.end) / 2;
+      const t = offset + mid;
+      if (t > 0.08 && t < dur - 0.1) picks.push({t, label: `${b.id}@${t.toFixed(1)}s`});
+    }
+    if (!picks.length) {
+      const n = 12;
+      const start = offset + 0.4;
+      const span = Math.max(1, dur - start - 0.5);
+      for (let i = 0; i < n; i++) {
+        const t = start + (span * (i + 0.5)) / n;
+        if (t > 0.08 && t < dur - 0.08) picks.push({t, label: `${i + 1}@${t.toFixed(1)}s`});
+      }
+    }
+    const imgs = [];
+    picks.forEach((pick, i) => {
+      const f = path.join(framesOut, `frame_${String(i + 1).padStart(2, '0')}.jpg`);
+      const r = spawnSync('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-ss', pick.t.toFixed(2), '-i', file, '-frames:v', '1', '-q:v', '3', f], {encoding: 'utf8'});
+      if (r.status === 0 && exists(f)) imgs.push({path: f, label: pick.label});
+    });
     if (imgs.length) {
       const sheet = path.join(framesOut, 'sheet.jpg');
-      const sr = spawnSync('python3', ['-I', path.join(KIT_PIPELINE, 'sheet.py')], {input: JSON.stringify({images: imgs, out: sheet, ...(spec.timing?.width > spec.timing?.height ? {cols: 4, cellW: 380, cellH: 214} : {cols: 6, cellW: 200, cellH: 356})}), encoding: 'utf8'});
-      if (sr.status === 0) add('info', `抽帧拼图: ${sheet}（${imgs.length} 帧）`);
-      else add('warn', `拼图生成失败: ${(sr.stderr || '').slice(-200)}`);
+      const vertical = (spec.timing?.height ?? 1920) > (spec.timing?.width ?? 1080);
+      const job = {images: imgs, out: sheet, stats: true, ...(vertical ? {cols: 4, cellW: 270, cellH: 480} : {cols: 4, cellW: 380, cellH: 214})};
+      const sr = spawnSync('python3', ['-I', path.join(KIT_PIPELINE, 'sheet.py')], {input: JSON.stringify(job), encoding: 'utf8', maxBuffer: 8 * 1024 * 1024});
+      if (sr.status === 0) {
+        let parsed = null;
+        try {
+          parsed = JSON.parse(String(sr.stdout || '').trim().split('\n').pop());
+        } catch {}
+        const stats = Array.isArray(parsed?.frames) ? parsed.frames : [];
+        const blank = stats.filter((s) => s && !s.error && ((s.std ?? 99) < 4 || ((s.std ?? 99) < 8 && (s.mean ?? 255) < 16)));
+        for (const s of blank.slice(0, 4)) add('warn', `抽帧疑似空白/纯色: ${s.label}（mean=${s.mean}, std=${s.std}）`);
+        if (blank.length > 4) add('warn', `另有 ${blank.length - 4} 帧疑似空白/纯色（已省略）`);
+        frameInfo = {
+          sheet,
+          frames: imgs.map((x) => ({label: x.label, file: path.basename(x.path)})),
+          stats: stats.map((s) => ({label: s.label, mean: s.mean, std: s.std, dark: s.dark})),
+          blank: blank.length,
+        };
+        add('info', `抽帧拼图: ${sheet}（${imgs.length} 帧${stats.length ? `，空白/纯色 ${blank.length} 帧` : ''}）`);
+      } else {
+        add('warn', `拼图生成失败: ${(sr.stderr || '').slice(-200)}`);
+      }
     }
   }
   add('info', `成片 ${path.basename(file)}: ${dur}s · ${(info.format.size / 1048576).toFixed(1)}MB · ${v?.width}x${v?.height}@${v?.r_frame_rate} · 响度 ${loud.I} LUFS / TP ${loud.TP}`);
-  return {dur, size: +info.format.size, loud, video: v, audio: a, silences: sil, freezes: frz};
+  return {dur, size: +info.format.size, loud, video: v, audio: a, silences: sil, freezes, sfx, frameInfo};
+}
+
+async function reviewContactSheet(root, spec, data, tech, add, flags) {
+  const fi = tech?.frameInfo;
+  if (!fi?.sheet || !exists(fi.sheet)) {
+    add('warn', '拼图审片跳过：没有可用抽帧拼图（需成片 + --frames/--review）');
+    return null;
+  }
+  const token = process.env.FC_REVIEW_API_KEY || process.env.FC_VISION_API_KEY || process.env.FC_ARTICLE_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_API_KEY || process.env.DEEPSEEK_API_KEY || '';
+  if (!token) {
+    add('warn', '拼图审片跳过：未配置多模态 LLM 凭据（FC_REVIEW_API_KEY / FC_VISION_API_KEY / ANTHROPIC_API_KEY 等）');
+    return null;
+  }
+  const base = String(process.env.FC_REVIEW_BASE_URL || process.env.FC_ARTICLE_BASE_URL || process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com').replace(/\/+$/, '');
+  const model = process.env.FC_VISION_MODEL || process.env.FC_REVIEW_MODEL || process.env.FC_ARTICLE_MODEL || process.env.ANTHROPIC_MODEL || 'claude-sonnet-5';
+  const img = fs.readFileSync(fi.sheet);
+  if (!img.length) {
+    add('warn', '拼图审片跳过：拼图为空');
+    return null;
+  }
+  const labels = (fi.frames || []).map((f, i) => `${i + 1}. ${f.label}`).join('\n');
+  const beatLines = (data?.beats || [])
+    .slice(0, 30)
+    .map((b) => `- ${b.id}: ${String(b.text || '').replace(/\s+/g, ' ').slice(0, 80)}（${Number(b.start).toFixed(1)}–${Number(b.end).toFixed(1)}s，${b.scene || b.visual?.component || ''}）`)
+    .join('\n');
+  const prompt = [
+    '你是短视频成片审片人。附图是成片按镜头抽帧拼成的 contact sheet（每格左上角标签 = 画面标识@成片时间）。',
+    '请检查画面质量：文字溢出/重叠/被裁切、字幕遮挡关键内容、空白或纯色屏、截图或图片变形/标注错位、布局拥挤、元素超出安全区、构图与口播明显不符、明显的配色/对比度问题。',
+    '注意：抽帧是静态截帧，可能截到动画/字幕逐字出现的中间态（字幕未显示完、元素刚入场属正常），拼图缩略图里的小字也不等于成片不可读；不要把这两类当成缺陷。只报告静态布局上稳定可见的问题，不要臆测音频；level=block 仅用于严重问题（空白屏/大面积重叠/关键内容被遮挡），其余用 warn；不确定就不要报。',
+    `抽帧标签（对应拼图从左到右、从上到下）：\n${labels}`,
+    beatLines ? `分镜表：\n${beatLines}` : '',
+    '严格输出一个 JSON 对象：{"score":0-100,"summary":"一句话评价","issues":[{"level":"block|warn","frame":"对应标签","scene":"beat id","msg":"问题与修改建议"}]}。没有问题时 issues 为空数组。',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+  const body = {
+    model,
+    max_tokens: 1600,
+    system: '你是严谨的短视频成片审片人。只输出一个 JSON 对象，不要 markdown 代码块或额外解释。',
+    messages: [
+      {
+        role: 'user',
+        content: [
+          {type: 'image', source: {type: 'base64', media_type: 'image/jpeg', data: img.toString('base64')}},
+          {type: 'text', text: prompt},
+        ],
+      },
+    ],
+    ...(String(process.env.FC_ARTICLE_THINKING || '') === '1' ? {} : {thinking: {type: 'disabled'}}),
+  };
+  const t0 = Date.now();
+  let res;
+  try {
+    res = await fetch(`${base}/v1/messages`, {
+      method: 'POST',
+      headers: {'content-type': 'application/json', 'x-api-key': token, 'anthropic-version': '2023-06-01'},
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(180000),
+    });
+  } catch (e) {
+    throw new Error(`请求 VLM 失败（${base}）: ${e.message}`);
+  }
+  const raw = await res.text();
+  if (!res.ok) throw new Error(`VLM HTTP ${res.status}: ${raw.slice(0, 240)}`);
+  let payload;
+  try {
+    payload = JSON.parse(raw);
+  } catch {
+    throw new Error('VLM 响应不是 JSON');
+  }
+  const text = (Array.isArray(payload.content) ? payload.content : [])
+    .filter((b) => b && b.type === 'text' && typeof b.text === 'string')
+    .map((b) => b.text)
+    .join('\n')
+    .trim();
+  if (!text) throw new Error('VLM 无文本返回');
+  let parsed;
+  try {
+    parsed = extractJson(text);
+  } catch (e) {
+    throw new Error(`审片输出解析失败: ${e.message}（${text.slice(0, 120)}）`);
+  }
+  const issues = (Array.isArray(parsed.issues) ? parsed.issues : [])
+    .filter((x) => x && typeof x === 'object' && x.msg)
+    .slice(0, 20)
+    .map((x) => ({
+      level: x.level === 'block' ? 'block' : 'warn',
+      frame: String(x.frame ?? '').slice(0, 80),
+      scene: String(x.scene ?? '').slice(0, 60),
+      msg: String(x.msg).slice(0, 300),
+    }));
+  const scoreNum = Number(parsed.score);
+  const result = {
+    ok: true,
+    model,
+    sheet: path.relative(root, fi.sheet) || fi.sheet,
+    score: Number.isFinite(scoreNum) ? Math.max(0, Math.min(100, scoreNum)) : null,
+    summary: String(parsed.summary ?? '').slice(0, 500),
+    issues,
+    usage: payload.usage || null,
+    sec: +((Date.now() - t0) / 1000).toFixed(1),
+    at: new Date().toISOString(),
+  };
+  atomicWriteJson(path.join(root, 'out', 'qc', 'review.json'), result);
+  const strictIssues = flags.reviewStrict || spec.qc?.reviewStrict;
+  for (const it of issues) {
+    const lvl = it.level === 'block' && strictIssues ? 'block' : 'warn';
+    add(lvl, `拼图审片[${it.level}]${it.frame ? ` ${it.frame}` : ''}${it.scene ? `（${it.scene}）` : ''}: ${it.msg}`);
+  }
+  if (!issues.length) add('info', `拼图审片: 未发现问题（score ${result.score ?? '-'} · ${model} · ${result.sec}s）`);
+  else add('info', `拼图审片: ${issues.length} 条（score ${result.score ?? '-'} · ${model} · ${result.sec}s）→ out/qc/review.json`);
+  return result;
 }
 
 export function runQc(root, spec, flags = {}) {
@@ -397,11 +753,15 @@ export function runQc(root, spec, flags = {}) {
   const reportFile = path.join(root, 'out', 'qc-report.json');
   const publishFile = path.join(root, 'scripts', 'publish.json');
   const publish = readJson(publishFile, null);
+  const wantFrames = !!(flags.frames || flags.review);
+  const wantReview = !!flags.review;
   const stageFp = hashInputs({
     spec,
     publish: publish || null,
     file: target ? sha256File(target) : null,
-    frames: !!flags.frames,
+    frames: wantFrames,
+    review: wantReview,
+    reviewStrict: !!flags.reviewStrict,
     strict: !!flags.strict,
     allowSimilar: !!flags.allowSimilar,
   });
@@ -419,25 +779,35 @@ export function runQc(root, spec, flags = {}) {
     const tag = level === 'block' ? '✗' : level === 'warn' ? '!' : '•';
     console.log(`  ${tag} ${msg}`);
   };
+  if (wantReview && !target) add('warn', '拼图审片需要成片文件（out/*-final.mp4 或 *-raw.mp4）');
+  const report = {ok: true, file: null, items: items.slice()};
+  let fp = null;
+  let data = null;
   try {
     // 只保留两类门禁：① 合规文案（spec + 发布文案）；② 成片技检（见下方 videoCheck）
     compliance(spec, add, publish ? publishStrings(publish) : []);
     if (!publish) add('warn', '缺少 scripts/publish.json：发布标题/简介/话题/置顶评论未做合规扫描');
-    const data = readJson(path.join(root, 'src', 'data.generated.json'), null);
-    const fp = fingerprint(spec);
-
-    let report = {ok: true, file: null, items: items.slice()};
+    data = readJson(path.join(root, 'src', 'data.generated.json'), null);
+    fp = fingerprint(spec);
     if (target) {
       log(`成片技检: ${target}`);
       report.file = target;
-      report.tech = videoCheck(target, spec, add, flags.frames ? path.join(root, 'out', 'qc') : null);
-      if (data && target.endsWith('-final.mp4')) {
-        const want = data.totalSec + (coverDuration(spec) > 0 ? coverDuration(spec) : 0);
+      const isFinal = /-final\.mp4$/.test(target);
+      const coverDur = isFinal ? coverDuration(spec) || 0 : 0;
+      report.tech = videoCheck(target, spec, add, wantFrames ? path.join(root, 'out', 'qc') : null, {root, data, offset: coverDur});
+      if (data && isFinal) {
+        const want = data.totalSec + (coverDur > 0 ? coverDur : 0);
         if (report.tech?.dur && Math.abs(report.tech.dur - want) > 0.35) add('block', `成片时长 ${report.tech.dur}s 与预期 ${want.toFixed(2)}s 不符`);
       }
     } else {
       add('warn', '未找到成片（out/*-final.mp4 或 *-raw.mp4），跳过技检；先跑 fc render/post');
     }
+  } catch (e) {
+    failStage(root, 'qc', e);
+    throw e;
+  }
+
+  const finish = () => {
     const blocks = items.filter((i) => i.level === 'block');
     const warns = items.filter((i) => i.level === 'warn');
     // 指纹仍登记进全局台账（不比对、不阻断），保留历史供以后恢复同质化检查
@@ -459,8 +829,22 @@ export function runQc(root, spec, flags = {}) {
     console.log(`\nQC ${verdict}: 阻断 ${blocks.length} · 提醒 ${warns.length} → out/qc-report.json`);
     if (!report.ok) process.exitCode = 1;
     return report;
-  } catch (e) {
-    failStage(root, 'qc', e);
-    throw e;
-  }
+  };
+
+  if (!wantReview) return finish();
+  return (async () => {
+    try {
+      const rv = await reviewContactSheet(root, spec, data, report.tech, add, flags);
+      if (rv) report.review = {ok: true, score: rv.score, summary: rv.summary, issues: rv.issues, model: rv.model, file: 'out/qc/review.json'};
+    } catch (e) {
+      const msg = String(e?.message || e).slice(0, 300);
+      add('warn', `拼图审片失败（不阻断）: ${msg}`);
+      try {
+        ensureDir(path.join(root, 'out', 'qc'));
+        atomicWriteJson(path.join(root, 'out', 'qc', 'review.json'), {ok: false, error: msg, at: new Date().toISOString()});
+      } catch {}
+      report.review = {ok: false, error: msg, file: 'out/qc/review.json'};
+    }
+    return finish();
+  })();
 }

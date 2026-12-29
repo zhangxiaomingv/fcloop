@@ -27,9 +27,9 @@ function tmpProject(specRaw, cfg = {}) {
 test('元数据与场景表一致', () => {
   assert.equal(SPEC_VERSION, 2);
   assert.equal(ARTIFACT_VERSION, 1);
-  assert.equal(SCENE_NAMES.length, 27);
+  assert.equal(SCENE_NAMES.length, 26);
   assert.equal(VERTICAL_SCENES.length + HORIZONTAL_SCENES.length, SCENE_NAMES.length);
-  assert.deepEqual(THEME_NAMES, ['dark', 'paper', 'violet', 'gold', 'fcloop']);
+  assert.deepEqual(THEME_NAMES, ['dark', 'paper', 'violet', 'gold', 'blue']);
   assert.ok(TRANSITION_NAMES.includes('fade'));
   assert.ok(Array.isArray(DEFAULT_TRANSITIONS) && DEFAULT_TRANSITIONS.includes('fade'));
   for (const n of SCENE_NAMES) assert.ok(SCENE_BY_NAME[n], `缺场景 ${n}`);
@@ -229,8 +229,8 @@ test('defaultSpec 可合并且 beats 追加不丢默认', () => {
   assert.ok(beatsFromVoSpec([{beat: 'b1', text: '你好', voice: 'v'}])[0].voice === 'v');
 });
 
-test('bgm: fcloop 主题按 slug/title 稳定挑曲库；mood 简写与显式 file 优先', () => {
-  const base = {specVersion: 2, meta: {theme: 'fcloop', slug: 's1', title: '标题'}, beats: []};
+test('bgm: blue 主题按 slug/title 稳定挑曲库；mood 简写与显式 file 优先', () => {
+  const base = {specVersion: 2, meta: {theme: 'blue', slug: 's1', title: '标题'}, beats: []};
   const a = materializeSpec(base).audio.bgm.file;
   const b = materializeSpec(base).audio.bgm.file;
   assert.equal(a, b);

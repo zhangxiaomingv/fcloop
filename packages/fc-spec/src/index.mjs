@@ -203,7 +203,7 @@ function resolveBgm(spec, raw, ver) {
   }
   if (ver === V3_VERSION) return;
   if (raw.audio?.bgm?.file !== undefined) return;
-  if (spec.meta?.theme !== 'fcloop') return;
+  if (spec.meta?.theme !== 'blue') return;
   A.bgm.file = fcloopBgmTrack(`${spec.meta.slug || ''}|${spec.meta.title || ''}`);
 }
 

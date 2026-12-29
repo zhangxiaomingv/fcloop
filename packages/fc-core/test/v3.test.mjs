@@ -31,7 +31,7 @@ import {articleToV3, writeV3Project} from '../src/api.mjs';
 import {expandV3Assets, v3AssetDecls, isVideoAsset, videoExt} from '../pipeline/assets.mjs';
 import {buildScriptMd, publishFromSpec} from '../pipeline/bundle.mjs';
 import {resolveVisualProps} from '../pipeline/timeline.mjs';
-import {runQc} from '../pipeline/qc.mjs';
+import {runQc, parseFreezeWindows} from '../pipeline/qc.mjs';
 
 const ARTICLE = 'AI 出片正在改变内容生产。过去做一条视频要三天，现在用 AI 引擎十分钟就能完成。第一步，把文章拆成口播稿。第二步，给口播配画面和字幕。第三步，一键渲染成片。';
 
@@ -402,6 +402,20 @@ test('runQc v3：精简门禁只保留合规文案 + 成片技检；素材/同�
   } finally {
     fs.rmSync(base, {recursive: true, force: true});
   }
+});
+
+test('parseFreezeWindows：解析 start/duration/end 与片尾未闭合冻结段', () => {
+  const stderr = [
+    '[freezedetect @ 0x1] lavfi.freezedetect.freeze_start: 14.67',
+    '[freezedetect @ 0x1] lavfi.freezedetect.freeze_duration: 3.8',
+    '[freezedetect @ 0x1] lavfi.freezedetect.freeze_end: 18.47',
+    '[freezedetect @ 0x1] lavfi.freezedetect.freeze_start: 108.4',
+  ].join('\n');
+  const ws = parseFreezeWindows(stderr, 111.07);
+  assert.equal(ws.length, 2);
+  assert.deepEqual(ws[0], {start: 14.67, end: 18.47, duration: 3.8});
+  assert.equal(ws[1].start, 108.4);
+  assert.equal(ws[1].duration, 2.67);
 });
 
 /* ---------------- 交付打包 v3 ---------------- */

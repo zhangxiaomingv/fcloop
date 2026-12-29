@@ -27,12 +27,13 @@ export const LAYOUT_PRESETS: Record<string, any> = {
   lower: {x: 0, y: 0.4, w: 1, h: 0.6, align: 'center', anchor: 'center'},
   media: {x: 0.02, y: 0.05, w: 0.96, h: 0.9, align: 'center', anchor: 'center'},
 };
-// 竖屏手机端安全区（与 fcloop/theme.config.ts 一致）：顶部 0–358 平台头图区，内容区 230–1196，
+// 竖屏手机端安全区（沿用 v2 手机界面规范）：顶部 0–358 平台头图区，内容区 230–1196，
 // 字幕带 1196–1432，底部 1432–1920（488px）留给抖音/视频号底部 UI；右侧互动按钮列留 132px。
-// 竖屏中间内容区为 16:9 横屏比例面板 panel：左右各留 54（972 宽）× 546.75（=972×9/16），直角无圆角，
-// 在 y 230–1196 内垂直居中（y 440–986.75），纯白空屏 #FFFFFF，按语义在其上渲染信息（浅底墨字 token）；
-// main 是面板内留边后的可绘制内容区（左右 40、上下 20）。横屏保持原版式（无 panel）。
-export const CONTENT_PANEL_BG = '#FFFFFF';
+// 竖屏中间内容区为 16:9 横屏比例面板 panel：左右各留 54（972 宽）× 546.75（=972×9/16），
+// 在 y 230–1196 内垂直居中（y 440–986.75），蓝色科技风玻璃卡片（深蓝半透明 + 青边 + 圆角 28），
+// 按语义在其上渲染信息（亮字深底 token）；main 是面板内留边后的可绘制内容区（左右 40、上下 20）。
+// 横屏保持原版式（无 panel）。
+export const CONTENT_PANEL_BG = 'linear-gradient(160deg, rgba(20,56,150,.58) 0%, rgba(8,28,88,.66) 100%)';
 export const LAYOUT_AREAS: Record<string, any> = {
   vertical: {
     canvas: {w: 1080, h: 1920},
@@ -179,7 +180,7 @@ const BeatView: React.FC<{b: any; D: any; orient: 'vertical' | 'horizontal'; are
   }
 
   // ---- v3 组件 ----
-  // 竖屏面板为白色空屏 → 组件用浅底墨字 token；横屏沿用墨绿深底
+  // 竖屏玻璃卡片 → 组件用亮字深底 token；横屏直接用蓝色背景
   setRenderScope(orient === 'vertical' ? 'content' : 'chrome');
   const compId = v.component;
   const Comp = V3_COMPONENTS[compId] || (extraComponents && extraComponents[compId]) || V3Fallback;
@@ -204,7 +205,7 @@ const BeatView: React.FC<{b: any; D: any; orient: 'vertical' | 'horizontal'; are
         ...ms,
       }}
     >
-      <div style={{width: '100%', maxHeight: innerH}}>
+      <div style={{width: '100%', maxHeight: innerH, ...(String(compId || '').startsWith('gen.') ? {height: innerH} : {})}}>
         <Comp p={props} t={t} dur={dur} box={{w: innerW, h: innerH}} beat={b} data={D} />
       </div>
     </div>
@@ -216,7 +217,7 @@ export const Compositor: React.FC<{data?: any; extraComponents?: Record<string, 
   const frame = useCurrentFrame();
   const {fps, durationInFrames} = useVideoConfig();
   const D = data;
-  applyDocTheme('fcloop');
+  applyDocTheme('blue');
   setRenderScope('chrome');
   if (!D) return <AbsoluteFill style={{background: C.bg}} />;
   const meta = D.meta || {};
@@ -288,7 +289,7 @@ export const Compositor: React.FC<{data?: any; extraComponents?: Record<string, 
     <AbsoluteFill style={{background: C.bg, fontFamily: FONT, ...cssVars}}>
       <Bg />
 
-      {/* 竖屏中间内容区：16:9 白色空屏（直角无圆角），语义组件渲染在其上 */}
+      {/* 竖屏中间内容区：16:9 玻璃卡片，语义组件渲染在其上 */}
       {panel && (
         <div
           style={{
@@ -298,6 +299,10 @@ export const Compositor: React.FC<{data?: any; extraComponents?: Record<string, 
             width: panel.w,
             height: panel.h,
             background: CONTENT_PANEL_BG,
+            border: '2px solid rgba(120,200,255,.38)',
+            borderRadius: 28,
+            boxShadow: '0 24px 60px rgba(0,8,40,.45), inset 0 1px 0 rgba(255,255,255,.18)',
+            boxSizing: 'border-box',
           }}
         />
       )}

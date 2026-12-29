@@ -47,6 +47,16 @@ export function verbatimNorm(s) {
     .replace(/[，,。.！!？?；;：:、（）()「」『』“”"'‘’《》【】—\-…·~～]/g, '');
 }
 
+/** 搜索词是否出现（原样或忽略空格/全角空格/大小写） */
+export function containsKeyword(text, kw) {
+  const k = String(kw || '').trim();
+  if (!k) return true;
+  const t = String(text || '');
+  if (t.includes(k)) return true;
+  const norm = (s) => s.replace(/[\s　]+/g, '').toLowerCase();
+  return norm(t).includes(norm(k));
+}
+
 /** 在原文中按（去空白/标点的）归一化文本定位，返回原文里的 {start, end, quote} */
 export function locateInArticle(article, text) {
   const raw = String(article || '');
@@ -140,15 +150,17 @@ export function layoutCatalog() {
 }
 
 /* ============================ 第 1 步：analyst（内容分析） ============================ */
-export function analystPrompt({article, orientation = 'vertical', source = '', title = ''} = {}) {
+export function analystPrompt({article, orientation = 'vertical', source = '', title = '', industry = ''} = {}) {
   const text = String(article || '').trim();
   if (!text) throw new Error('analystPrompt: 文章内容为空');
-  return renderPromptTemplate('analyst.md', {
+  const base = renderPromptTemplate('analyst.md', {
     STRUCTURES: STRUCTURE_NAMES.join(' | '),
     TITLE_LINE: title ? `- 作品标题指定为：${title}（必须原样写进 title，title 也必须包含 searchKeyword）` : '',
     SOURCE_LINE: source ? `- 文章出处：${source}` : '',
     ARTICLE: text,
   });
+  const ind = String(industry || '').trim();
+  return ind ? `${base}\n\n# 行业口径（选题/钩子/结构/搜索词优先参照；合规提示仅作提示，不阻断）\n${ind}\n` : base;
 }
 
 /** 规范化 analyst 输出 + 基础校验（返回 {analysis, errs}） */
@@ -358,7 +370,7 @@ export function buildV3Spec(rawPlan, analysis, opts = {}) {
   if (plan.theme && !REGISTRY_THEMES.includes(plan.theme)) errs.push(`theme 未知 "${plan.theme}"，可选: ${REGISTRY_THEMES.join(', ')}`);
 
   // 标题缺搜索词时确定性补成「关键词｜标题」（与 v2 briefToSpec 一致），deliverName 保留原标题
-  const searchTitle = !kw || !profile.keyword.inTitle || finalTitle.includes(kw) ? finalTitle : `${kw}｜${finalTitle}`;
+  const searchTitle = !kw || !profile.keyword.inTitle || containsKeyword(finalTitle, kw) ? finalTitle : `${kw}｜${finalTitle}`;
 
   // ---- 组装 beats ----
   const beats = plan.beats.map((b) => {
@@ -472,7 +484,7 @@ export function buildV3Spec(rawPlan, analysis, opts = {}) {
   if (kw) {
     const first = beats[0] || {};
     const firstTxt = `${first.text || ''} ${propTextOf(first.visual?.props)}`;
-    if (profile.keyword.inFirstBeat && !firstTxt.includes(kw)) errs.push(`第一个 beat 的 text 或 visual.props 必须原样连续出现 searchKeyword「${kw}」`);
+    if (profile.keyword.inFirstBeat && !containsKeyword(firstTxt, kw)) errs.push(`第一个 beat 的 text 或 visual.props 必须原样连续出现 searchKeyword「${kw}」`);
     if (profile.keyword.inEmphasis && !emphasis.some((w) => String(w).includes(kw) || kw.includes(String(w)))) errs.push(`captions.emphasis 必须包含 searchKeyword「${kw}」`);
   }
   // 4) 多样性提醒（非阻断，记为 errs 让导演修一次）

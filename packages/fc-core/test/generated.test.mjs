@@ -72,7 +72,7 @@ test('scanGeneratedSource：合法源码通过；危险 API / 非白名单导入
     [GOOD.replace('const frame = useCurrentFrame();', 'const frame = new Date().getSeconds();'), /new Date/],
     [GOOD.replace('export default Hand;', ''), /缺少 export default/],
     [GOOD.replace(/export const propsSchema = \{[\s\S]*?\};\n/, ''), /缺少 propsSchema/],
-    [GOOD.replace(/"type": "object",\n  "required"/, "'type': 'object',\n  'required'"), /不是合法 JSON/],
+    [GOOD.replace(/"label": "默认标题"/, 'label: getLabel()'), /不支持的标识符 getLabel/],
   ];
   for (const [src, re] of cases) {
     const r = scanGeneratedSource(src);
@@ -80,6 +80,19 @@ test('scanGeneratedSource：合法源码通过；危险 API / 非白名单导入
     assert.ok(r.errors.some((e) => re.test(e)), r.errors.join('\n'));
   }
   assert.equal(scanGeneratedSource('').ok, false);
+
+  // LLM 常写 JS 对象字面量（单引号 / 未加引号的键 / 尾逗号）：宽容解析为 schema 与 defaults
+  const jsLit = GOOD
+    .replace(
+      /export const propsSchema = \{[\s\S]*?\};\n/,
+      "export const propsSchema = {type: 'object', required: ['label'], properties: {label: {type: 'string', minLength: 1}}, additionalProperties: false,};\n",
+    )
+    .replace('export const defaults = {"label": "默认标题"};', "export const defaults = {label: '默认标题',};");
+  const r2 = scanGeneratedSource(jsLit);
+  assert.equal(r2.ok, true, r2.errors.join('\n'));
+  assert.equal(r2.propsSchema.type, 'object');
+  assert.deepEqual(r2.propsSchema.required, ['label']);
+  assert.deepEqual(r2.defaults, {label: '默认标题'});
 });
 
 test('renderRegistrySource：只登记 active，import 路径相对 src/generated', () => {

@@ -69,18 +69,104 @@ function extractObjectLiteral(src, startIdx) {
   return null;
 }
 
+/**
+ * 把「JS 对象字面量」转成 JSON 文本（支持单引号字符串、未加引号的键、尾逗号）；
+ * 只允许字面量，任何标识符（除 true/false/null）和模板字符串一律拒绝，不执行代码。
+ */
+export function jsLiteralToJson(src) {
+  let out = '';
+  let i = 0;
+  const n = src.length;
+  while (i < n) {
+    const ch = src[i];
+    if (ch === '"') {
+      let j = i + 1;
+      while (j < n) {
+        if (src[j] === '\\') { j += 2; continue; }
+        if (src[j] === '"') { j++; break; }
+        j++;
+      }
+      if (j > n || src[j - 1] !== '"') throw new Error('字符串未闭合');
+      out += src.slice(i, j);
+      i = j;
+      continue;
+    }
+    if (ch === "'") {
+      let j = i + 1;
+      let s = '';
+      let closed = false;
+      while (j < n) {
+        const c = src[j];
+        if (c === '\\') {
+          const nx = src[j + 1];
+          if (nx === "'") { s += "'"; j += 2; continue; }
+          if (nx === '"') { s += '"'; j += 2; continue; }
+          if (nx === 'n') { s += '\\n'; j += 2; continue; }
+          if (nx === 't') { s += '\\t'; j += 2; continue; }
+          if (nx === 'r') { s += '\\r'; j += 2; continue; }
+          if (nx === 'u') { s += src.slice(j, j + 6); j += 6; continue; }
+          if (nx === '\\') { s += '\\\\'; j += 2; continue; }
+          s += '\\' + nx; j += 2; continue;
+        }
+        if (c === "'") { j++; closed = true; break; }
+        if (c === '"') { s += '\\"'; j++; continue; }
+        if (c === '\n') throw new Error('字符串未闭合');
+        s += c;
+        j++;
+      }
+      if (!closed) throw new Error('字符串未闭合');
+      out += '"' + s + '"';
+      i = j;
+      continue;
+    }
+    if (ch === '`') throw new Error('不支持模板字符串');
+    if (/[A-Za-z_$]/.test(ch)) {
+      let j = i + 1;
+      while (j < n && /[\w$]/.test(src[j])) j++;
+      const word = src.slice(i, j);
+      let k = j;
+      while (k < n && /\s/.test(src[k])) k++;
+      if (src[k] === ':') {
+        out += JSON.stringify(word);
+      } else if (word === 'true' || word === 'false' || word === 'null') {
+        out += word;
+      } else {
+        throw new Error(`不支持的标识符 ${word}`);
+      }
+      i = j;
+      continue;
+    }
+    if (ch === ',') {
+      let k = i + 1;
+      while (k < n && /\s/.test(src[k])) k++;
+      if (src[k] === '}' || src[k] === ']') { i++; continue; }
+      out += ',';
+      i++;
+      continue;
+    }
+    out += ch;
+    i++;
+  }
+  return JSON.parse(out);
+}
+
 function parseExportedJson(src, name) {
   const m = new RegExp(`export\\s+const\\s+${name}\\s*(?::[^=]+)?=\\s*`).exec(src);
   if (!m) return {present: false};
   const lit = extractObjectLiteral(src, m.index + m[0].length);
   if (!lit) return {present: true, error: `${name} 不是对象字面量`};
+  let value;
   try {
-    const value = JSON.parse(lit.text);
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return {present: true, error: `${name} 必须是 JSON 对象`};
-    return {present: true, value};
-  } catch (e) {
-    return {present: true, error: `${name} 不是合法 JSON：${e.message}`};
+    value = JSON.parse(lit.text);
+  } catch {
+    try {
+      value = jsLiteralToJson(lit.text);
+    } catch (e) {
+      return {present: true, error: `${name} 不是合法 JSON：${e.message}`};
+    }
   }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {present: true, error: `${name} 必须是 JSON 对象`};
+  return {present: true, value};
 }
 
 /**

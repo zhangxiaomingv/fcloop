@@ -16,10 +16,11 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
+import {BlueBackground} from './blue-ui';
 
 /* ============================ 设计 token ============================
    dark = 旧 DocReel v2 文档流默认（模块初始值，不调用 applyDocTheme 时保持）；
-   warm = fcloop 墨绿青基准（#20332F 墨绿底 + #EEF5F2 浅色字 + #139C82 / #35C7A9 品牌青），
+   blue = 蓝色科技风基准（深蓝渐变底 + 玻璃卡片 + 白字 + 黄高亮 #FFE23A + 青 #37D5FF），
    Compositor(v3/v4) 在入口 applyDocTheme() 切换。 */
 const C_BASE: Record<string, string> = {
   bg: '#07090D',
@@ -38,7 +39,7 @@ const C_BASE: Record<string, string> = {
   red: '#FF3B30',
   yellow: '#FFE600',
   onAccent: '#04121A',
-  // 语义 token（dark 默认 → applyDocTheme 后切 warm）
+  // 语义 token（dark 默认 → applyDocTheme 后切 blue）
   accentSoft: 'rgba(0,195,255,.13)',
   accentBorder: 'rgba(0,195,255,.45)',
   accentText: '#8BE6FF',
@@ -79,103 +80,105 @@ const C_BASE: Record<string, string> = {
   gradC: '#FEA5FE',
 };
 
-/* fcloop 墨绿青基准（墨绿底 #20332F + 浅字 #EEF5F2 + 品牌青 #139C82 / #35C7A9） */
-export const WARM_TOKENS: Record<string, string> = {
-  bg: '#20332F',
-  paper: '#273E39',
-  panel: '#273E39',
-  panel2: '#243A35',
-  ink: '#EEF5F2',
-  inkSoft: '#C3D3CE',
-  muted: '#8FA6A0',
-  dim: 'rgba(238,245,242,.44)',
-  line: 'rgba(238,245,242,.12)',
-  cyan: '#35C7A9',
-  blue: '#9BB5AF',
-  pink: '#E08A7A',
-  green: '#3DDC84',
-  red: '#FF6B5E',
-  yellow: '#35C7A9',
-  onAccent: '#081C17',
-  accentSoft: 'rgba(19,156,130,.22)',
-  accentBorder: 'rgba(19,156,130,.55)',
-  accentText: '#35C7A9',
-  accentLine: 'rgba(19,156,130,.20)',
-  accentPill: 'rgba(19,156,130,.20)',
-  accentRgb: '19,156,130',
-  hl: '#35C7A9',
-  hlDim: 'rgba(53,199,169,.55)',
-  captionText: '#EEF5F2',
-  captionDim: 'rgba(238,245,242,.36)',
-  captionShadow: 'none',
-  badgeBg: '#273E39',
-  footerInk: 'rgba(238,245,242,.55)',
-  progressTrack: 'rgba(238,245,242,.14)',
-  bgGlowA: 'rgba(19,156,130,.18)',
-  bgGlowB: 'rgba(19,156,130,.12)',
-  bgGrid: 'rgba(238,245,242,.035)',
-  fadeRgb: '32,51,47',
-  fadeSolid: '#20332F',
-  codeBg: '#14231F',
-  codeText: 'rgba(238,245,242,.90)',
-  codeHlBg: 'rgba(19,156,130,.20)',
-  terminalBg: '#101D1A',
-  terminalText: 'rgba(238,245,242,.88)',
-  mediaBg: '#273E39',
-  barBg: 'rgba(238,245,242,.06)',
-  annotationShade: 'rgba(8,18,16,.55)',
-  annotationLabelInk: '#081C17',
-  chartBarBg: 'linear-gradient(90deg,#2C4540,#3A5A53)',
-  statDeltaBg: 'rgba(61,220,132,.14)',
-  statDeltaBorder: 'rgba(61,220,132,.45)',
-  fallbackBorder: 'rgba(238,245,242,.25)',
-  fallbackText: '#C3D3CE',
-  shadowCard: '0 10px 26px rgba(0,0,0,.28)',
-  shadowMedia: '0 16px 38px rgba(0,0,0,.32)',
-  gradA: '#2EC4A6',
-  gradB: '#139C82',
-  gradC: '#0F7A67',
+/* 蓝色科技风基准（深蓝渐变底 #041549 + 玻璃卡片 + 白字 + 黄高亮 #FFE23A + 青 #37D5FF） */
+export const BLUE_TOKENS: Record<string, string> = {
+  bg: '#041549',
+  paper: 'rgba(255,255,255,.08)',
+  panel: 'rgba(255,255,255,.10)',
+  panel2: 'rgba(255,255,255,.16)',
+  ink: '#FFFFFF',
+  inkSoft: '#D6E4FF',
+  muted: 'rgba(214,228,255,.72)',
+  dim: 'rgba(214,228,255,.45)',
+  line: 'rgba(255,255,255,.22)',
+  cyan: '#37D5FF',
+  blue: '#7DB7FF',
+  pink: '#C9A7FF',
+  green: '#10B981',
+  red: '#FF3B4E',
+  yellow: '#FFE23A',
+  onAccent: '#06143F',
+  accentSoft: 'rgba(55,213,255,.16)',
+  accentBorder: 'rgba(55,213,255,.55)',
+  accentText: '#8BE6FF',
+  accentLine: 'rgba(55,213,255,.22)',
+  accentPill: 'rgba(55,213,255,.14)',
+  accentRgb: '55,213,255',
+  hl: '#FFE23A',
+  hlDim: 'rgba(255,226,58,.55)',
+  captionText: '#FFFFFF',
+  captionDim: 'rgba(255,255,255,.45)',
+  captionShadow: '0 6px 20px rgba(0,0,0,.55)',
+  captionStroke: '10px #06143F',
+  badgeBg: 'rgba(255,255,255,.12)',
+  footerInk: 'rgba(214,228,255,.75)',
+  progressTrack: 'rgba(255,255,255,.16)',
+  bgGlowA: 'rgba(70,150,255,.62)',
+  bgGlowB: 'rgba(60,150,255,.30)',
+  bgGrid: 'rgba(255,255,255,0)',
+  fadeRgb: '2,11,43',
+  fadeSolid: '#020B2B',
+  codeBg: '#061440',
+  codeText: 'rgba(230,240,255,.92)',
+  codeHlBg: 'rgba(55,213,255,.20)',
+  terminalBg: '#04102F',
+  terminalText: 'rgba(230,240,255,.90)',
+  mediaBg: 'rgba(255,255,255,.08)',
+  barBg: 'rgba(255,255,255,.10)',
+  annotationShade: 'rgba(2,11,43,.62)',
+  annotationLabelInk: '#06143F',
+  chartBarBg: 'linear-gradient(90deg,#1E4FB8,#37D5FF)',
+  statDeltaBg: 'rgba(16,185,129,.16)',
+  statDeltaBorder: 'rgba(16,185,129,.5)',
+  fallbackBorder: 'rgba(255,255,255,.28)',
+  fallbackText: '#D6E4FF',
+  shadowCard: '0 16px 40px rgba(0,8,40,.45)',
+  shadowMedia: '0 24px 60px rgba(0,8,40,.55)',
+  gradA: '#37D5FF',
+  gradB: '#3D6EFF',
+  gradC: '#6C3DF4',
 };
+/** 旧名保留（fcloop 墨绿主题已删除） */
+export const WARM_TOKENS = BLUE_TOKENS;
 
-/* 竖屏白色内容区（空屏）内的浅底墨字 token：白底 + 墨绿系深字。
-   只覆盖需要变的颜色 token，其余沿用 WARM_TOKENS（终端/代码块保持深色底）。
-   Compositor 渲染竖屏 beat 时调用 setRenderScope('content') 启用；常驻 UI 与横屏保持 chrome。 */
+/* 竖屏玻璃内容区（16:9 深蓝玻璃卡片）内的 token：亮字深底，黄高亮 + 青色强调。
+   只覆盖需要变的颜色 token，Compositor 渲染竖屏 beat 时调用 setRenderScope('content') 启用；常驻 UI 与横屏保持 chrome。 */
 export const CONTENT_TOKENS: Record<string, string> = {
-  bg: '#FFFFFF',
-  paper: '#FFFFFF',
-  panel: '#F2F7F5',
-  panel2: '#E7F0ED',
-  ink: '#152420',
-  inkSoft: '#3A4F49',
-  muted: '#647973',
-  dim: 'rgba(21,36,32,.42)',
-  line: 'rgba(21,36,32,.13)',
-  cyan: '#0C8C76',
-  blue: '#3D6B63',
-  pink: '#C2604A',
-  green: '#128A4E',
-  red: '#D13B2F',
-  yellow: '#0C8C76',
-  onAccent: '#081C17',
-  accentSoft: 'rgba(19,156,130,.12)',
-  accentBorder: 'rgba(19,156,130,.45)',
-  accentText: '#0B7A66',
-  accentLine: 'rgba(19,156,130,.22)',
-  accentPill: 'rgba(19,156,130,.12)',
-  accentRgb: '19,156,130',
-  hl: '#0C8C76',
-  hlDim: 'rgba(12,140,118,.55)',
-  badgeBg: '#F2F7F5',
-  barBg: 'rgba(21,36,32,.07)',
-  chartBarBg: 'linear-gradient(90deg,#CFE3DE,#A9CCC4)',
-  statDeltaBg: 'rgba(18,138,78,.12)',
-  statDeltaBorder: 'rgba(18,138,78,.45)',
-  fallbackBorder: 'rgba(21,36,32,.25)',
-  fallbackText: '#3A4F49',
-  shadowCard: '0 8px 22px rgba(21,36,32,.12)',
-  shadowMedia: '0 12px 28px rgba(21,36,32,.16)',
-  mediaBg: '#F2F7F5',
-  annotationShade: 'rgba(21,36,32,.55)',
+  bg: '#071B52',
+  paper: 'rgba(255,255,255,.08)',
+  panel: 'rgba(255,255,255,.09)',
+  panel2: 'rgba(255,255,255,.14)',
+  ink: '#FFFFFF',
+  inkSoft: '#D6E4FF',
+  muted: 'rgba(214,228,255,.75)',
+  dim: 'rgba(214,228,255,.50)',
+  line: 'rgba(150,205,255,.30)',
+  cyan: '#37D5FF',
+  blue: '#7DB7FF',
+  pink: '#C9A7FF',
+  green: '#34D399',
+  red: '#FF5A6E',
+  yellow: '#FFE23A',
+  onAccent: '#06143F',
+  accentSoft: 'rgba(55,213,255,.16)',
+  accentBorder: 'rgba(55,213,255,.55)',
+  accentText: '#8BE6FF',
+  accentLine: 'rgba(55,213,255,.24)',
+  accentPill: 'rgba(55,213,255,.14)',
+  accentRgb: '55,213,255',
+  hl: '#FFE23A',
+  hlDim: 'rgba(255,226,58,.55)',
+  badgeBg: 'rgba(255,255,255,.12)',
+  barBg: 'rgba(255,255,255,.10)',
+  chartBarBg: 'linear-gradient(90deg,#2B63D9,#37D5FF)',
+  statDeltaBg: 'rgba(52,211,153,.16)',
+  statDeltaBorder: 'rgba(52,211,153,.5)',
+  fallbackBorder: 'rgba(255,255,255,.28)',
+  fallbackText: '#D6E4FF',
+  shadowCard: '0 16px 40px rgba(0,8,40,.45)',
+  shadowMedia: '0 24px 60px rgba(0,8,40,.55)',
+  mediaBg: 'rgba(255,255,255,.08)',
+  annotationShade: 'rgba(2,11,43,.62)',
   annotationLabelInk: '#FFFFFF',
 };
 
@@ -194,11 +197,11 @@ export const C: Record<string, string> = new Proxy(C_BASE, {
 });
 
 let _docTheme = 'dark';
-export const isWarm = () => _docTheme === 'fcloop';
-/** Compositor(v3/v4) 入口调用：切到 fcloop 墨绿基准；DocReel(v2) 不调用则保持 dark */
+export const isBlue = () => _docTheme === 'blue';
+/** Compositor(v3/v4) 入口调用：切到蓝色科技风基准；DocReel(v2) 不调用则保持 dark */
 export function applyDocTheme(_name?: string) {
-  Object.assign(C, WARM_TOKENS);
-  _docTheme = 'fcloop';
+  Object.assign(C, BLUE_TOKENS);
+  _docTheme = 'blue';
 }
 
 export const FONT = '"Noto Sans CJK SC", "Noto Sans SC", "PingFang SC", sans-serif';
@@ -349,6 +352,15 @@ export const Seg: React.FC<{
 export const Bg: React.FC = () => {
   setRenderScope('chrome');
   const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  // 蓝色科技风：渐变 + 顶部光晕 + 光束 + 粒子 + 暗角
+  if (isBlue()) {
+    return (
+      <AbsoluteFill style={{background: C.bg}}>
+        <BlueBackground f={frame} fps={fps} />
+      </AbsoluteFill>
+    );
+  }
   const dx = Math.sin(frame / 90) * 40;
   const dy = Math.cos(frame / 110) * 30;
   return (
@@ -370,7 +382,7 @@ export const Bg: React.FC = () => {
   );
 };
 
-/* 竖屏手机端安全区（与 fcloop/theme.config.ts 一致）：
+/* 竖屏手机端安全区（沿用 v2 手机界面规范）：
    顶部 0–358 平台头图区；内容区 230–1196；字幕带 1196–1432；底部 1432–1920（488px）留给抖音/视频号底部 UI；
    右侧互动按钮列留 132px，正文右边界 ≤ x 948。横屏保持原版式。 */
 const VSAFE = {
@@ -422,12 +434,37 @@ export const TopBar: React.FC<{meta: any}> = ({meta}) => {
       {brandName ? (
         <div style={{display: 'flex', alignItems: 'center', gap: 18}}>
           {showLogo ? <Img src={staticFile('fc-mark.png')} style={{width: 56, height: 56, borderRadius: 15, display: 'block'}} /> : null}
-          <div style={{display: 'flex', alignItems: 'baseline', gap: 14}}>
-            <span style={{fontFamily: FONT, fontWeight: 900, fontSize: 34, color: C.ink, letterSpacing: 1}}>
-              {brandName}
-            </span>
-            <span style={{fontFamily: FONT, fontWeight: 600, fontSize: 22, color: C.muted}}>{brand.tagline || ''}</span>
-          </div>
+          {isBlue() ? (
+            <div style={{display: 'flex', alignItems: 'baseline', gap: 14}}>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  background: 'rgba(255,255,255,0.96)',
+                  color: '#0A2A8A',
+                  fontFamily: FONT,
+                  fontWeight: 900,
+                  fontSize: 30,
+                  letterSpacing: 2,
+                  padding: '10px 22px',
+                  borderRadius: 18,
+                  boxShadow: '0 8px 22px rgba(0,0,0,0.35)',
+                }}
+              >
+                <span style={{width: 14, height: 14, borderRadius: 4, background: 'linear-gradient(135deg,#FFD21E,#37D5FF)', flex: 'none'}} />
+                {brandName}
+              </span>
+              <span style={{fontFamily: FONT, fontWeight: 600, fontSize: 22, color: C.muted}}>{brand.tagline || ''}</span>
+            </div>
+          ) : (
+            <div style={{display: 'flex', alignItems: 'baseline', gap: 14}}>
+              <span style={{fontFamily: FONT, fontWeight: 900, fontSize: 34, color: C.ink, letterSpacing: 1}}>
+                {brandName}
+              </span>
+              <span style={{fontFamily: FONT, fontWeight: 600, fontSize: 22, color: C.muted}}>{brand.tagline || ''}</span>
+            </div>
+          )}
         </div>
       ) : null}
       <div style={{display: 'flex', alignItems: 'center', gap: 12, marginLeft: 'auto'}}>
@@ -480,20 +517,21 @@ export const ChapterPill: React.FC<{label: string; p: number}> = ({label, p}) =>
         display: 'inline-flex',
         alignItems: 'center',
         gap: 12,
-        padding: '0 24px',
+        padding: isBlue() ? '0 28px' : '0 24px',
         borderRadius: 999,
-        background: C.accentSoft,
-        border: `1.5px solid ${C.accentBorder}`,
+        background: isBlue() ? 'linear-gradient(180deg,#FFEA5C 0%,#FFD21E 100%)' : C.accentSoft,
+        border: isBlue() ? 'none' : `1.5px solid ${C.accentBorder}`,
+        boxShadow: isBlue() ? '0 8px 22px rgba(0,0,0,0.35)' : undefined,
         fontFamily: FONT,
-        fontSize: 25,
-        fontWeight: 800,
+        fontSize: isBlue() ? 28 : 25,
+        fontWeight: isBlue() ? 900 : 800,
         letterSpacing: 2,
-        color: C.accentText,
+        color: isBlue() ? '#151515' : C.accentText,
         opacity: p,
         transform: `translateX(${(1 - p) * -16}px)`,
       }}
     >
-      <span style={{width: 10, height: 10, borderRadius: 99, background: C.yellow, opacity: 0.9 + 0.1 * Math.sin(p * 9), flex: 'none'}} />
+      <span style={{width: 10, height: 10, borderRadius: 99, background: isBlue() ? '#151515' : C.yellow, opacity: 0.9 + 0.1 * Math.sin(p * 9), flex: 'none'}} />
       {label}
     </div>
   );
@@ -532,6 +570,7 @@ export const Captions: React.FC<{data: any}> = ({data}) => {
           letterSpacing: 1,
           maxWidth: vertical ? VSAFE.captionMaxWidth : 1000,
           textShadow: C.captionShadow,
+          ...(C.captionStroke ? {WebkitTextStroke: C.captionStroke, paintOrder: 'stroke fill' as const} : {}),
         }}
       >
         {chars.map((ch: any, i: number) => {
@@ -575,14 +614,17 @@ export const Footer: React.FC<{meta: any}> = ({meta}) => {
         gap: 12,
         fontFamily: FONT,
         fontSize: vertical ? 24 : 27,
-        fontWeight: 700,
+        fontWeight: isBlue() ? 900 : 700,
         letterSpacing: 2,
-        color: C.footerInk,
+        color: isBlue() ? '#0A2A8A' : C.footerInk,
+        ...(isBlue()
+          ? {background: 'rgba(255,255,255,0.96)', padding: '10px 22px', borderRadius: 18, boxShadow: '0 8px 22px rgba(0,0,0,0.35)'}
+          : {}),
       }}
     >
       <svg width={28} height={28} viewBox="0 0 24 24" style={{display: 'block'}}>
-        <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke={C.footerInk} strokeWidth="2.4" />
-        <line x1="15.6" y1="15.6" x2="21" y2="21" stroke={C.footerInk} strokeWidth="2.4" strokeLinecap="round" />
+        <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke={isBlue() ? '#0A2A8A' : C.footerInk} strokeWidth="2.4" />
+        <line x1="15.6" y1="15.6" x2="21" y2="21" stroke={isBlue() ? '#0A2A8A' : C.footerInk} strokeWidth="2.4" strokeLinecap="round" />
       </svg>
       {footer}
     </div>

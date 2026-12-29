@@ -384,6 +384,149 @@ function runChromeShot(target, {width, height, outPng, wait = 4000, proxy = ''})
   }
 }
 
+function chromeExecutable() {
+  const bin = process.env.FC_CHROME_BIN || 'google-chrome';
+  if (bin === 'google-chrome' && exists('/usr/bin/google-chrome')) return '/usr/bin/google-chrome';
+  return bin;
+}
+
+let _pwMod = null;
+let _pwChecked = false;
+async function loadPW() {
+  if (_pwChecked) return _pwMod;
+  _pwChecked = true;
+  try {
+    const m = await import('playwright-core');
+    _pwMod = m?.chromium ? m : m?.default?.chromium ? m.default : null;
+  } catch {
+    _pwMod = null;
+  }
+  return _pwMod;
+}
+
+/**
+ * 真实网页镜头拍摄（Playwright + 系统 Chrome）：
+ * 支持滚动定位（selector/scrollY）、真实元素坐标采集（camera/annotate → elements/autoAnnotations）、隐藏干扰元素。
+ * 返回 {engine, elements, autoAnnotations, scrollY, missingSelectors}；截图写到 outPng。
+ */
+async function runPageShot(target, opts = {}) {
+  const {width = 1600, height = 900, outPng, wait = 5000, proxy = ''} = opts;
+  const selector = opts.selector ? String(opts.selector) : '';
+  const scrollYNum = opts.scrollY != null && Number.isFinite(Number(opts.scrollY)) ? Number(opts.scrollY) : null;
+  const scrollOffset = Number(opts.scrollOffset) || 0;
+  const hide = Array.isArray(opts.hide) ? opts.hide.filter((s) => typeof s === 'string' && s.trim()) : [];
+  const settle = Math.max(0, Number(opts.settle) || 650);
+  const annotateIn = Array.isArray(opts.annotate) ? opts.annotate.filter((a) => a && (a.sel || a.selector)) : [];
+  const cameraIn = Array.isArray(opts.camera) ? opts.camera.filter((k) => k && (k.sel || k.selector)) : [];
+  const pw = await loadPW();
+  if (!pw) throw new Error('playwright-core 不可用');
+  const browser = await pw.chromium.launch({
+    executablePath: chromeExecutable(),
+    headless: true,
+    args: ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--hide-scrollbars', '--no-first-run', '--disable-extensions'],
+    ...(proxy ? {proxy: {server: proxy}} : {}),
+  });
+  try {
+    const page = await browser.newPage({viewport: {width, height}, deviceScaleFactor: 1});
+    const budget = Math.max(2500, Math.min(Number(wait) || 5000, 15000));
+    await page.goto(target, {waitUntil: 'domcontentloaded', timeout: budget});
+    await page.waitForLoadState('load', {timeout: budget}).catch(() => {});
+    await page.waitForLoadState('networkidle', {timeout: Math.min(budget, 8000)}).catch(() => {});
+    if (hide.length) {
+      await page.addStyleTag({content: hide.map((s) => `${s}{visibility:hidden!important;opacity:0!important}`).join('\n')}).catch(() => {});
+    }
+    const scrollInfo = await page.evaluate(
+      ({selector, scrollY, scrollOffset}) => {
+        if (selector) {
+          let el = null;
+          try {
+            el = document.querySelector(selector);
+          } catch {}
+          if (!el) return {ok: false, y: Math.round(window.scrollY)};
+          const y = el.getBoundingClientRect().top + window.scrollY + scrollOffset;
+          window.scrollTo(0, Math.max(0, Math.round(y)));
+          return {ok: true, y: Math.round(window.scrollY)};
+        }
+        if (typeof scrollY === 'number' && Number.isFinite(scrollY)) {
+          window.scrollTo(0, Math.max(0, Math.round(scrollY)));
+          return {ok: true, y: Math.round(window.scrollY)};
+        }
+        return {ok: true, y: Math.round(window.scrollY)};
+      },
+      {selector, scrollY: scrollYNum, scrollOffset},
+    );
+    await page.waitForTimeout(settle);
+    const sels = [...new Set([...annotateIn.map((a) => a.sel || a.selector), ...cameraIn.map((k) => k.sel || k.selector)])];
+    const raw = sels.length
+      ? await page.evaluate(
+          ({sels, W, H}) => {
+            const out = {};
+            for (const sel of sels) {
+              let el = null;
+              try {
+                el = document.querySelector(sel);
+              } catch {}
+              if (!el) {
+                out[sel] = null;
+                continue;
+              }
+              const r = el.getBoundingClientRect();
+              out[sel] = {
+                x: +(r.left / W).toFixed(4),
+                y: +(r.top / H).toFixed(4),
+                w: +(r.width / W).toFixed(4),
+                h: +(r.height / H).toFixed(4),
+                text: String(el.innerText || el.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 80),
+              };
+            }
+            return out;
+          },
+          {sels, W: width, H: height},
+        )
+      : {};
+    const elements = {};
+    for (const sel of sels) if (raw[sel]) elements[sel] = raw[sel];
+    const tones = ['cyan', 'green', 'blue', 'pink'];
+    const autoAnnotations = [];
+    for (let i = 0; i < annotateIn.length && autoAnnotations.length < 4; i++) {
+      const a = annotateIn[i];
+      const sel = a.sel || a.selector;
+      const r = raw[sel];
+      if (!r || r.w <= 0 || r.h <= 0) continue;
+      // 只取视口内可见部分，露出不足 30% 的元素不标注
+      const x0 = Math.max(0, r.x);
+      const y0 = Math.max(0, r.y);
+      const x1 = Math.min(1, r.x + r.w);
+      const y1 = Math.min(1, r.y + r.h);
+      const iw = Math.max(0, x1 - x0);
+      const ih = Math.max(0, y1 - y0);
+      const visibleRatio = (iw * ih) / (r.w * r.h);
+      if (visibleRatio < 0.3 || iw <= 0 || ih <= 0) continue;
+      const padX = 0.008;
+      const padY = 0.01;
+      const bx0 = Math.max(0, x0 - padX);
+      const by0 = Math.max(0, y0 - padY);
+      const bx1 = Math.min(1, x1 + padX);
+      const by1 = Math.min(1, y1 + padY);
+      const label = String(a.label || r.text || '').trim().slice(0, 20);
+      const an = {
+        x: +bx0.toFixed(4),
+        y: +by0.toFixed(4),
+        w: +Math.min(1 - bx0, Math.max(0.02, bx1 - bx0)).toFixed(4),
+        h: +Math.min(1 - by0, Math.max(0.02, by1 - by0)).toFixed(4),
+        ...(label ? {label} : {}),
+        tone: ['cyan', 'blue', 'pink', 'green', 'yellow', 'red'].includes(a.tone) ? a.tone : tones[i % tones.length],
+      };
+      if (a.at != null && Number.isFinite(Number(a.at))) an.at = Math.max(0, Number(a.at));
+      autoAnnotations.push(an);
+    }
+    await page.screenshot({path: outPng, type: 'png', fullPage: false});
+    return {engine: 'playwright', elements, autoAnnotations, scrollY: scrollInfo.y, missingSelectors: sels.filter((s) => !raw[s])};
+  } finally {
+    await browser.close().catch(() => {});
+  }
+}
+
 async function pollinationsImage(prompt, {width, height, seed, model}, file, logLines) {
   const mdl = model || process.env.FC_AI_IMAGE_MODEL || 'flux';
   const sd = seed ?? 42;
@@ -572,7 +715,14 @@ async function execOne(ref, cacheBase, spec, force, logLines, root) {
     const width = Number(ref.width || ref.w) || 1600;
     const height = Number(ref.height || ref.h) || 900;
     const wait = Number(ref.wait) || 5000;
-    const fp = hashInputs({exec, url: ref.url || '', file: ref.file || '', w: ref.w || 0, h: ref.h || 0, wait});
+    const selector = ref.selector || '';
+    const scrollY = ref.scrollY ?? '';
+    const scrollOffset = ref.scrollOffset ?? '';
+    const annotate = Array.isArray(ref.annotate) ? ref.annotate : [];
+    const camera = Array.isArray(ref.camera) ? ref.camera : [];
+    const hide = Array.isArray(ref.hide) ? ref.hide : [];
+    const settle = ref.settle ?? '';
+    const fp = hashInputs({exec, url: ref.url || '', file: ref.file || '', w: ref.w || 0, h: ref.h || 0, wait, selector, scrollY, scrollOffset, annotate, camera, hide, settle, v: 2});
     const meta = force ? null : readJson(metaFile, null);
     const file = cacheBase + '.png';
     if (meta && meta._fp === fp && exists(file)) return {src: file, info: meta.info};
@@ -594,11 +744,36 @@ async function execOne(ref, cacheBase, spec, force, logLines, root) {
     }
     ensureDir(path.dirname(file));
     const tmp = `${cacheBase}.part-${process.pid}.png`;
-    runChromeShot(target, {width, height, outPng: tmp, wait, proxy: ref.url ? pickProxy(spec) : ''});
+    const proxy = ref.url ? pickProxy(spec) : '';
+    let shot;
+    try {
+      shot = await runPageShot(target, {width, height, outPng: tmp, wait, proxy, selector, scrollY, scrollOffset, annotate, camera, hide, settle});
+    } catch (e) {
+      // Playwright 不可用/失败 → 回退旧 Chrome CLI 静态截图（无元素坐标）
+      logLines.push(`  ! Playwright 拍摄失败，回退 chrome CLI: ${String(e.message || e).replace(/\s+/g, ' ').slice(0, 120)}`);
+      fs.rmSync(tmp, {force: true});
+      runChromeShot(target, {width, height, outPng: tmp, wait, proxy});
+      shot = {engine: 'chrome-cli', elements: {}, autoAnnotations: []};
+    }
     fs.renameSync(tmp, file);
-    const info = {source: 'screenshot', provider: 'chrome-headless', url: ref.url || undefined, file: ref.file || undefined, page: target, credit: ref.credit || host, license: ref.license || 'own', capturedAt: new Date().toISOString()};
+    const info = {
+      source: 'screenshot',
+      provider: shot.engine === 'playwright' ? 'playwright-chrome' : 'chrome-headless',
+      url: ref.url || undefined,
+      file: ref.file || undefined,
+      page: target,
+      credit: ref.credit || host,
+      license: ref.license || 'own',
+      capturedAt: new Date().toISOString(),
+      shotW: width,
+      shotH: height,
+    };
+    if (shot.elements && Object.keys(shot.elements).length) info.elements = shot.elements;
+    if (shot.autoAnnotations && shot.autoAnnotations.length) info.autoAnnotations = shot.autoAnnotations;
+    if (Array.isArray(shot.missingSelectors) && shot.missingSelectors.length) info.missingSelectors = shot.missingSelectors;
+    if (typeof shot.scrollY === 'number') info.scrollY = shot.scrollY;
     atomicWriteJson(metaFile, {_fp: fp, info});
-    logLines.push(`  ↓ screenshot ${target.slice(0, 70)} (${width}×${height})`);
+    logLines.push(`  ↓ screenshot ${target.slice(0, 70)} (${width}×${height}${shot.engine === 'playwright' ? ' · playwright' : ''})`);
     return {src: file, info};
   }
   if (exec === 'icon') {
@@ -920,7 +1095,7 @@ export function expandV3Assets(spec, imgs) {
     }
     const base = {out: key, focus: a.focus, ...(a.w ? {w: Number(a.w)} : {}), ...(a.h ? {h: Number(a.h)} : {})};
     if (kind === 'screenshot') {
-      if (a.url || a.file) imgs[key] = {...base, w: Number(a.w) || 1620, h: Number(a.h) || 1200, _exec: 'screenshot', url: a.url, file: a.file, wait: a.wait, license: a.license || 'own', credit: a.credit};
+      if (a.url || a.file) imgs[key] = {...base, w: Number(a.w) || 1620, h: Number(a.h) || 1200, _exec: 'screenshot', url: a.url, file: a.file, wait: a.wait, license: a.license || 'own', credit: a.credit, selector: a.selector, scrollY: a.scrollY, scrollOffset: a.scrollOffset, annotate: a.annotate, camera: a.camera, hide: a.hide, settle: a.settle};
       continue;
     }
     if (kind === 'icon') {
@@ -953,7 +1128,7 @@ export async function runAssets(root, spec, flags = {}) {
   const manifest = readJson(manifestFile, {});
   const keys = Object.keys(imgs);
   const vOuts = videoDecls.filter(([k]) => manifest[k]?.out).map(([k, a]) => path.join(root, 'public', 'video', `${k}.${videoExt(a)}`));
-  const declSig = (a) => [a.kind || '', a.role || '', a.path || a.file || a.url || '', a.query || '', a.prompt || '', a.provider || '', a.name || '', a.seed ?? '', a.wait ?? '', a.duration ?? '', a.tone || '', a.avatarId || a.avatar || '', a.voiceId || a.voice || '', a.engine || '', a.resolution || '', a.aspectRatio || '', a.caption || ''];
+  const declSig = (a) => [a.kind || '', a.role || '', a.path || a.file || a.url || '', a.query || '', a.prompt || '', a.provider || '', a.name || '', a.seed ?? '', a.wait ?? '', a.duration ?? '', a.tone || '', a.avatarId || a.avatar || '', a.voiceId || a.voice || '', a.engine || '', a.resolution || '', a.aspectRatio || '', a.caption || '', a.selector || '', a.scrollY ?? '', JSON.stringify(a.annotate || ''), JSON.stringify(a.camera || '')];
   const stageFp = hashInputs({imgs, v3: videoDecls.map(([k, a]) => [k, ...declSig(a)]), W, H, force: false});
   const outs = keys.filter((k) => manifest[k]?.fallback !== 'none').map((k) => path.join(pub, `${imgs[k]?.out || k}.jpg`));
   if (!force && isStageFresh(root, 'assets', stageFp, [...outs, ...vOuts, manifestFile])) {

@@ -1,7 +1,7 @@
 {
   "registryVersion": 1,
   "specVersion": 3,
-  "themes": ["dark", "paper", "violet", "gold", "fcloop"],
+  "themes": ["dark", "paper", "violet", "gold", "blue"],
   "transitions": ["none", "fade", "push-left", "push-right", "push-up", "zoom", "whip", "wipe"],
   "layouts": {
     "presets": {
@@ -457,7 +457,7 @@
       "id": "media.screenshot",
       "category": "media",
       "orientation": ["vertical", "horizontal"],
-      "summary": "网页/产品截图：浏览器窗口内展示截图，可指定聚焦区域缩放，并用标注框圈出重点区域",
+      "summary": "网页/产品截图：浏览器窗口内展示截图，可指定聚焦区域/运镜巡游（camera）缩放，并用标注框圈出重点区域",
       "intents": ["show", "proof", "demo"],
       "propsSchema": {
         "type": "object",
@@ -473,6 +473,21 @@
             "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "zoom": {"type": "number"}},
             "additionalProperties": false
           },
+          "camera": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "required": ["at", "x", "y"],
+              "properties": {
+                "at": {"type": "number", "minimum": 0},
+                "x": {"type": "number", "minimum": 0, "maximum": 1},
+                "y": {"type": "number", "minimum": 0, "maximum": 1},
+                "zoom": {"type": "number", "minimum": 1, "maximum": 4}
+              },
+              "additionalProperties": false
+            }
+          },
           "annotations": {
             "type": "array",
             "maxItems": 4,
@@ -485,7 +500,8 @@
                 "w": {"type": "number", "minimum": 0.02, "maximum": 1},
                 "h": {"type": "number", "minimum": 0.02, "maximum": 1},
                 "label": {"type": "string", "maxLength": 20},
-                "tone": {"type": "string", "enum": ["cyan", "blue", "pink", "green", "yellow", "red"]}
+                "tone": {"type": "string", "enum": ["cyan", "blue", "pink", "green", "yellow", "red"]},
+                "at": {"type": "number", "minimum": 0}
               },
               "additionalProperties": false
             }
