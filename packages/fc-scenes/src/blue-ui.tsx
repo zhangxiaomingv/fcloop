@@ -1,4 +1,4 @@
-import React, {useMemo} from 'react';
+import React from 'react';
 import {interpolate, spring} from 'remotion';
 
 /**
@@ -126,59 +126,76 @@ export const PlayGlyph: React.FC<{size: number; color?: string}> = ({size, color
 );
 
 // ───────────────────────────── 背景 ─────────────────────────────
+// 深蓝黑星空（V2 纯深空·极简黑）：深蓝黑底 + 银河斜带 + 闪烁星点 / 十字星芒
+const STAR_FIELD = (() => {
+  let s = 21 % 2147483647;
+  const rand = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  return Array.from({length: 420}, (_, i) => {
+    const big = i % 44 === 43;
+    const x = rand() * 1080;
+    const y = rand() * 1920;
+    const r = big ? 1.7 + rand() * 1.5 : 0.5 + rand() * 1.4;
+    const o = big ? 0.85 + rand() * 0.15 : 0.22 + rand() * 0.62;
+    const q = rand();
+    const c = q < 0.14 ? '#9fc4ff' : q < 0.48 ? '#d9e8ff' : '#ffffff';
+    const tw = 0.5 + rand() * 1.7;
+    const ph = rand() * 6.283;
+    return {x, y, r, o, c, tw, ph, big};
+  });
+})();
 
-const PARTICLES = Array.from({length: 34}, (_, i) => ({
-  x: (i * 137.5 + 40) % 1080,
-  baseY: (i * 233.7 + 90) % 1920,
-  size: 4 + (i % 4) * 2.4,
-  speed: 12 + (i % 5) * 7,
-  phase: i * 1.37,
-}));
-
-/** 蓝色科技风背景：深蓝渐变 + 顶部光晕 + 光束 + 粒子 + 地平线辉光 + 暗角 */
 export const BlueBackground: React.FC<{f: number; fps: number}> = ({f, fps}) => {
   const t = f / fps;
-  const sway = Math.sin(t * 0.4) * 36;
-  const parts = useMemo(() => PARTICLES, []);
+  const drift = 3;
   return (
-    <div style={{position: 'absolute', inset: 0, overflow: 'hidden', background: 'linear-gradient(180deg,#07227E 0%,#051A5E 32%,#041549 62%,#020B2B 100%)'}}>
-      <div style={{position: 'absolute', left: '-20%', top: '-14%', width: '140%', height: '62%', background: 'radial-gradient(closest-side, rgba(70,150,255,0.62) 0%, rgba(40,110,255,0.32) 45%, rgba(20,70,200,0) 100%)'}} />
+    <div style={{position: 'absolute', inset: 0, overflow: 'hidden', background: 'linear-gradient(180deg,#050D26 0%,#030817 40%,#01030B 75%,#000106 100%)'}}>
+      {/* 银河斜带 */}
       <div
         style={{
           position: 'absolute',
-          left: '-15%',
-          top: '-10%',
-          width: '130%',
-          height: '100%',
-          background: 'repeating-conic-gradient(from 194deg at 50% -8%, rgba(120,200,255,0) 0deg 5.2deg, rgba(120,200,255,0.11) 5.2deg 6.8deg, rgba(120,200,255,0) 6.8deg 12deg)',
-          transform: `translateX(${sway}px)`,
-          WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.55) 40%, rgba(0,0,0,0) 76%)',
-          maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.55) 40%, rgba(0,0,0,0) 76%)',
+          left: '-40%',
+          top: '28%',
+          width: '180%',
+          height: 420,
+          transform: 'rotate(-30deg)',
+          background: 'linear-gradient(180deg, rgba(120,160,255,0) 0%, rgba(110,150,255,0.07) 28%, rgba(190,205,255,0.14) 50%, rgba(110,150,255,0.07) 72%, rgba(120,160,255,0) 100%)',
+          filter: 'blur(46px)',
         }}
       />
-      {parts.map((p, i) => {
-        const y = ((p.baseY - t * p.speed) % 1920 + 1920) % 1920;
-        const x = p.x + Math.sin(t * 0.5 + p.phase) * 16;
-        const o = 0.18 + 0.34 * Math.abs(Math.sin(t * 0.9 + p.phase));
+      {/* 星星 */}
+      {STAR_FIELD.map((s, i) => {
+        const y = ((s.y - t * drift) % 1920 + 1920) % 1920;
+        const o = s.o * (0.62 + 0.38 * Math.abs(Math.sin(t * s.tw + s.ph)));
+        if (s.big) {
+          const len = s.r * 7;
+          return (
+            <div key={i} style={{position: 'absolute', left: s.x - len / 2, top: y - len / 2, width: len, height: len, opacity: o}}>
+              <div style={{position: 'absolute', left: 0, top: len / 2 - 0.5, width: len, height: 1, background: `linear-gradient(90deg, rgba(255,255,255,0) 0%, ${s.c} 50%, rgba(255,255,255,0) 100%)`}} />
+              <div style={{position: 'absolute', top: 0, left: len / 2 - 0.5, width: 1, height: len, background: `linear-gradient(180deg, rgba(255,255,255,0) 0%, ${s.c} 50%, rgba(255,255,255,0) 100%)`}} />
+              <div style={{position: 'absolute', left: len / 2 - s.r, top: len / 2 - s.r, width: s.r * 2, height: s.r * 2, borderRadius: '50%', background: 'radial-gradient(circle, #ffffff 0%, rgba(200,225,255,0.85) 45%, rgba(140,190,255,0) 100%)'}} />
+            </div>
+          );
+        }
         return (
           <div
             key={i}
             style={{
               position: 'absolute',
-              left: x,
-              top: y,
-              width: p.size,
-              height: p.size,
+              left: s.x - s.r,
+              top: y - s.r,
+              width: s.r * 2,
+              height: s.r * 2,
               borderRadius: '50%',
-              background: 'radial-gradient(circle, rgba(180,230,255,0.95) 0%, rgba(90,170,255,0.5) 55%, rgba(90,170,255,0) 100%)',
+              background: s.c,
               opacity: o,
-              filter: 'blur(0.4px)',
+              boxShadow: s.r > 1.5 ? `0 0 ${s.r * 2.4}px ${s.c}` : undefined,
             }}
           />
         );
       })}
-      <div style={{position: 'absolute', left: '-10%', top: '54%', width: '120%', height: '36%', background: 'radial-gradient(closest-side, rgba(60,150,255,0.30) 0%, rgba(40,110,255,0) 100%)'}} />
-      <div style={{position: 'absolute', inset: 0, background: 'radial-gradient(110% 82% at 50% 44%, rgba(0,0,0,0) 52%, rgba(1,6,24,0.62) 100%)'}} />
+      <div style={{position: 'absolute', inset: 0, background: 'radial-gradient(120% 60% at 50% 0%, rgba(60,110,220,0.16) 0%, rgba(20,40,120,0) 70%)'}} />
+      {/* 暗角 */}
+      <div style={{position: 'absolute', inset: 0, background: 'radial-gradient(110% 82% at 50% 44%, rgba(0,0,0,0) 50%, rgba(1,4,14,0.52) 100%)'}} />
     </div>
   );
 };
