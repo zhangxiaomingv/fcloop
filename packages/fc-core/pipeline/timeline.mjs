@@ -310,7 +310,7 @@ export function resolveVisualProps(root, spec, item, manifest = null, opts = {})
     }
     return null;
   };
-  const MEDIA = ['media.image', 'media.screenshot', 'media.video'];
+  const MEDIA = ['media.image', 'media.screenshot', 'media.fullshot', 'media.video'];
   if (MEDIA.includes(comp)) {
     const wantVideo = comp === 'media.video';
     const given = p.src || p.img;
@@ -345,9 +345,13 @@ export function resolveVisualProps(root, spec, item, manifest = null, opts = {})
     }
   }
   // 真实网页镜头：用拍摄阶段采集到的真实元素坐标补全标注框与运镜关键帧
-  if (comp === 'media.screenshot') {
+  if (comp === 'media.screenshot' || comp === 'media.fullshot') {
     const decl = (p.asset && decls.find((d) => String(d.id) === String(p.asset))) || decls.find((d) => d.kind === 'screenshot') || decls[0];
     const meta = decl ? man[`v3_${decl.id}`] : null;
+    if (comp === 'media.fullshot' && decl) {
+      if (!p.iw && decl.w) p.iw = Number(decl.w);
+      if (!p.ih && decl.h) p.ih = Number(decl.h);
+    }
     if (decl && meta) {
       if (Array.isArray(decl.annotate) && decl.annotate.length && Array.isArray(meta.autoAnnotations) && meta.autoAnnotations.length) {
         p.annotations = structuredClone(meta.autoAnnotations);

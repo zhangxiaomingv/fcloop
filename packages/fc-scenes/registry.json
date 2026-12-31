@@ -17,7 +17,8 @@
       "inset": {"x": 0.08, "y": 0.1, "w": 0.84, "h": 0.8, "align": "center", "anchor": "center"},
       "top-strip": {"x": 0, "y": 0, "w": 1, "h": 0.28, "align": "center", "anchor": "top"},
       "lower": {"x": 0, "y": 0.4, "w": 1, "h": 0.6, "align": "center", "anchor": "center"},
-      "media": {"x": 0.02, "y": 0.05, "w": 0.96, "h": 0.9, "align": "center", "anchor": "center"}
+      "media": {"x": 0.02, "y": 0.05, "w": 0.96, "h": 0.9, "align": "center", "anchor": "center"},
+      "bleed": {"x": 0, "y": 0, "w": 1, "h": 1, "align": "center", "anchor": "center"}
     },
     "areas": {
       "vertical": {"canvas": {"w": 1080, "h": 1920}, "panel": {"x": 54, "y": 440, "w": 972, "h": 546.75}, "main": {"x": 94, "y": 460, "w": 892, "h": 506.75}},
@@ -510,6 +511,55 @@
         "additionalProperties": false
       },
       "defaults": {},
+      "requiresAssets": ["screenshot"]
+    },
+    {
+      "id": "media.fullshot",
+      "category": "media",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "全屏截图运镜：截图铺满整幅画布（配合 layout=bleed 关闭玻璃面板），序号/来源条/大标题压在画面上方，camera 关键帧在原图全局范围平移推近",
+      "intents": ["show", "proof", "demo"],
+      "propsSchema": {
+        "type": "object",
+        "properties": {
+          "asset": {"type": "string"},
+          "img": {"type": "string"},
+          "src": {"type": "string"},
+          "chip": {"type": "string", "maxLength": 30},
+          "title": {"type": "string", "maxLength": 36},
+          "highlight": {"type": "string", "maxLength": 16},
+          "sub": {"type": "string", "maxLength": 44},
+          "index": {"type": "integer", "minimum": 0, "maximum": 99},
+          "total": {"type": "integer", "minimum": 0, "maximum": 99},
+          "size": {"type": "string", "enum": ["auto", "sm", "md", "lg"]},
+          "accent": {"type": "string", "maxLength": 7},
+          "iw": {"type": "number", "exclusiveMinimum": 0},
+          "ih": {"type": "number", "exclusiveMinimum": 0},
+          "focus": {
+            "type": "object",
+            "required": ["x", "y"],
+            "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "zoom": {"type": "number"}},
+            "additionalProperties": false
+          },
+          "camera": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "required": ["at", "x", "y"],
+              "properties": {
+                "at": {"type": "number", "minimum": 0},
+                "x": {"type": "number", "minimum": 0, "maximum": 1},
+                "y": {"type": "number", "minimum": 0, "maximum": 1},
+                "zoom": {"type": "number", "minimum": 1, "maximum": 4}
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "defaults": {"size": "md", "accent": "#FFE23A"},
       "requiresAssets": ["screenshot"]
     },
     {

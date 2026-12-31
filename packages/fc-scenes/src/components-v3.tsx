@@ -769,6 +769,121 @@ const MediaScreenshot: React.FC<V3CompProps> = ({p, t, box}) => {
   );
 };
 
+/* ============================ media.fullshot（全屏截图运镜，配合 bleed 布局铺满整幅画面） ============================ */
+const MediaFullShot: React.FC<V3CompProps> = ({p, t, box}) => {
+  const bw = Math.max(1, box.w);
+  const bh = Math.max(1, box.h);
+  // 字号随画布缩放（竖屏 1080 宽 = 1；横屏按高度折算）
+  const k = Math.max(0.55, Math.min(bw / 1080, bh / 1920 * 1.2));
+  const ap = ease(t, 0, 0.35);
+  const f = p.focus && typeof p.focus === 'object' ? p.focus : null;
+  // 运镜关键帧：camera = [{at, x, y, zoom}]（x/y 为原图归一化焦点，zoom 相对 cover 铺满基准）
+  const keys = (Array.isArray(p.camera) ? p.camera : [])
+    .filter((key: any) => key && typeof key === 'object')
+    .map((key: any) => ({
+      at: Math.max(0, Number(key.at) || 0),
+      x: clamp01(Number.isFinite(Number(key.x)) ? Number(key.x) : 0.5),
+      y: clamp01(Number.isFinite(Number(key.y)) ? Number(key.y) : 0.5),
+      zoom: Math.max(1, Math.min(4, Number(key.zoom) || 1.04)),
+    }))
+    .sort((a: any, b: any) => a.at - b.at);
+  let cx = 0.5;
+  let cy = 0.5;
+  let zoom = 1;
+  if (keys.length) {
+    const tt = Math.max(0, t);
+    if (tt <= keys[0].at) {
+      cx = keys[0].x;
+      cy = keys[0].y;
+      zoom = keys[0].zoom;
+    } else if (tt >= keys[keys.length - 1].at) {
+      const key = keys[keys.length - 1];
+      cx = key.x;
+      cy = key.y;
+      zoom = key.zoom;
+    } else {
+      let i = 0;
+      while (i < keys.length - 2 && tt >= keys[i + 1].at) i++;
+      const a = keys[i];
+      const b = keys[i + 1];
+      const u = b.at > a.at ? clamp01((tt - a.at) / (b.at - a.at)) : 1;
+      const e = u * u * (3 - 2 * u);
+      cx = a.x + (b.x - a.x) * e;
+      cy = a.y + (b.y - a.y) * e;
+      zoom = a.zoom + (b.zoom - a.zoom) * e;
+    }
+  } else {
+    zoom = f?.zoom ? 1 + (Number(f.zoom) - 1) * ease(t, 0.3, 1.1) : 1;
+    if (f) {
+      cx = clamp01(Number.isFinite(Number(f.x)) ? Number(f.x) : 0.5);
+      cy = clamp01(Number.isFinite(Number(f.y)) ? Number(f.y) : 0.5);
+    }
+  }
+  // cover 铺满：按原图尺寸算出放大后的实际像素尺寸，在多余部分内平移（不露边）
+  const iw = Math.max(1, Number(p.iw) || 1620);
+  const ih = Math.max(1, Number(p.ih) || 1200);
+  const cover = Math.max(bw / iw, bh / ih);
+  const rw = iw * cover * zoom;
+  const rh = ih * cover * zoom;
+  const slackX = Math.max(0, (rw - bw) / 2);
+  const slackY = Math.max(0, (rh - bh) / 2);
+  const tx = Math.max(-slackX, Math.min(slackX, -(cx - 0.5) * rw));
+  const ty = Math.max(-slackY, Math.min(slackY, -(cy - 0.5) * rh));
+  const accent = typeof p.accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.accent) ? p.accent : '#FFE23A';
+  const idx = Number(p.index) > 0 ? Math.round(Number(p.index)) : 0;
+  const total = Number(p.total) > 0 ? Math.round(Number(p.total)) : 0;
+  const headIn = ease(t, 0.1, 0.52);
+  const barIn = ease(t, 0.24, 0.66);
+  const titleSize = p.size === 'sm' ? 56 : p.size === 'lg' ? 78 : 66;
+  return (
+    <div style={{position: 'absolute', left: 0, top: 0, width: bw, height: bh, overflow: 'hidden', background: '#040A1E'}}>
+      <Img
+        src={asset(p.src || p.img)}
+        style={{
+          position: 'absolute',
+          left: '50%',
+          top: '50%',
+          width: rw,
+          height: rh,
+          maxWidth: 'none',
+          transform: `translate(-50%, -50%) translate(${tx}px, ${ty}px)`,
+          opacity: ap,
+          display: 'block',
+        }}
+      />
+      {/* 顶部压暗：给序号/标题留可读底 */}
+      <div style={{position: 'absolute', left: 0, top: 0, right: 0, height: bh * 0.3, background: 'linear-gradient(180deg, rgba(3,8,26,.94) 0%, rgba(3,8,26,.76) 44%, rgba(3,8,26,0) 100%)'}} />
+      {/* 底部压暗：衔接字幕带 */}
+      <div style={{position: 'absolute', left: 0, bottom: 0, right: 0, height: bh * 0.24, background: 'linear-gradient(0deg, rgba(3,8,26,.92) 0%, rgba(3,8,26,.48) 58%, rgba(3,8,26,0) 100%)'}} />
+      <div style={{position: 'absolute', left: 54 * k, top: 128 * k, right: 54 * k, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 16 * k, opacity: headIn, transform: `translateY(${(1 - headIn) * 26}px)`}}>
+        <div style={{display: 'flex', alignItems: 'center', gap: 14 * k, maxWidth: '100%'}}>
+          {idx ? (
+            <span style={{flex: 'none', fontFamily: MONO, fontWeight: 700, fontSize: 30 * k, letterSpacing: 1, lineHeight: 1.1, color: accent, background: 'rgba(3,8,26,.74)', border: `1.5px solid ${accent}99`, borderRadius: 10 * k, padding: `${7 * k}px ${15 * k}px`}}>
+              {String(idx).padStart(2, '0')}{total ? ` / ${String(total).padStart(2, '0')}` : ''}
+            </span>
+          ) : null}
+          {p.chip ? (
+            <span style={{fontFamily: FONT, fontWeight: 800, fontSize: 27 * k, lineHeight: 1.2, color: '#EAF4FF', background: 'rgba(3,8,26,.74)', border: '1.5px solid rgba(120,200,255,.42)', borderRadius: 999, padding: `${8 * k}px ${20 * k}px`, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>
+              {p.chip}
+            </span>
+          ) : null}
+        </div>
+        {p.title ? (
+          <div style={{fontFamily: TITLE, fontWeight: 900, fontSize: titleSize * k, lineHeight: 1.16, color: '#FFFFFF', textShadow: '0 4px 26px rgba(0,0,0,.7)', maxWidth: '100%', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden'}}>
+            {mark(p.title, p.highlight, {color: accent})}
+          </div>
+        ) : null}
+        {p.sub ? (
+          <div style={{fontFamily: FONT, fontWeight: 700, fontSize: 31 * k, lineHeight: 1.35, color: 'rgba(234,244,255,.92)', textShadow: '0 2px 14px rgba(0,0,0,.65)', maxWidth: '100%', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden'}}>
+            {p.sub}
+          </div>
+        ) : null}
+        <div style={{height: 6 * k, width: 120 * k * barIn, background: accent, borderRadius: 6 * k, boxShadow: `0 0 18px ${accent}88`}} />
+      </div>
+    </div>
+  );
+};
+
 const MediaVideo: React.FC<V3CompProps> = ({p, t, box}) => {
   const s = sc(box);
   const ap = ease(t, 0, 0.45);
@@ -1164,6 +1279,7 @@ export const V3_COMPONENTS: Record<string, React.FC<V3CompProps>> = {
   'icon.svg': IconSvg,
   'media.image': MediaImage,
   'media.screenshot': MediaScreenshot,
+  'media.fullshot': MediaFullShot,
   'media.video': MediaVideo,
   'anim.counter': AnimCounter,
   'anim.progress': AnimProgress,

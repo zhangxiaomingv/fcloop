@@ -1,6 +1,15 @@
 # 更新日志（Changelog）
 
-本项目对外品牌为 **fcloop**（fcloop 自媒体内容生产系统），内部命令与包名沿用 `fc` / `fc-*`。版本号对应 `fc-kit.json` 的 `version`（当前 2.4.3）与 `package.json`。
+本项目对外品牌为 **fcloop**（fcloop 自媒体内容生产系统），内部命令与包名沿用 `fc` / `fc-*`。版本号对应 `fc-kit.json` 的 `version`（当前 2.4.4）与 `package.json`。
+
+## [2.4.4] — 2026-12-31
+
+- **破解版视觉能力（全屏截图运镜 + 转场）**：
+  - 新增组件 `media.fullshot`（竖屏全屏截图）：整张网页截图 cover 铺满画布，按 `iw/ih` 计算真实平移余量，支持 `camera` 关键帧（at/x/y/zoom）全图运镜；顶部索引徽标 `index/total` + 来源 chip、大号标题（关键词 `highlight` 用 accent 高亮，`size` 三档）、可选副标题、accent 下划线入场；顶部/底部 scrim 保证字幕可读。
+  - `registry.json`：新增 `layouts.presets.bleed`（铺满画布，隐藏竖屏玻璃面板与章节标签）与 `media.fullshot` 组件声明（含 propsSchema）。
+  - `Compositor`：支持 `bleed` 版式（`layout: {preset:'bleed'}` / `bleed:true` / `full:true`），beat 渲染范围切到 `chrome`；新增 `transitionStyle()`，仅当 `timing.trEnabled === true` 时按 beat 的 `transition/trFrames` 渲染 push-left/push-right/push-up/zoom/whip/wipe/fade（默认关闭，旧工程渲染不变）。
+  - `timeline.mjs`：`media.fullshot` 走截图媒体处理，并将组件声明的 `w/h` 回填为 `iw/ih`。
+- 旧工程（v3/v4 无 bleed/无 `trEnabled`）渲染保持原样。
 
 ## [2.4.3] — 2026-12-28
 

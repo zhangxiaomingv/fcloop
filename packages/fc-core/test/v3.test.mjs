@@ -101,15 +101,15 @@ function mockFetch(directorResponses) {
 
 /* ---------------- 注册表 / spec v3 ---------------- */
 
-test('组件注册表：24 个组件 + 版式/动效/主题/转场/素材枚举自洽', () => {
-  assert.equal(COMPONENT_IDS.length, 24);
-  for (const id of ['chart.line', 'chart.pie', 'anim.counter', 'anim.progress', 'data.kpi', 'card.case', 'diagram.balance', 'diagram.hub', 'grid.matrix']) assert.ok(COMPONENT_IDS.includes(id), id);
+test('组件注册表：25 个组件 + 版式/动效/主题/转场/素材枚举自洽', () => {
+  assert.equal(COMPONENT_IDS.length, 25);
+  for (const id of ['chart.line', 'chart.pie', 'anim.counter', 'anim.progress', 'data.kpi', 'card.case', 'diagram.balance', 'diagram.hub', 'grid.matrix', 'media.fullshot']) assert.ok(COMPONENT_IDS.includes(id), id);
   for (const c of COMPONENTS) {
     assert.equal(c.propsSchema?.type, 'object', c.id);
     assert.ok(Array.isArray(c.requiresAssets), c.id);
     assert.ok(COMPONENT_BY_ID[c.id]);
   }
-  assert.ok(LAYOUT_PRESETS.center && LAYOUT_PRESETS.full);
+  assert.ok(LAYOUT_PRESETS.center && LAYOUT_PRESETS.full && LAYOUT_PRESETS.bleed);
   assert.equal(LAYOUT_AREAS.vertical.canvas.w, 1080);
   assert.equal(LAYOUT_AREAS.horizontal.canvas.w, 1920);
   assert.ok(MOTION_IN.includes('fade-up') && MOTION_OUT.includes('zoom-out'));

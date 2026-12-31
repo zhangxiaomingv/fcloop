@@ -1,6 +1,6 @@
 {
   "name": "fcloop",
-  "version": "2.4.3",
+  "version": "2.4.4",
   "private": true,
   "type": "module",
   "description": "fcloop 自媒体内容生产系统：AI-powered content production system. Turn ideas and articles into finished videos with automated workflows powered by Remotion.",

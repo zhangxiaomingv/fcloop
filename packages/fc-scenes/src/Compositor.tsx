@@ -26,6 +26,40 @@ export const LAYOUT_PRESETS: Record<string, any> = {
   'top-strip': {x: 0, y: 0, w: 1, h: 0.28, align: 'center', anchor: 'top'},
   lower: {x: 0, y: 0.4, w: 1, h: 0.6, align: 'center', anchor: 'center'},
   media: {x: 0.02, y: 0.05, w: 0.96, h: 0.9, align: 'center', anchor: 'center'},
+  bleed: {x: 0, y: 0, w: 1, h: 1, align: 'center', anchor: 'center'},
+};
+/** bleed 布局：该 beat 铺满整幅画布，跳过竖屏玻璃面板与章节胶囊 */
+export const isBleedLayout = (layout: any): boolean => {
+  if (!layout) return false;
+  if (typeof layout === 'string') return layout === 'bleed';
+  return layout.bleed === true || layout.preset === 'bleed' || layout.full === true;
+};
+
+/** 入场转场（与 FcVideo EnterTransition 同款）：在 beat 起始 trFrames 帧内生效 */
+export const transitionStyle = (kind: any, frame: number, trFrames: number): React.CSSProperties => {
+  const k = String(kind || 'none');
+  if (k === 'none' || !trFrames || frame >= trFrames) return {};
+  const raw = clamp01(frame / trFrames);
+  const p = raw;
+  const e = 1 - Math.pow(1 - raw, 3);
+  switch (k) {
+    case 'push-left':
+      return {transform: `translateX(${(1 - e) * 100}%)`};
+    case 'push-right':
+      return {transform: `translateX(${-(1 - e) * 100}%)`};
+    case 'push-up':
+      return {transform: `translateY(${(1 - e) * 100}%)`};
+    case 'zoom':
+      return {opacity: p, transform: `scale(${1 + (1 - e) * 0.16})`};
+    case 'whip':
+      return {transform: `translateX(${(1 - e) * 100}%) skewX(${(1 - e) * -7}deg)`, filter: `blur(${(1 - e) * 14}px)`};
+    case 'wipe':
+      return {clipPath: `inset(0 0 0 ${(1 - e) * 100}%)`};
+    case 'fade':
+      return {opacity: p};
+    default:
+      return {opacity: p};
+  }
 };
 // 竖屏手机端安全区（沿用 v2 手机界面规范）：顶部 0–358 平台头图区，内容区 230–1196，
 // 字幕带 1196–1432，底部 1432–1920（488px）留给抖音/视频号底部 UI；右侧互动按钮列留 132px。
@@ -155,12 +189,14 @@ const resolveBeatProps = (v: any): any => {
 };
 
 /** 单个 beat 的画面（在 Sequence 内渲染，useCurrentFrame 为相对帧） */
-const BeatView: React.FC<{b: any; D: any; orient: 'vertical' | 'horizontal'; area: any; index: number; count: number; extraComponents?: Record<string, any>}> = ({b, D, orient, area, index, count, extraComponents}) => {
+const BeatView: React.FC<{b: any; D: any; orient: 'vertical' | 'horizontal'; area: any; canvas: any; index: number; count: number; extraComponents?: Record<string, any>}> = ({b, D, orient, area, canvas, index, count, extraComponents}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const dur = Math.max(0.05, (b.end ?? b.start + (b.dur || 0)) - b.start);
   const t = frame / fps;
   const caps = (D.captions || []).filter((c: any) => c.beat === b.id);
+  const trOn = D.timing?.trEnabled === true;
+  const trStyle = trOn ? transitionStyle(b.transition, frame, Number(b.trFrames) || 0) : {};
 
   // ---- legacy v2 beat：无 visual（纯 v2 场景）或 visual.component 以 legacy. 开头 ----
   const v = b.visual;
@@ -180,21 +216,23 @@ const BeatView: React.FC<{b: any; D: any; orient: 'vertical' | 'horizontal'; are
   }
 
   // ---- v3 组件 ----
-  // 竖屏玻璃卡片 → 组件用亮字深底 token；横屏直接用蓝色背景
-  setRenderScope(orient === 'vertical' ? 'content' : 'chrome');
+  const bleed = isBleedLayout(v.layout);
+  // 竖屏玻璃卡片 → 组件用亮字深底 token；横屏与 bleed 全屏直接用 chrome token
+  setRenderScope(orient === 'vertical' && !bleed ? 'content' : 'chrome');
   const compId = v.component;
   const Comp = V3_COMPONENTS[compId] || (extraComponents && extraComponents[compId]) || V3Fallback;
   const props = resolveBeatProps(v);
-  const L = resolveLayout(v.layout, area.w, area.h);
+  const boxArea = bleed ? canvas : area;
+  const L = resolveLayout(bleed ? {preset: 'bleed'} : v.layout, boxArea.w, boxArea.h);
   const ms = motionStyle(v.motion, t, dur);
   const innerW = L.w;
   const innerH = Math.min(L.h, 100000);
-  return (
+  const beatNode = (
     <div
       style={{
         position: 'absolute',
-        left: area.x + L.x,
-        top: area.y + L.y,
+        left: boxArea.x + L.x,
+        top: boxArea.y + L.y,
         width: innerW,
         height: innerH,
         display: 'flex',
@@ -210,6 +248,8 @@ const BeatView: React.FC<{b: any; D: any; orient: 'vertical' | 'horizontal'; are
       </div>
     </div>
   );
+  if (!Object.keys(trStyle).length) return beatNode;
+  return <AbsoluteFill style={{...trStyle, overflow: 'hidden'}}>{beatNode}</AbsoluteFill>;
 };
 
 /* ============================ 主合成 ============================ */
@@ -263,10 +303,13 @@ export const Compositor: React.FC<{data?: any; extraComponents?: Record<string, 
     return base * fi * fo;
   };
 
-  const activeBeat = beats.find((b, i) => t >= b.start && (t < b.end || i === beats.length - 1)) || beats[0];
+  // 以“最后开始的 beat”为当前 beat（beat 之间有 GAP 重叠，避免面板/章节切换滞后）
+  const activeBeat = [...beats].reverse().find((b) => t >= b.start) || beats[0];
+  const bleedNow = isBleedLayout(activeBeat?.visual?.layout);
   const chapters: Record<string, string> = meta.docreel?.chapters && typeof meta.docreel.chapters === 'object' ? meta.docreel.chapters : {};
-  const chapter = (activeBeat && (activeBeat.visual?.chapter || chapters[activeBeat.id])) || '';
+  const chapter = (activeBeat && !bleedNow && (activeBeat.visual?.chapter || chapters[activeBeat.id])) || '';
   const chapterP = activeBeat ? easeOut(t, activeBeat.start, activeBeat.start + 0.25) : 0;
+  const canvas = {x: 0, y: 0, w: W, h: H};
 
   const audioNodes = (
     <>
@@ -290,7 +333,7 @@ export const Compositor: React.FC<{data?: any; extraComponents?: Record<string, 
       <Bg />
 
       {/* 竖屏中间内容区：16:9 玻璃卡片，语义组件渲染在其上 */}
-      {panel && (
+      {panel && !bleedNow && (
         <div
           style={{
             position: 'absolute',
@@ -314,7 +357,7 @@ export const Compositor: React.FC<{data?: any; extraComponents?: Record<string, 
         const len = Math.max(1, Math.round(((b.end ?? total) - b.start) * fps));
         return (
           <Sequence key={b.id || i} from={from} durationInFrames={len} name={`beat:${b.id || i}`}>
-            <BeatView b={b} D={D} orient={orient} area={area} index={i} count={beats.length} extraComponents={extraComponents} />
+            <BeatView b={b} D={D} orient={orient} area={area} canvas={canvas} index={i} count={beats.length} extraComponents={extraComponents} />
           </Sequence>
         );
       })}
