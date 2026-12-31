@@ -1,8 +1,9 @@
 // Pipeline v3 原生组件库：纯数据驱动（props 由 director 规划、spec 按 registry.json 校验）
 // 每个组件签名 {p: 解析后的 props, t: 相对 beat 开始的秒数, dur: beat 时长, box: {w,h} 布局区像素, beat, data}
 import React from 'react';
-import {Img, Video, staticFile} from 'remotion';
+import {Img, Sequence, Video, staticFile, useVideoConfig} from 'remotion';
 import {C, FONT, TITLE, SERIF, MONO, GRAD, gradText} from './DocReel';
+import {cameraState, cameraTransform, secToFrames, type CamState} from './camera';
 
 export type V3CompProps = {p: any; t: number; dur: number; box: {w: number; h: number}; beat?: any; data?: any};
 
@@ -884,13 +885,125 @@ const MediaFullShot: React.FC<V3CompProps> = ({p, t, box}) => {
   );
 };
 
-const MediaVideo: React.FC<V3CompProps> = ({p, t, box}) => {
+/* ============================ 镜头层：运镜基础件（视频/图片 + 运镜变换） ============================ */
+const videoRate = (speed: any) => {
+  const r = Number(speed);
+  return Number.isFinite(r) && r > 0 ? Math.max(0.1, Math.min(8, r)) : 1;
+};
+const trimFrames = (trim: any, fps: number): {before?: number; dur?: number} => {
+  const o = trim && typeof trim === 'object' ? trim : {};
+  const a = secToFrames(o.start, fps);
+  const b = secToFrames(o.end, fps);
+  const out: {before?: number; dur?: number} = {};
+  if (a !== undefined) out.before = a;
+  if (b !== undefined) {
+    const d = b - (a || 0);
+    if (d > 0) out.dur = d;
+  }
+  return out;
+};
+
+/** 视频：铺满父容器（object-fit: cover），叠加运镜 transform、trim 裁剪与倍速 */
+const CamVideo: React.FC<{src: any; cs: CamState; bw: number; bh: number; muted: boolean; loop: boolean; fps: number; trim?: any; speed?: any}> = ({src, cs, bw, bh, muted, loop, fps, trim, speed}) => {
+  const {before, dur} = trimFrames(trim, fps);
+  const vp: any = {
+    src: asset(src),
+    muted,
+    loop,
+    style: {width: '100%', height: '100%', objectFit: 'cover', transform: cameraTransform(cs, bw, bh), transformOrigin: 'center center', display: 'block'},
+  };
+  if (before !== undefined) vp.trimBefore = before;
+  if (dur !== undefined) vp.durationInFrames = dur;
+  const rate = videoRate(speed);
+  if (rate !== 1) vp.playbackRate = rate;
+  return <Video {...vp} />;
+};
+
+const CamImg: React.FC<{src: any; cs: CamState; bw: number; bh: number}> = ({src, cs, bw, bh}) => (
+  <Img
+    src={asset(src)}
+    style={{width: '100%', height: '100%', objectFit: 'cover', transform: cameraTransform(cs, bw, bh), transformOrigin: 'center center', display: 'block'}}
+  />
+);
+
+/** 全屏镜头叠字：序号/来源条/大标题/副题/强调条 + 上下压暗（给字幕带让底） */
+const BrollOverlay: React.FC<{p: any; t: number; bw: number; bh: number}> = ({p, t, bw, bh}) => {
+  const k = Math.max(0.55, Math.min(bw / 1080, (bh / 1920) * 1.2));
+  const accent = typeof p.accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.accent) ? p.accent : '#FFE23A';
+  const idx = Number(p.index) > 0 ? Math.round(Number(p.index)) : 0;
+  const total = Number(p.total) > 0 ? Math.round(Number(p.total)) : 0;
+  const headIn = ease(t, 0.1, 0.52);
+  const barIn = ease(t, 0.24, 0.66);
+  const titleSize = p.size === 'sm' ? 56 : p.size === 'lg' ? 78 : 66;
+  const hasHead = !!(p.chip || p.title || p.sub || idx);
+  return (
+    <>
+      <div style={{position: 'absolute', left: 0, top: 0, right: 0, height: bh * 0.3, background: 'linear-gradient(180deg, rgba(3,8,26,.94) 0%, rgba(3,8,26,.76) 44%, rgba(3,8,26,0) 100%)', pointerEvents: 'none'}} />
+      <div style={{position: 'absolute', left: 0, bottom: 0, right: 0, height: bh * 0.42, background: 'linear-gradient(0deg, rgba(3,8,26,.94) 0%, rgba(3,8,26,.72) 40%, rgba(3,8,26,.3) 72%, rgba(3,8,26,0) 100%)', pointerEvents: 'none'}} />
+      {p.tag ? <MediaTag tag={p.tag} tone={p.tone} s={k} /> : null}
+      {hasHead ? (
+        <div style={{position: 'absolute', left: 54 * k, top: p.tag ? 176 * k : 128 * k, right: 54 * k, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 16 * k, opacity: headIn, transform: `translateY(${(1 - headIn) * 26}px)`}}>
+          <div style={{display: 'flex', alignItems: 'center', gap: 14 * k, maxWidth: '100%'}}>
+            {idx ? (
+              <span style={{flex: 'none', fontFamily: MONO, fontWeight: 700, fontSize: 30 * k, letterSpacing: 1, lineHeight: 1.1, color: accent, background: 'rgba(3,8,26,.74)', border: `1.5px solid ${accent}99`, borderRadius: 10 * k, padding: `${7 * k}px ${15 * k}px`}}>
+                {String(idx).padStart(2, '0')}{total ? ` / ${String(total).padStart(2, '0')}` : ''}
+              </span>
+            ) : null}
+            {p.chip ? (
+              <span style={{fontFamily: FONT, fontWeight: 800, fontSize: 27 * k, lineHeight: 1.2, color: '#EAF4FF', background: 'rgba(3,8,26,.74)', border: '1.5px solid rgba(120,200,255,.42)', borderRadius: 999, padding: `${8 * k}px ${20 * k}px`, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>
+                {p.chip}
+              </span>
+            ) : null}
+          </div>
+          {p.title ? (
+            <div style={{fontFamily: TITLE, fontWeight: 900, fontSize: titleSize * k, lineHeight: 1.16, color: '#FFFFFF', textShadow: '0 4px 26px rgba(0,0,0,.7)', maxWidth: '100%', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden'}}>
+              {mark(p.title, p.highlight, {color: accent})}
+            </div>
+          ) : null}
+          {p.sub ? (
+            <div style={{fontFamily: FONT, fontWeight: 700, fontSize: 31 * k, lineHeight: 1.35, color: 'rgba(234,244,255,.92)', textShadow: '0 2px 14px rgba(0,0,0,.65)', maxWidth: '100%', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden'}}>
+              {p.sub}
+            </div>
+          ) : null}
+          <div style={{height: 6 * k, width: 120 * k * barIn, background: accent, borderRadius: 6 * k, boxShadow: `0 0 18px ${accent}88`}} />
+        </div>
+      ) : null}
+      {p.caption ? (
+        <div style={{position: 'absolute', left: 54 * k, right: 54 * k, bottom: bh * 0.405, fontFamily: FONT, fontWeight: 800, fontSize: 34 * k, lineHeight: 1.35, color: '#FFFFFF', textAlign: 'center', textShadow: '0 2px 16px rgba(0,0,0,.85)', maxWidth: '100%', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden'}}>
+          {p.caption}
+        </div>
+      ) : null}
+    </>
+  );
+};
+
+const MediaVideo: React.FC<V3CompProps> = ({p, t, dur, box}) => {
+  const {fps} = useVideoConfig();
+  const bw = Math.max(1, box.w);
+  const bh = Math.max(1, box.h);
+  const full = p.fit === 'full';
+  const ap = ease(t, 0, full ? 0.35 : 0.45);
+  const cs = cameraState(p, t, dur);
+  const muted = p.muted !== false;
+  const loop = p.loop !== false;
+  if (full) {
+    return (
+      <div style={{position: 'absolute', left: 0, top: 0, width: bw, height: bh, overflow: 'hidden', background: '#040A1E', opacity: ap}}>
+        <div style={{position: 'absolute', inset: 0, overflow: 'hidden'}}>
+          <CamVideo src={p.src} cs={cs} bw={bw} bh={bh} muted={muted} loop={loop} fps={fps} trim={p.trim} speed={p.speed} />
+        </div>
+        <BrollOverlay p={p} t={t} bw={bw} bh={bh} />
+      </div>
+    );
+  }
   const s = sc(box);
-  const ap = ease(t, 0, 0.45);
+  const ch = 760 * s;
   return (
     <div style={{display: 'flex', flexDirection: 'column', gap: 20 * s, opacity: ap}}>
-      <div style={{position: 'relative', borderRadius: 28 * s, overflow: 'hidden', border: `1.5px solid ${C.line}`, height: 760 * s, background: '#000', boxShadow: C.shadowCard}}>
-        <Video src={asset(p.src)} muted={p.muted !== false} loop={p.loop !== false} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
+      <div style={{position: 'relative', borderRadius: 28 * s, overflow: 'hidden', border: `1.5px solid ${C.line}`, height: ch, background: '#000', boxShadow: C.shadowCard}}>
+        <div style={{position: 'absolute', inset: 0, overflow: 'hidden'}}>
+          <CamVideo src={p.src} cs={cs} bw={bw} bh={ch} muted={muted} loop={loop} fps={fps} trim={p.trim} speed={p.speed} />
+        </div>
         <MediaTag tag={p.tag} tone={p.tone} s={s} />
         {p.caption ? (
           <div style={{position: 'absolute', left: 0, right: 0, bottom: 0, padding: `${40 * s}px ${28 * s}px ${24 * s}px`, background: 'linear-gradient(180deg, transparent, rgba(0,0,0,.78))', fontFamily: FONT, fontWeight: 800, fontSize: 34 * s, color: '#fff', textAlign: 'center'}}>
@@ -898,6 +1011,164 @@ const MediaVideo: React.FC<V3CompProps> = ({p, t, box}) => {
           </div>
         ) : null}
       </div>
+    </div>
+  );
+};
+
+/* ============================ media.broll（全屏素材镜头：运镜 + 叠字 + 多镜头切换） ============================ */
+const BrollShotView: React.FC<{shot: any; t: number; start: number; dur: number; fade: number; bw: number; bh: number; muted: boolean; loop: boolean; fps: number}> = ({shot, t, start, dur, fade, bw, bh, muted, loop, fps}) => {
+  const localT = Math.max(0, t - start);
+  const cs = cameraState(shot, localT, dur);
+  const op = fade > 0 ? Math.min(1, localT / fade) : 1;
+  return (
+    <div style={{position: 'absolute', inset: 0, overflow: 'hidden', opacity: op}}>
+      <CamVideo src={shot.src} cs={cs} bw={bw} bh={bh} muted={muted} loop={loop} fps={fps} trim={shot.trim} speed={shot.speed} />
+    </div>
+  );
+};
+
+const MediaBroll: React.FC<V3CompProps> = ({p, t, dur, box}) => {
+  const {fps} = useVideoConfig();
+  const bw = Math.max(1, box.w);
+  const bh = Math.max(1, box.h);
+  const ap = ease(t, 0, 0.35);
+  const muted = p.muted !== false;
+  const loop = p.loop !== false;
+  const raw: any[] = Array.isArray(p.shots) ? p.shots.filter((s: any) => s && typeof s === 'object' && (s.src || s.asset)) : [];
+  const baseMove = p.move !== undefined ? p.move : (Array.isArray(p.camera) && p.camera.length ? '' : 'push-in');
+  const shots = (raw.length ? raw : [{}]).map((s: any) => ({
+    src: s.src || p.src,
+    camera: s.camera !== undefined ? s.camera : raw.length ? undefined : p.camera,
+    move: s.move !== undefined ? s.move : baseMove,
+    focus: s.focus !== undefined ? s.focus : raw.length ? undefined : p.focus,
+    trim: s.trim !== undefined ? s.trim : raw.length ? undefined : p.trim,
+    speed: s.speed !== undefined ? s.speed : p.speed,
+    duration: Number(s.duration) > 0 ? Number(s.duration) : 0,
+  }));
+  const totalDur = Math.max(0.2, Number(dur) || 0.2);
+  const each = totalDur / shots.length;
+  const explicit = shots.map((s: any) => (s.duration > 0 ? s.duration : 0));
+  const nExplicit = explicit.filter((d: number) => d > 0).length;
+  // 镜头时长只是权重：显式 duration 按比例缩放到配音时长，未写的按显式平均值补，保证所有镜头铺满整幕（否则短镜头后留黑）
+  const avgExplicit = nExplicit ? explicit.reduce((a: number, d: number) => a + d, 0) / nExplicit : 1;
+  const weights = explicit.map((d: number) => (d > 0 ? d : avgExplicit));
+  const wSum = weights.reduce((a: number, d: number) => a + d, 0) || 1;
+  const ds = weights.map((w: number) => (w / wSum) * totalDur);
+  const starts: number[] = [];
+  let acc = 0;
+  for (const d of ds) {
+    starts.push(acc);
+    acc += d;
+  }
+  const fade = Number(p.fade) > 0 ? Math.min(1.5, Number(p.fade)) : 0;
+  return (
+    <div style={{position: 'absolute', left: 0, top: 0, width: bw, height: bh, overflow: 'hidden', background: '#040A1E', opacity: ap}}>
+      {shots.map((s: any, i: number) => {
+        const fromF = Math.round(starts[i] * fps);
+        const dF = Math.max(1, Math.round(ds[i] * fps));
+        return (
+          <Sequence key={i} from={fromF} durationInFrames={dF} layout="none">
+            <BrollShotView shot={s} t={t} start={starts[i]} dur={ds[i]} fade={fade} bw={bw} bh={bh} muted={muted} loop={loop} fps={fps} />
+          </Sequence>
+        );
+      })}
+      <BrollOverlay p={p} t={t} bw={bw} bh={bh} />
+    </div>
+  );
+};
+
+/* ============================ media.split（左文右画：信息 + 素材画中画） ============================ */
+const MediaSplit: React.FC<V3CompProps> = ({p, t, dur, box}) => {
+  const {fps} = useVideoConfig();
+  const bw = Math.max(1, box.w);
+  const bh = Math.max(1, box.h);
+  const ap = ease(t, 0, 0.45);
+  const portrait = bh / bw >= 1.25; // 竖屏全屏（bleed）→ 上画下文
+  const sx = Math.max(0.55, Math.min(1.5, bw / 900));
+  const kind = p.kind === 'image' ? 'image' : 'video';
+  const focus = p.focus && typeof p.focus === 'object' ? p.focus : null;
+  const move = p.move !== undefined ? p.move : Array.isArray(p.camera) && p.camera.length ? '' : 'push-in';
+  const cs = cameraState({camera: p.camera, move, focus}, t, dur);
+  const accent = typeof p.accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.accent) ? p.accent : '#FFE23A';
+  const points: {text: string; sub?: string}[] = (Array.isArray(p.points) ? p.points : [])
+    .map((x: any) => (typeof x === 'string' ? {text: x} : x))
+    .filter((x: any) => x && x.text);
+  const bleedWide = !portrait && bw >= 1500 && bh >= 900;
+  const mediaW = portrait ? bw : Math.round(bw * (bleedWide ? 0.54 : 0.5));
+  const mediaH = portrait ? Math.round(bh * 0.62) : bh;
+  const mediaNode = (
+    <div style={{position: portrait ? 'absolute' : 'relative', left: 0, top: 0, width: mediaW, height: mediaH, overflow: 'hidden', borderRadius: portrait ? 0 : 26 * sx, border: portrait ? 'none' : `1.5px solid ${C.line}`, background: '#000', boxShadow: portrait ? 'none' : C.shadowCard}}>
+      <div style={{position: 'absolute', inset: 0, overflow: 'hidden'}}>
+        {kind === 'image' ? (
+          <CamImg src={p.src} cs={cs} bw={mediaW} bh={mediaH} />
+        ) : (
+          <CamVideo src={p.src} cs={cs} bw={mediaW} bh={mediaH} muted={p.muted !== false} loop={p.loop !== false} fps={fps} trim={p.trim} speed={p.speed} />
+        )}
+      </div>
+      {portrait ? <div style={{position: 'absolute', left: 0, right: 0, bottom: 0, height: mediaH * 0.52, background: 'linear-gradient(0deg, rgba(3,8,26,.95) 0%, rgba(3,8,26,.74) 42%, rgba(3,8,26,.3) 76%, rgba(3,8,26,0) 100%)'}} /> : null}
+      <MediaTag tag={p.tag} tone={p.tone} s={portrait ? 1 : sx} />
+      {!portrait && p.caption ? (
+        <div style={{position: 'absolute', left: 0, right: 0, bottom: 0, padding: `${30 * (portrait ? 1 : sx)}px ${22 * (portrait ? 1 : sx)}px ${16 * (portrait ? 1 : sx)}px`, background: 'linear-gradient(180deg, transparent, rgba(0,0,0,.78))', fontFamily: FONT, fontWeight: 800, fontSize: Math.max(18, 24 * (portrait ? 1.1 : sx)), color: '#fff', textAlign: 'center'}}>
+          {p.caption}
+        </div>
+      ) : null}
+    </div>
+  );
+  const textNode = (
+    <div style={{position: portrait ? 'absolute' : 'relative', left: portrait ? Math.round(60 * sx) : undefined, right: portrait ? Math.round(60 * sx) : undefined, bottom: portrait ? Math.round(bh * 0.405) : undefined, display: 'flex', flexDirection: 'column', gap: 14 * sx, flex: portrait ? 'none' : '1 1 0', minWidth: 0}}>
+      {p.kicker ? <div style={{fontFamily: FONT, fontWeight: 800, fontSize: 24 * sx, letterSpacing: 2, color: accent}}>{p.kicker}</div> : null}
+      {p.title ? (
+        <div style={{fontFamily: TITLE, fontWeight: 900, fontSize: (portrait ? 52 : 44) * sx, lineHeight: 1.16, color: '#FFFFFF', textShadow: '0 4px 22px rgba(0,0,0,.6)', maxWidth: '100%', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden'}}>
+          {mark(p.title, p.highlight, {color: accent})}
+        </div>
+      ) : null}
+      {p.sub ? (
+        <div style={{fontFamily: FONT, fontWeight: 700, fontSize: 27 * sx, lineHeight: 1.35, color: 'rgba(234,244,255,.9)', textShadow: '0 2px 12px rgba(0,0,0,.7)', maxWidth: '100%', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden'}}>
+          {p.sub}
+        </div>
+      ) : null}
+      {points.length ? (
+        <div style={{display: 'flex', flexDirection: 'column', gap: 10 * sx, marginTop: 4 * sx}}>
+          {points.map((pt, i) => {
+            const e = ease(t, 0.35 + i * 0.22, 0.85 + i * 0.22);
+            return (
+              <div key={i} style={{display: 'flex', alignItems: 'flex-start', gap: 12 * sx, opacity: e, transform: `translateX(${(1 - e) * 16 * sx}px)`}}>
+                <span style={{flex: 'none', marginTop: 11 * sx, width: 11 * sx, height: 11 * sx, borderRadius: 99, background: accent, boxShadow: `0 0 12px ${accent}88`}} />
+                <span style={{fontFamily: FONT, fontWeight: 700, fontSize: 28 * sx, lineHeight: 1.35, color: '#EAF4FF', textShadow: '0 2px 12px rgba(0,0,0,.7)'}}>
+                  {pt.text}
+                  {pt.sub ? <span style={{color: 'rgba(214,228,255,.72)', fontWeight: 600, fontSize: 22 * sx}}> {pt.sub}</span> : null}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+      {portrait && p.caption ? (
+        <div style={{fontFamily: FONT, fontWeight: 800, fontSize: Math.max(20, 26 * sx), lineHeight: 1.35, color: 'rgba(234,244,255,.86)', textShadow: '0 2px 14px rgba(0,0,0,.8)'}}>{p.caption}</div>
+      ) : null}
+    </div>
+  );
+  if (portrait) {
+    return (
+      <div style={{position: 'absolute', left: 0, top: 0, width: bw, height: bh, overflow: 'hidden', opacity: ap}}>
+        {mediaNode}
+        {textNode}
+      </div>
+    );
+  }
+  return (
+    <div style={{display: 'flex', flexDirection: 'row', gap: 26 * sx, width: '100%', height: '100%', alignItems: 'stretch', justifyContent: 'space-between', opacity: ap, padding: bleedWide ? `${Math.round(bh * 0.09)}px ${Math.round(bw * 0.05)}px ${Math.round(bh * 0.14)}px` : 0, boxSizing: 'border-box'}}>
+      {p.reverse ? (
+        <>
+          {mediaNode}
+          {textNode}
+        </>
+      ) : (
+        <>
+          {textNode}
+          {mediaNode}
+        </>
+      )}
     </div>
   );
 };
@@ -1281,6 +1552,8 @@ export const V3_COMPONENTS: Record<string, React.FC<V3CompProps>> = {
   'media.screenshot': MediaScreenshot,
   'media.fullshot': MediaFullShot,
   'media.video': MediaVideo,
+  'media.broll': MediaBroll,
+  'media.split': MediaSplit,
   'anim.counter': AnimCounter,
   'anim.progress': AnimProgress,
   'card.cta': Cta,

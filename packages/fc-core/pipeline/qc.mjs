@@ -10,6 +10,7 @@ import {fingerprint, registerFingerprint} from './diversity.mjs';
 import {coverDuration} from './render.mjs';
 import {hashInputs, sha256File, atomicWriteJson, isStageFresh, beginStage, completeStage, failStage} from './state.mjs';
 import {extractJson} from '../src/article.mjs';
+import {spokenChars} from '../src/scriptwriter.mjs';
 
 const RULES = [
   {level: 'block', cat: '绝对化用语', re: /最(好|佳|优|强|大|便宜|低价|先进|有效|安全|权威)|全网第一|销量第一|排名第一|第一品牌|NO\.?1|顶级|极品|国家级|世界级|唯一|绝对|永久|万能|包治|根治|100%|百分百/gi},
@@ -746,6 +747,69 @@ async function reviewContactSheet(root, spec, data, tech, add, flags) {
   return result;
 }
 
+/** 口播节奏与画面变化检查：语速（字/秒）、画面停留（每 ≤5.5s 要换镜/切 shot）、字幕宽度（复用 timelineCheck） */
+export function rhythmCheck(spec, data, add, opts = {}) {
+  const beats = Array.isArray(data?.beats) ? data.beats : [];
+  if (!beats.length) return null;
+  const minCps = Number(opts.minCps) || 3.0;
+  const maxCps = Number(opts.maxCps) || 6.5;
+  const blockCps = Number(opts.blockCps) || 9.0;
+  const maxHoldSec = Number(opts.maxHoldSec) || 5.5;
+  const slow = [];
+  const fast = [];
+  const changes = [];
+  for (const b of beats) {
+    const chars = spokenChars(b.text);
+    const vo = Math.max(0, Number(b.voEnd) || 0) - (Number(b.voStart) || 0);
+    const cps = vo > 0.2 ? chars / vo : 0;
+    const label = b.id || b.scene || `#${b.n ?? '?'}`;
+    if (cps > 0) {
+      if (cps > blockCps) add('block', `语速过快: ${label} ${cps.toFixed(1)} 字/秒（${chars} 字 / ${vo.toFixed(1)}s，上限 ${blockCps}）`);
+      else if (cps > maxCps) fast.push(`${label} ${cps.toFixed(1)}`);
+      if (cps < minCps) slow.push(`${label} ${cps.toFixed(1)}`);
+    }
+    const start = Number(b.start) || 0;
+    const dur = Number(b.dur) > 0 ? Number(b.dur) : Math.max(0, (Number(b.end) || 0) - start);
+    changes.push({t: start, label});
+    const comp = b.visual?.component || '';
+    const rawShots = Array.isArray(b.visual?.props?.shots) ? b.visual.props.shots : [];
+    const shots = rawShots.filter((sh) => sh && typeof sh === 'object' && (sh.src || sh.asset));
+    if (comp === 'media.broll' && shots.length > 1 && dur > 0.2) {
+      // 与组件一致的权重：显式 duration，未写的按显式平均值补，再按整幕时长缩放
+      const explicit = shots.map((sh) => (Number(sh.duration) > 0 ? Number(sh.duration) : 0));
+      const nExp = explicit.filter((d) => d > 0).length;
+      const avg = nExp ? explicit.reduce((a, d) => a + d, 0) / nExp : 1;
+      const weights = explicit.map((d) => (d > 0 ? d : avg));
+      const wSum = weights.reduce((a, d) => a + d, 0) || 1;
+      let acc = 0;
+      for (let i = 0; i < weights.length; i++) {
+        if (i > 0) changes.push({t: start + (acc / wSum) * dur, label: `${label}#shot${i + 1}`});
+        acc += weights[i];
+      }
+    }
+  }
+  if (slow.length) add('warn', `语速偏慢（<${minCps} 字/秒）: ${slow.slice(0, 5).join('、')}${slow.length > 5 ? ` 等 ${slow.length} 幕` : ''}`);
+  if (fast.length) add('warn', `语速偏快（>${maxCps} 字/秒）: ${fast.slice(0, 5).join('、')}${fast.length > 5 ? ` 等 ${fast.length} 幕` : ''}`);
+  changes.sort((a, b) => a.t - b.t);
+  const points = [];
+  for (const c of changes) {
+    const last = points[points.length - 1];
+    if (!last || c.t - last.t > 0.05) points.push(c);
+  }
+  const totalEnd = beats.reduce((m, b) => Math.max(m, Number(b.end) || (Number(b.start) || 0) + (Number(b.dur) || 0)), 0);
+  const gaps = [];
+  for (let i = 0; i < points.length; i++) {
+    const from = points[i].t;
+    const to = i + 1 < points.length ? points[i + 1].t : totalEnd;
+    const gap = to - from;
+    if (gap > maxHoldSec) gaps.push({from, gap, label: points[i].label});
+  }
+  if (gaps.length) {
+    add('warn', `画面停留过久（>${maxHoldSec}s 无变化）: ${gaps.slice(0, 6).map((g) => `${g.label}@${g.from.toFixed(1)}s ${g.gap.toFixed(1)}s`).join('、')}${gaps.length > 6 ? ` 等 ${gaps.length} 处` : ''}；建议拆 beat 或用 media.broll shots 切镜`);
+  }
+  return {minCps, maxCps, maxHoldSec, slow: slow.length, fast: fast.length, holds: gaps.length};
+}
+
 export function runQc(root, spec, flags = {}) {
   const slug = spec.meta?.slug || path.basename(root);
   const candidates = [flags.final, path.join(root, 'out', `${slug}-final.mp4`), path.join(root, 'out', `${slug}-raw.mp4`)].filter(Boolean);
@@ -801,6 +865,10 @@ export function runQc(root, spec, flags = {}) {
       }
     } else {
       add('warn', '未找到成片（out/*-final.mp4 或 *-raw.mp4），跳过技检；先跑 fc render/post');
+    }
+    if (data) {
+      rhythmCheck(spec, data, add);
+      if (Array.isArray(data.captions) && data.captions.length) timelineCheck(spec, data, add);
     }
   } catch (e) {
     failStage(root, 'qc', e);

@@ -246,6 +246,21 @@ export function directorPrompt({article, analysis, orientation = 'vertical', sou
 /* ============================ 确定性组装 ============================ */
 const strOf = (v) => (v === undefined || v === null ? '' : String(v));
 
+/** 导演镜头卡（visual.shot）：先定镜头再选组件，原样带入 spec 供下游/QC/人工看片 */
+export function normalizeShot(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const shot = {};
+  for (const k of ['intent', 'size', 'move', 'source', 'overlay']) {
+    const s = strOf(raw[k]).trim();
+    if (s) shot[k] = s.slice(0, 80);
+  }
+  for (const k of ['dur', 'duration']) {
+    const n = Number(raw[k]);
+    if (Number.isFinite(n) && n > 0) shot[k === 'dur' ? 'dur' : 'duration'] = +n.toFixed(2);
+  }
+  return Object.keys(shot).length ? shot : undefined;
+}
+
 /** 把 director 原始输出整理成结构干净的 plan + 校验错误列表 */
 export function normalizePlan(raw) {
   const errs = [];
@@ -267,6 +282,7 @@ export function normalizePlan(raw) {
     id = id.replace(/[^\w一-鿿-]+/g, '-').slice(0, 32) || `b${i + 1}`;
     if (seen.has(id)) id = `${id}-${i + 1}`;
     seen.add(id);
+    const shot = normalizeShot(v.shot || b.shot);
     const out = {
       id,
       intent: strOf(b.intent || v.intent).trim(),
@@ -274,6 +290,7 @@ export function normalizePlan(raw) {
       visual: {
         component: strOf(v.component).trim(),
         props: v.props && typeof v.props === 'object' && !Array.isArray(v.props) ? {...v.props} : {},
+        ...(shot ? {shot} : {}),
         ...(v.layout !== undefined ? {layout: v.layout} : {}),
         ...(v.motion !== undefined ? {motion: v.motion} : {}),
         ...(v.chapter ? {chapter: strOf(v.chapter)} : {}),

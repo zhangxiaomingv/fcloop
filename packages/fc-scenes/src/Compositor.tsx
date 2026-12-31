@@ -236,10 +236,12 @@ const BeatView: React.FC<{b: any; D: any; orient: 'vertical' | 'horizontal'; are
   }
 
   // ---- v3 组件 ----
-  const bleed = isBleedLayout(v.layout);
+  const compId = v.component;
+  // 全屏镜头组件（broll/fullshot）无论 layout 怎么填都铺满整幅画面
+  const SELF_BLEED = compId === 'media.broll' || compId === 'media.fullshot';
+  const bleed = isBleedLayout(v.layout) || SELF_BLEED;
   // 竖屏玻璃卡片 → 组件用亮字深底 token；横屏与 bleed 全屏直接用 chrome token
   setRenderScope(orient === 'vertical' && !bleed ? 'content' : 'chrome');
-  const compId = v.component;
   const Comp = V3_COMPONENTS[compId] || (extraComponents && extraComponents[compId]) || V3Fallback;
   const props = resolveBeatProps(v);
   const boxArea = bleed ? canvas : area;

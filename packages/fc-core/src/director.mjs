@@ -31,6 +31,7 @@ import {exists, ensureDir, readJson, writeJson} from '../pipeline/common.mjs';
 import {scanGeneratedSource, syncGenerated} from '../pipeline/generated.mjs';
 import {newProject} from './ops.mjs';
 import {makeAttempt, writeAttempts} from './attempts.mjs';
+import {resolveMediaLibrary, mediaLibraryPromptBlock, libraryDeclFor} from './media.mjs';
 
 const KNOWLEDGE_DOMAINS = ['storytelling', 'cinematography', 'motion-design', 'visual-language', 'platform-guidelines'];
 const ENGINEER_SYSTEM = '你是 FC Remotion 工程师。只输出一个可在 Remotion 中渲染的 TSX 源文件，不要 markdown 代码块，不要解释文字。';
@@ -70,7 +71,7 @@ function layoutCatalogText() {
 }
 
 /** 导演 v4 prompt：组件目录 + 五域知识库 + 质量档位 */
-export function directorV4Prompt({article, analysis, orientation = 'vertical', source = '', title = '', profile = 'seo', industry = ''} = {}) {
+export function directorV4Prompt({article, analysis, orientation = 'vertical', source = '', title = '', profile = 'seo', industry = '', mediaLibrary = null} = {}) {
   const text = String(article || '').trim();
   if (!text) throw new Error('directorV4Prompt: 文章内容为空');
   const ori = orientation === 'horizontal' ? 'horizontal' : 'vertical';
@@ -92,6 +93,7 @@ export function directorV4Prompt({article, analysis, orientation = 'vertical', s
     LAYOUT_CATALOG: layoutCatalogText(),
     MOTION_IN: MOTION_IN.join(', '),
     MOTION_OUT: MOTION_OUT.join(', '),
+    MEDIA_LIBRARY: typeof mediaLibrary === 'string' && mediaLibrary.trim() ? mediaLibrary.trim() : mediaLibraryPromptBlock(mediaLibrary),
     ANALYSIS_JSON: JSON.stringify(analysis || {}, null, 1),
     ARTICLE: text,
   });
@@ -159,7 +161,7 @@ function normalizeVisualLanguage(vlIn, theme) {
  * opts: {orientation, defaults, source, title, article, generated}
  */
 export function buildV4Spec(raw, analysis, opts = {}) {
-  const {defaults = {}, generated = null, minGenerated = 1, minScreenshots = 0, minInfoScenes = 0, shotCatalog = null} = opts;
+  const {defaults = {}, generated = null, minGenerated = 1, minScreenshots = 0, minInfoScenes = 0, shotCatalog = null, mediaLibrary = null} = opts;
   const minGen = Math.max(1, Number(minGenerated) || 1);
   // v4 主题统一对齐蓝色科技风基准（忽略导演给出的其它主题）
   const r0 = asObj(raw);
@@ -227,6 +229,40 @@ export function buildV4Spec(raw, analysis, opts = {}) {
     else sc.assets = [normDecl(null), ...decls];
     return sc;
   });
+  // 本地素材库：导演用了素材库 id 但漏写/写残 scene.assets 时，自动按库条目补全声明
+  const libById = new Map((Array.isArray(mediaLibrary) ? mediaLibrary : []).filter((e) => e && e.id).map((e) => [String(e.id), e]));
+  if (libById.size) {
+    const MEDIA_SHOT_COMPS = new Set(['media.broll', 'media.split', 'media.video']);
+    for (const sc of scenesIn) {
+      if (!sc || typeof sc !== 'object' || !MEDIA_SHOT_COMPS.has(String(sc?.visual?.component || ''))) continue;
+      const props = sc.visual.props && typeof sc.visual.props === 'object' ? sc.visual.props : {};
+      const ids = [];
+      if (props.asset) ids.push(String(props.asset));
+      for (const sh of Array.isArray(props.shots) ? props.shots : []) if (sh && sh.asset) ids.push(String(sh.asset));
+      const decls = Array.isArray(sc.assets) ? sc.assets.filter((a) => a && typeof a === 'object') : [];
+      let changed = false;
+      for (const id of ids) {
+        const entry = libById.get(id);
+        if (!entry) continue;
+        const want = libraryDeclFor(entry, sc);
+        const hitIdx = decls.findIndex((a) => String(a.id) === id);
+        if (hitIdx < 0) {
+          decls.push(want);
+          changed = true;
+        } else if (!decls[hitIdx].path && !decls[hitIdx].file && !decls[hitIdx].url) {
+          decls[hitIdx] = {...decls[hitIdx], ...want, ...(decls[hitIdx].license ? {license: decls[hitIdx].license} : {})};
+          changed = true;
+        } else if (!decls[hitIdx].kind) {
+          decls[hitIdx] = {...decls[hitIdx], kind: want.kind};
+          changed = true;
+        }
+      }
+      if (changed) {
+        const at = scenesIn.indexOf(sc);
+        if (at >= 0) scenesIn[at] = {...sc, assets: decls};
+      }
+    }
+  }
   const reqs = normalizeGeneratedRequests(r.generated_components);
   const reqMap = generatedMap(reqs);
   const actualMap = generated ? generatedMap(generated) : {};
@@ -446,6 +482,8 @@ export async function articleToDirectorV4(article, opts = {}) {
     minScreenshots = 0,
     minInfoScenes = 0,
     shotCatalog = null,
+    mediaLibrary = null,
+    mediaIndex = null,
     model,
     maxTokens = 16384,
     timeoutMs = 180000,
@@ -454,6 +492,8 @@ export async function articleToDirectorV4(article, opts = {}) {
     fetchImpl = fetch,
   } = opts;
   const d = {...ARTICLE_DEFAULTS, ...defaults};
+  const mediaLib = resolveMediaLibrary(mediaLibrary ?? mediaIndex ?? process.env.FC_MEDIA_INDEX ?? null);
+  if (mediaLib) logFn(`素材库: ${mediaLib.entries.length} 条（${mediaLib.source}）`);
   const ori = orientation || d.orientation || 'vertical';
   if (!['vertical', 'horizontal'].includes(ori)) throw new Error(`未知 orientation "${ori}"，可选: vertical, horizontal`);
   const qualityProfile = resolveQualityProfile(d);
@@ -508,7 +548,7 @@ export async function articleToDirectorV4(article, opts = {}) {
   }
 
   /* ---- 第 2 步：导演 v4 ---- */
-  const baseD = directorV4Prompt({article: text, analysis, orientation: ori, source, title, profile: qualityProfile.id, industry});
+  const baseD = directorV4Prompt({article: text, analysis, orientation: ori, source, title, profile: qualityProfile.id, industry, mediaLibrary: mediaLib ? mediaLibraryPromptBlock(mediaLib) : ''});
   let dPrompt = baseD;
   let lastErr = null;
   let usage = null;
@@ -530,7 +570,7 @@ export async function articleToDirectorV4(article, opts = {}) {
     try {
       const raw = extractJson(res.text);
       parsed = raw;
-      const r = buildV4Spec(raw, analysis, {orientation: ori, defaults: d, source, title, article: text, minGenerated, minScreenshots, minInfoScenes, shotCatalog});
+      const r = buildV4Spec(raw, analysis, {orientation: ori, defaults: d, source, title, article: text, minGenerated, minScreenshots, minInfoScenes, shotCatalog, mediaLibrary: mediaLib?.entries || null});
       if (!r.errs.length && r.spec) {
         const kw = String(r.spec.meta?.search?.keyword || '').trim();
         const briefLike = {title: r.spec.meta.title, searchKeyword: kw, saveReason: analysis.saveReason, structure: r.spec.meta.structure};
@@ -543,6 +583,7 @@ export async function articleToDirectorV4(article, opts = {}) {
             publish,
             analysis,
             plan: raw,
+            mediaLibrary: mediaLib ? {source: mediaLib.source, entries: mediaLib.entries} : null,
             generatedRequests: r.generatedRequests,
             attempts: attempt,
             analystAttempts,
@@ -651,7 +692,7 @@ export async function articleToDirectorV4Project(projectDir, article, opts = {})
   let sync = syncGenerated(dir);
   logFn(`生成组件同步: active=${sync.active.join(',') || '-'} degraded=${sync.degraded.map((d) => `${d.id}(${d.reason})`).join(',') || '-'}`);
   let actualDefs = sync.manifest?.components || readGeneratedDefs(dir);
-  let finalBuilt = buildV4Spec(res.plan, res.analysis, {orientation: ori, defaults: {...ARTICLE_DEFAULTS, ...(opts.defaults || {})}, source: opts.source || '', title: opts.title || '', article: String(article || '').trim(), generated: actualDefs, minGenerated: opts.minGenerated || 1, minScreenshots: opts.minScreenshots || 0, minInfoScenes: opts.minInfoScenes || 0, shotCatalog: opts.shotCatalog || null});
+  let finalBuilt = buildV4Spec(res.plan, res.analysis, {orientation: ori, defaults: {...ARTICLE_DEFAULTS, ...(opts.defaults || {})}, source: opts.source || '', title: opts.title || '', article: String(article || '').trim(), generated: actualDefs, minGenerated: opts.minGenerated || 1, minScreenshots: opts.minScreenshots || 0, minInfoScenes: opts.minInfoScenes || 0, shotCatalog: opts.shotCatalog || null, mediaLibrary: res.mediaLibrary?.entries || null});
 
   // 4) 若工程师 schema 与分镜 props 不一致 → 自动降级涉事生成组件，保证新流程可出片
   if (finalBuilt.errs.length && res.generatedRequests.length) {
@@ -671,7 +712,7 @@ export async function articleToDirectorV4Project(projectDir, article, opts = {})
     }
     sync = syncGenerated(dir);
     actualDefs = sync.manifest?.components || readGeneratedDefs(dir);
-    finalBuilt = buildV4Spec(res.plan, res.analysis, {orientation: ori, defaults: {...ARTICLE_DEFAULTS, ...(opts.defaults || {})}, source: opts.source || '', title: opts.title || '', article: String(article || '').trim(), generated: actualDefs, minGenerated: opts.minGenerated || 1, minScreenshots: opts.minScreenshots || 0, minInfoScenes: opts.minInfoScenes || 0, shotCatalog: opts.shotCatalog || null});
+    finalBuilt = buildV4Spec(res.plan, res.analysis, {orientation: ori, defaults: {...ARTICLE_DEFAULTS, ...(opts.defaults || {})}, source: opts.source || '', title: opts.title || '', article: String(article || '').trim(), generated: actualDefs, minGenerated: opts.minGenerated || 1, minScreenshots: opts.minScreenshots || 0, minInfoScenes: opts.minInfoScenes || 0, shotCatalog: opts.shotCatalog || null, mediaLibrary: res.mediaLibrary?.entries || null});
   }
   if (finalBuilt.errs.length || !finalBuilt.spec) {
     throw new Error(`动态组件同步后 v4 校验失败:\n  - ${finalBuilt.errs.join('\n  - ')}`);

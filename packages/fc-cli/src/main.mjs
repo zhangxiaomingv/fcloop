@@ -2,6 +2,7 @@
 // fcloop / fc Pipeline v2 统一入口（薄 CLI 层）：fc <cmd> <project> [--flags] [--json]
 // 所有业务逻辑在 fc-core / fc-spec / fc-templates；本文件只做参数解析、打印与退出码。
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {parseArgs, log, warn, resolveProject} from '../../fc-core/pipeline/common.mjs';
 import {
@@ -48,6 +49,15 @@ import {
   articleToProject,
   articleToV3Project,
   articleToDirectorV4Project,
+  articleToScript,
+  writeScriptFiles,
+  scriptEmphasis,
+  deFillTranscript,
+  transcribeMedia,
+  isMediaFile,
+  buildMediaIndex,
+  resolveMediaLibrary,
+  autoDetectMediaLibrary,
   writeBriefFile,
   readArticleFile,
   ARTICLE_DEFAULTS,
@@ -121,6 +131,12 @@ const HELP = `fc / fcx — fcloop 自媒体内容生产系统（fc 引擎 · Pip
                              （--topic=<id> 时从选题库取题：先由 LLM 按行业包写成 article.md，再进 Director v4）
                              文章 → FC AI Director（spec v4：创意方向/叙事/视觉语言/分镜 + 动态组件 gen.* 自动生成/同步/降级）→ 写入工程
                              工程不存在/空目录自动 fc new；之后 fc run <project> 出片；--dry 只打印 spec 不写盘
+  fc produce ... [--no-rewrite] [--run]  默认先跑 scriptwriter 把文章改写成口播稿（scripts/script.json|md）再交导演；--no-rewrite 跳过改写；--run 出 spec 后直接出片
+  fc ingest <video|transcript.txt> <project> [--media= --orientation= --title= --model= --asrModel=small|medium] [--run]
+                             视频/文章 → faster-whisper 本机转写 → 去口水 → scriptwriter 改写成口播稿 → Director v4 出 spec（--run 直接出片）
+  fc media index <dir> [--out=<index.json>] [--dry]   扫描本地素材库（视频/图片）→ 写 <dir>/index.json（ffprobe 取时长/分辨率，文件名转 id/标签）
+  fc media list <dir|index.json>   列出素材库条目（id/标题/标签/时长/画幅/路径）
+  fc produce ... [--media=<dir|index.json>]  把本地素材库交给导演挑镜头（不给时自动探测文章/工程旁的 footage/ 或 media/）
   fc direct <article|-> <project>   [已禁用] 旧 Pipeline v3 单次直出链路；请改用 fc produce
   fc bundle  <p> [--bundleDir=<dir>]  把已出片工程打包成交付目录（不改视频；默认 <cwd>/output/<工程名>）
 
@@ -494,6 +510,95 @@ async function cmdDirectLegacy(args, flags) {
   return res;
 }
 
+async function cmdMedia(args, flags) {
+  const action = args[0];
+  const input = args[1];
+  if (!action || action === 'help' || !['index', 'list'].includes(action)) {
+    throw new Error('用法: fc media index <dir> [--out=index.json] [--dry] | fc media list <dir|index.json>');
+  }
+  if (!input || input === true) throw new Error('缺少素材目录或 index.json');
+  if (action === 'index') {
+    const idx = buildMediaIndex(String(input), {write: !flags.dry, out: flags.out && flags.out !== true ? String(flags.out) : null});
+    log(`素材库索引: ${idx.indexFile} · ${idx.entries.length} 条${flags.dry ? '（dry，未写入）' : ''}`);
+    for (const e of idx.entries) console.log(`  ${e.id} | ${e.title} | ${e.kind} ${e.duration}s ${e.w}x${e.h} ${e.orientation}`);
+    return idx;
+  }
+  const lib = resolveMediaLibrary(String(input));
+  log(`素材库: ${lib.source} · ${lib.entries.length} 条`);
+  for (const e of lib.entries) {
+    console.log(`${e.id} | ${e.title} | ${(e.tags || []).join(',')} | ${e.kind} | ${e.duration}s | ${e.orientation} ${e.w}x${e.h} | ${e.path}`);
+  }
+  return {source: lib.source, count: lib.entries.length, entries: lib.entries};
+}
+
+async function cmdIngest(args, flags) {
+  const input = args[0];
+  const projectDir = args[1];
+  if (!input || input === true || !projectDir || projectDir === true) {
+    throw new Error('用法: fc ingest <video|transcript.txt> <project> [--media=<dir|index.json>] [--orientation=vertical|horizontal] [--title=] [--model=] [--asrModel=small|medium] [--no-rewrite] [--run]');
+  }
+  const inAbs = path.resolve(String(input));
+  if (!fs.existsSync(inAbs)) throw new Error(`找不到输入文件: ${inAbs}`);
+  const dirAbs = path.resolve(String(projectDir));
+  // cmdProduce 要求工程目录为空（首次创建），所以转写/口播稿先写到临时目录，出完 spec 再并入工程 scripts/
+  const stageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fc-ingest-'));
+  const scriptsDir = path.join(stageDir, 'scripts');
+  fs.mkdirSync(scriptsDir, {recursive: true});
+  const isMedia = isMediaFile(inAbs);
+  let sourceText = '';
+  if (isMedia) {
+    const asrModel = flags.asrModel && flags.asrModel !== true ? String(flags.asrModel) : 'small';
+    const asrInfo = await transcribeMedia(inAbs, {model: asrModel, outFile: path.join(scriptsDir, 'transcript.json'), log: (m) => log(m)});
+    sourceText = String(asrInfo.text || '');
+    if (!sourceText.trim()) throw new Error(`语音识别没有识别到文字: ${inAbs}`);
+    fs.writeFileSync(path.join(scriptsDir, 'transcript.txt'), sourceText + '\n');
+    log(`转写稿: ${asrInfo.segments?.length || 0} 段 · 时长 ${asrInfo.duration || '?'}s · model=${asrInfo.model}（${scriptsDir}）`);
+  } else {
+    sourceText = readArticleFile(inAbs);
+    if (!sourceText.trim()) throw new Error(`输入内容为空: ${inAbs}`);
+    fs.writeFileSync(path.join(scriptsDir, 'transcript.txt'), sourceText + '\n');
+  }
+  const de = deFillTranscript(sourceText);
+  const defilled = de.text || sourceText;
+  fs.writeFileSync(path.join(scriptsDir, 'defilled.txt'), defilled + '\n');
+  if (de.removed.length) {
+    log(`去口水: 删掉 ${de.removed.length} 类（${de.removed.slice(0, 8).join('、')}${de.removed.length > 8 ? '…' : ''}）`);
+  }
+  const ori = flags.orientation && flags.orientation !== true ? String(flags.orientation) : 'vertical';
+  const scriptRes = await articleToScript(defilled, {
+    model: flags.model ? String(flags.model) : undefined,
+    title: flags.title !== undefined && flags.title !== true ? String(flags.title) : '',
+    sourceKind: isMedia ? 'transcript' : 'article',
+    orientation: ori,
+    log: (m) => log(m),
+  });
+  for (const w of scriptRes.warnings || []) log(`口播稿提醒: ${w}`);
+  const sf = writeScriptFiles(stageDir, scriptRes, {title: '', sourceKind: isMedia ? 'transcript' : 'article', model: scriptRes.model});
+  let mediaArg = flags.media !== undefined && flags.media !== true ? String(flags.media).trim() : '';
+  if (!mediaArg) {
+    mediaArg = autoDetectMediaLibrary([path.dirname(inAbs), dirAbs]) || '';
+    if (mediaArg) log(`素材库: 自动发现 ${mediaArg}`);
+  }
+  const passFlags = {...flags, 'no-rewrite': true, orientation: ori};
+  delete passFlags.media;
+  if (mediaArg) passFlags.media = mediaArg;
+  try {
+    const res = await cmdProduce([sf.mdFile, dirAbs], passFlags);
+    const dst = path.join(dirAbs, 'scripts');
+    fs.mkdirSync(dst, {recursive: true});
+    for (const f of ['transcript.json', 'transcript.txt', 'defilled.txt', 'script.json', 'script.md']) {
+      const src = path.join(scriptsDir, f);
+      if (fs.existsSync(src)) fs.copyFileSync(src, path.join(dst, f));
+    }
+    log(`转写稿/口播稿已并入: ${dst}（transcript.txt · defilled.txt · script.md）`);
+    return res;
+  } finally {
+    try {
+      fs.rmSync(stageDir, {recursive: true, force: true});
+    } catch {}
+  }
+}
+
 async function cmdProduce(args, flags) {
   const topicId = flags.topic !== undefined && flags.topic !== true ? String(flags.topic).trim() : '';
   const article = topicId ? null : args[0];
@@ -533,10 +638,34 @@ async function cmdProduce(args, flags) {
   } else if (defaults.quality_control?.profile) {
     resolveQualityProfile(defaults);
   }
+  const oriForScript = flags.orientation && flags.orientation !== true ? String(flags.orientation) : defaults.orientation || ARTICLE_DEFAULTS.orientation || 'vertical';
+  const doRewrite = !(flags['no-rewrite'] || flags.noRewrite) && !['0', 'false', 'off'].includes(String(flags.rewrite ?? '').toLowerCase());
+  let scriptRes = null;
+  if (doRewrite) {
+    scriptRes = await articleToScript(text, {
+      model: flags.model ? String(flags.model) : undefined,
+      title: flags.title !== undefined && flags.title !== true ? String(flags.title) : '',
+      sourceKind: topicId ? 'topic' : 'article',
+      orientation: oriForScript,
+      log: (m) => log(m),
+    });
+    text = scriptRes.script.voiceover;
+    const em = [...new Set([...(ARTICLE_DEFAULTS.captions?.emphasis || []), ...(defaults.captions?.emphasis || []), ...scriptEmphasis(scriptRes)])];
+    defaults = {...defaults, captions: {...(defaults.captions || {}), emphasis: em}};
+    for (const w of scriptRes.warnings || []) log(`口播稿提醒: ${w}`);
+  }
   const minGenerated = industry && Number(industry.genComponentsMin) > 1 ? Number(industry.genComponentsMin) : 1;
   const minScreenshots = industry && Number(industry.minScreenshots) > 0 ? Number(industry.minScreenshots) : 0;
   const minInfoScenes = industry && Number(industry.minInfoScenes) > 0 ? Number(industry.minInfoScenes) : 0;
   const shotCatalog = industry?.materialShots?.length ? industry.materialShots : null;
+  let mediaArg = flags.media !== undefined && flags.media !== true ? String(flags.media).trim() : '';
+  if (!mediaArg) {
+    const near = [];
+    if (!topicId && article && article !== true) near.push(path.dirname(path.resolve(String(article))));
+    near.push(path.resolve(String(projectDir)));
+    mediaArg = autoDetectMediaLibrary(near) || '';
+    if (mediaArg) log(`素材库: 自动发现 ${mediaArg}`);
+  }
   const opts = {
     orientation: flags.orientation ? String(flags.orientation) : undefined,
     model: flags.model ? String(flags.model) : undefined,
@@ -548,6 +677,7 @@ async function cmdProduce(args, flags) {
     minScreenshots,
     minInfoScenes,
     shotCatalog,
+    mediaLibrary: mediaArg || null,
     defaults,
     maxTokens: flags.maxTokens ? Number(flags.maxTokens) : undefined,
     maxAttempts: flags.maxAttempts ? Number(flags.maxAttempts) : 5,
@@ -564,8 +694,13 @@ async function cmdProduce(args, flags) {
     }
   }
   if (!flags.dry && !res.project?.dry) {
-    // 选题模式：把生成的原文与来源落在工程目录，便于回溯与重跑
+    // 口播稿落盘：scripts/script.json + scripts/script.md（导演逐字使用的口播稿）
     const dirAbs = path.resolve(String(projectDir));
+    if (scriptRes && res.project?.dir) {
+      const sf = writeScriptFiles(res.project.dir, scriptRes, {title: res.spec?.meta?.title || '', sourceKind: topicId ? 'topic' : 'article', model: scriptRes.model});
+      if (sf) log(`口播稿已写入: ${sf.mdFile}（结构化: ${sf.jsonFile}）`);
+    }
+    // 选题模式：把生成的原文与来源落在工程目录，便于回溯与重跑
     if (topicId) {
       const articlePath = path.join(dirAbs, 'article.md');
       if (!fs.existsSync(articlePath)) {
@@ -598,6 +733,13 @@ async function cmdProduce(args, flags) {
   for (const g of res.project.generated || []) log(`生成组件 ${g.id}: ${g.status}${g.reason ? `（${g.reason}）` : ''}`);
   if (res.project.generated?.length) log(`生成组件清单: ${path.join(res.project.dir, 'scripts', 'generated-components.json')}`);
   if (res.attemptsInfo) log(`LLM 调用记录: ${res.attemptsInfo.files.length} 个文件 · 索引 ${res.attemptsInfo.index}`);
+  if (flags.run) {
+    log('开始出片（--run）…');
+    const rf = {};
+    for (const k of ['from', 'to', 'skip', 'resume', 'force']) if (flags[k] !== undefined) rf[k] = flags[k];
+    const runRes = await runProject(res.project.dir, rf);
+    return {...res, run: runRes};
+  }
   console.log(`  下一步: fc run ${res.project.dir}`);
   return res;
 }
@@ -784,6 +926,8 @@ async function main() {
   if (cmd === 'brief') return done(await cmdBrief(args.slice(1), flags));
   if (cmd === 'article') return done(await cmdArticle(args.slice(1), flags));
   if (cmd === 'create') return done(await cmdCreate(args.slice(1), flags));
+  if (cmd === 'media') return done(await cmdMedia(args.slice(1), flags));
+  if (cmd === 'ingest') return done(await cmdIngest(args.slice(1), flags));
   if (cmd === 'produce') return done(await cmdProduce(args.slice(1), flags));
   if (cmd === 'direct') return done(await cmdDirect(args.slice(1), flags));
   if (cmd === 'scene') return done(cmdScene(args.slice(1), flags));

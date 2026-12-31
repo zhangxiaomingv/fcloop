@@ -367,9 +367,17 @@ function validateV3Beats(spec, label = 'beats', genMap = {}) {
       const needs = comp.requiresAssets || [];
       if (needs.includes('image') && !props.asset && !props.src) errs.push(`${tag} ${compId} 需要 props.asset 或 props.src`);
       if (needs.includes('screenshot') && !props.asset && !props.img && !props.src) errs.push(`${tag} ${compId} 需要 props.asset / props.img / props.src`);
-      if (needs.includes('video') && !props.asset && !props.src) errs.push(`${tag} ${compId} 需要 props.asset 或 props.src`);
+      const shotsOk = Array.isArray(props.shots) && props.shots.length > 0 && props.shots.every((s) => s && (s.src || s.asset));
+      if (needs.includes('video') && !props.asset && !props.src && !shotsOk) errs.push(`${tag} ${compId} 需要 props.asset 或 props.src`);
       if (props.asset && !(Array.isArray(b.assets) && b.assets.some((a) => a && a.id === props.asset))) {
         errs.push(`${tag} props.asset="${props.asset}" 未在 beat.assets 中声明`);
+      }
+      if (Array.isArray(props.shots)) {
+        for (const s of props.shots) {
+          if (s && s.asset && !(Array.isArray(b.assets) && b.assets.some((a) => a && a.id === s.asset))) {
+            errs.push(`${tag} ${compId} props.shots 的 asset="${s.asset}" 未在 beat.assets 中声明`);
+          }
+        }
       }
     }
     errs.push(...validateLayout(v.layout, `${label}[${i}].visual.layout`));

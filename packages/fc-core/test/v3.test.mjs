@@ -101,9 +101,9 @@ function mockFetch(directorResponses) {
 
 /* ---------------- 注册表 / spec v3 ---------------- */
 
-test('组件注册表：25 个组件 + 版式/动效/主题/转场/素材枚举自洽', () => {
-  assert.equal(COMPONENT_IDS.length, 25);
-  for (const id of ['chart.line', 'chart.pie', 'anim.counter', 'anim.progress', 'data.kpi', 'card.case', 'diagram.balance', 'diagram.hub', 'grid.matrix', 'media.fullshot']) assert.ok(COMPONENT_IDS.includes(id), id);
+test('组件注册表：27 个组件 + 版式/动效/主题/转场/素材枚举自洽', () => {
+  assert.equal(COMPONENT_IDS.length, 27);
+  for (const id of ['chart.line', 'chart.pie', 'anim.counter', 'anim.progress', 'data.kpi', 'card.case', 'diagram.balance', 'diagram.hub', 'grid.matrix', 'media.fullshot', 'media.broll', 'media.split']) assert.ok(COMPONENT_IDS.includes(id), id);
   for (const c of COMPONENTS) {
     assert.equal(c.propsSchema?.type, 'object', c.id);
     assert.ok(Array.isArray(c.requiresAssets), c.id);

@@ -63,6 +63,9 @@ export {ARTICLE_DEFAULTS, extractJson, callArticleLLM, applyArticleDefaults, che
 export {createFromArticle, allocateProjectId} from './create.mjs';
 export {articleToV3, articleToV3Project, writeV3Project} from './v3.mjs';
 export {articleToDirectorV4, articleToDirectorV4Project, buildV4Spec, directorV4Prompt, loadKnowledgeText, normalizeGeneratedRequests} from './director.mjs';
+export {MEDIA_VIDEO_EXTS, MEDIA_IMAGE_EXTS, MEDIA_INDEX_FILE, probeMedia, buildMediaIndex, resolveMediaLibrary, autoDetectMediaLibrary, mediaLibraryPromptBlock, libraryDeclFor, expandHome} from './media.mjs';
+export {SCRIPT_DEFAULTS, spokenChars, splitClauses, deFillTranscript, validateScript, scriptEmphasis, articleToScript, writeScriptFiles} from './scriptwriter.mjs';
+export {ASR_MEDIA_EXTS, isMediaFile, transcribeMedia} from './asr.mjs';
 export {srtTime, captionsToSrt, buildScriptMd, buildPublishMd, publishFromSpec, resolveBundleDir, runBundle} from '../pipeline/bundle.mjs';
 export {
   briefToSpec,

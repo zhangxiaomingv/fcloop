@@ -566,7 +566,7 @@
       "id": "media.video",
       "category": "media",
       "orientation": ["vertical", "horizontal"],
-      "summary": "视频片段：静音循环播放的本地/已解析视频素材，可叠说明与左上角场景标签（tag）",
+      "summary": "视频片段：静音循环播放的视频素材；fit=card 玻璃卡片内播放（可叠 tag/caption），fit=full 铺满整幅画面（可叠 chip/title/highlight/sub/caption）；支持运镜 move/camera/focus、trim 裁剪、speed 倍速",
       "intents": ["broll", "show", "scene"],
       "propsSchema": {
         "type": "object",
@@ -577,11 +577,215 @@
           "tag": {"type": "string", "maxLength": 16},
           "tone": {"type": "string", "enum": ["cyan", "blue", "pink", "green", "yellow", "red"]},
           "muted": {"type": "boolean"},
-          "loop": {"type": "boolean"}
+          "loop": {"type": "boolean"},
+          "fit": {"type": "string", "enum": ["card", "full"]},
+          "move": {"type": "string", "enum": ["none", "push-in", "pull-out", "pan-left", "pan-right", "tilt-up", "tilt-down", "kenburns", "handheld"]},
+          "focus": {
+            "type": "object",
+            "required": ["x", "y"],
+            "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "zoom": {"type": "number"}},
+            "additionalProperties": false
+          },
+          "camera": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "required": ["at", "x", "y"],
+              "properties": {
+                "at": {"type": "number", "minimum": 0},
+                "x": {"type": "number", "minimum": 0, "maximum": 1},
+                "y": {"type": "number", "minimum": 0, "maximum": 1},
+                "zoom": {"type": "number", "minimum": 1, "maximum": 4}
+              },
+              "additionalProperties": false
+            }
+          },
+          "trim": {
+            "type": "object",
+            "properties": {"start": {"type": "number", "minimum": 0}, "end": {"type": "number", "minimum": 0}},
+            "additionalProperties": false
+          },
+          "speed": {"type": "number", "minimum": 0.25, "maximum": 4},
+          "chip": {"type": "string", "maxLength": 30},
+          "title": {"type": "string", "maxLength": 36},
+          "highlight": {"type": "string", "maxLength": 16},
+          "sub": {"type": "string", "maxLength": 44},
+          "index": {"type": "integer", "minimum": 0, "maximum": 99},
+          "total": {"type": "integer", "minimum": 0, "maximum": 99},
+          "size": {"type": "string", "enum": ["auto", "sm", "md", "lg"]},
+          "accent": {"type": "string", "maxLength": 7}
         },
         "additionalProperties": false
       },
-      "defaults": {"muted": true, "loop": true},
+      "defaults": {"muted": true, "loop": true, "fit": "card"},
+      "requiresAssets": ["video"]
+    },
+    {
+      "id": "media.broll",
+      "category": "media",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "全屏素材镜头：视频素材铺满整幅画面并自动套运镜（move 预设或 camera 关键帧），可叠 chip/title/highlight/sub/index/total/caption；shots 数组可在一个 scene 内切多个镜头（每镜独立素材/运镜/trim/speed/duration）",
+      "intents": ["broll", "hook", "show", "proof"],
+      "propsSchema": {
+        "type": "object",
+        "properties": {
+          "asset": {"type": "string"},
+          "src": {"type": "string"},
+          "shots": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "properties": {
+                "asset": {"type": "string"},
+                "src": {"type": "string"},
+                "move": {"type": "string", "enum": ["none", "push-in", "pull-out", "pan-left", "pan-right", "tilt-up", "tilt-down", "kenburns", "handheld"]},
+                "focus": {
+                  "type": "object",
+                  "required": ["x", "y"],
+                  "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "zoom": {"type": "number"}},
+                  "additionalProperties": false
+                },
+                "camera": {
+                  "type": "array",
+                  "maxItems": 6,
+                  "items": {
+                    "type": "object",
+                    "required": ["at", "x", "y"],
+                    "properties": {
+                      "at": {"type": "number", "minimum": 0},
+                      "x": {"type": "number", "minimum": 0, "maximum": 1},
+                      "y": {"type": "number", "minimum": 0, "maximum": 1},
+                      "zoom": {"type": "number", "minimum": 1, "maximum": 4}
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "trim": {
+                  "type": "object",
+                  "properties": {"start": {"type": "number", "minimum": 0}, "end": {"type": "number", "minimum": 0}},
+                  "additionalProperties": false
+                },
+                "speed": {"type": "number", "minimum": 0.25, "maximum": 4},
+                "duration": {"type": "number", "minimum": 0.2, "maximum": 30}
+              },
+              "additionalProperties": false
+            }
+          },
+          "move": {"type": "string", "enum": ["none", "push-in", "pull-out", "pan-left", "pan-right", "tilt-up", "tilt-down", "kenburns", "handheld"]},
+          "focus": {
+            "type": "object",
+            "required": ["x", "y"],
+            "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "zoom": {"type": "number"}},
+            "additionalProperties": false
+          },
+          "camera": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "required": ["at", "x", "y"],
+              "properties": {
+                "at": {"type": "number", "minimum": 0},
+                "x": {"type": "number", "minimum": 0, "maximum": 1},
+                "y": {"type": "number", "minimum": 0, "maximum": 1},
+                "zoom": {"type": "number", "minimum": 1, "maximum": 4}
+              },
+              "additionalProperties": false
+            }
+          },
+          "trim": {
+            "type": "object",
+            "properties": {"start": {"type": "number", "minimum": 0}, "end": {"type": "number", "minimum": 0}},
+            "additionalProperties": false
+          },
+          "speed": {"type": "number", "minimum": 0.25, "maximum": 4},
+          "muted": {"type": "boolean"},
+          "loop": {"type": "boolean"},
+          "fade": {"type": "number", "minimum": 0, "maximum": 1.5},
+          "chip": {"type": "string", "maxLength": 30},
+          "title": {"type": "string", "maxLength": 36},
+          "highlight": {"type": "string", "maxLength": 16},
+          "sub": {"type": "string", "maxLength": 44},
+          "caption": {"type": "string", "maxLength": 70},
+          "tag": {"type": "string", "maxLength": 16},
+          "tone": {"type": "string", "enum": ["cyan", "blue", "pink", "green", "yellow", "red"]},
+          "index": {"type": "integer", "minimum": 0, "maximum": 99},
+          "total": {"type": "integer", "minimum": 0, "maximum": 99},
+          "size": {"type": "string", "enum": ["auto", "sm", "md", "lg"]},
+          "accent": {"type": "string", "maxLength": 7}
+        },
+        "additionalProperties": false
+      },
+      "defaults": {"muted": true, "loop": true, "size": "md", "accent": "#FFE23A", "move": "push-in"},
+      "requiresAssets": ["video"]
+    },
+    {
+      "id": "media.split",
+      "category": "media",
+      "orientation": ["vertical", "horizontal"],
+      "summary": "左文右画（竖屏 bleed 自动变上画下文）：一侧是 kicker/title/highlight/sub/points 信息栏，另一侧是带运镜的素材画中画（kind=video 或 image，支持 move/camera/focus/trim/speed、reverse/tag/caption）",
+      "intents": ["broll", "explain", "show", "compare"],
+      "propsSchema": {
+        "type": "object",
+        "properties": {
+          "asset": {"type": "string"},
+          "src": {"type": "string"},
+          "kind": {"type": "string", "enum": ["video", "image"]},
+          "move": {"type": "string", "enum": ["none", "push-in", "pull-out", "pan-left", "pan-right", "tilt-up", "tilt-down", "kenburns", "handheld"]},
+          "focus": {
+            "type": "object",
+            "required": ["x", "y"],
+            "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "zoom": {"type": "number"}},
+            "additionalProperties": false
+          },
+          "camera": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "required": ["at", "x", "y"],
+              "properties": {
+                "at": {"type": "number", "minimum": 0},
+                "x": {"type": "number", "minimum": 0, "maximum": 1},
+                "y": {"type": "number", "minimum": 0, "maximum": 1},
+                "zoom": {"type": "number", "minimum": 1, "maximum": 4}
+              },
+              "additionalProperties": false
+            }
+          },
+          "trim": {
+            "type": "object",
+            "properties": {"start": {"type": "number", "minimum": 0}, "end": {"type": "number", "minimum": 0}},
+            "additionalProperties": false
+          },
+          "speed": {"type": "number", "minimum": 0.25, "maximum": 4},
+          "muted": {"type": "boolean"},
+          "loop": {"type": "boolean"},
+          "reverse": {"type": "boolean"},
+          "tag": {"type": "string", "maxLength": 16},
+          "tone": {"type": "string", "enum": ["cyan", "blue", "pink", "green", "yellow", "red"]},
+          "caption": {"type": "string", "maxLength": 70},
+          "kicker": {"type": "string", "maxLength": 16},
+          "title": {"type": "string", "maxLength": 32},
+          "highlight": {"type": "string", "maxLength": 16},
+          "sub": {"type": "string", "maxLength": 44},
+          "accent": {"type": "string", "maxLength": 7},
+          "points": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "required": ["text"],
+              "properties": {"text": {"type": "string", "maxLength": 30}, "sub": {"type": "string", "maxLength": 24}},
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "defaults": {"muted": true, "loop": true, "kind": "video", "accent": "#FFE23A", "move": "push-in"},
       "requiresAssets": ["video"]
     },
     {

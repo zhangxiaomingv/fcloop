@@ -310,38 +310,56 @@ export function resolveVisualProps(root, spec, item, manifest = null, opts = {})
     }
     return null;
   };
-  const MEDIA = ['media.image', 'media.screenshot', 'media.fullshot', 'media.video'];
+  const MEDIA = ['media.image', 'media.screenshot', 'media.fullshot', 'media.video', 'media.broll', 'media.split'];
   if (MEDIA.includes(comp)) {
-    const wantVideo = comp === 'media.video';
-    const given = p.src || p.img;
+    const isBroll = comp === 'media.broll';
+    const wantVideo = comp === 'media.video' || isBroll || (comp === 'media.split' && p.kind !== 'image');
+    const isVideoDecl = (d) => d.kind === 'video' || d.kind === 'ai_video' || String(d.role || '').startsWith('video');
+    const pickDecl = (want, id) => {
+      let decl = id ? decls.find((d) => String(d.id) === String(id)) : null;
+      if (!decl) decl = decls.find((d) => (want ? isVideoDecl(d) : d.kind !== 'video' && d.kind !== 'ai_video'));
+      if (!decl) decl = decls[0];
+      return decl;
+    };
     const directOk = (s) => typeof s === 'string' && (/^(https?:|data:|\/)/.test(s) || exists(path.join(root, 'public', s)));
-    if (!directOk(given)) {
-      let decl = p.asset ? decls.find((d) => d.id === p.asset) : null;
-      if (!decl) {
-        decl = decls.find((d) => (wantVideo ? d.kind === 'video' || d.kind === 'ai_video' || String(d.role || '').startsWith('video') : d.kind !== 'video' && d.kind !== 'ai_video')) || decls[0];
+    const degrade = (reason) => {
+      // 素材缺失/未解析 → 降级为原文引用卡（不阻塞渲染）
+      const snippet = [...String(item.text || '').replace(/\s+/g, ' ')].slice(0, 40).join('').trim() || '…';
+      const cite = p.caption ? [...String(p.caption)].slice(0, 40).join('') : undefined;
+      return {
+        scene: 'text.quote',
+        props: {},
+        visual: {
+          ...v,
+          component: 'text.quote',
+          layout: v.layout || 'center',
+          motion: v.motion || {in: 'fade-up'},
+          props: {text: snippet, ...(cite ? {cite} : {}), _degradedFrom: comp, _degradeReason: reason},
+        },
+        degraded: {from: comp, reason},
+      };
+    };
+    // media.broll 多镜头：每个 shot 按 asset 声明解析素材路径
+    const hasShots = isBroll && Array.isArray(p.shots) && p.shots.length > 0;
+    if (hasShots) {
+      for (const s of p.shots) {
+        if (!s || typeof s !== 'object' || directOk(s.src)) continue;
+        const decl = pickDecl(true, s.asset);
+        const src = assetSrc(decl);
+        if (src) s.src = src;
+        else return degrade(s.asset ? `镜头素材 ${s.asset} 不可用` : '镜头未声明素材');
       }
-      const src = assetSrc(decl);
-      if (src) {
-        p.src = src;
-      } else {
-        // 素材缺失/未解析 → 降级为原文引用卡（不阻塞渲染）
-        const snippet = [...String(item.text || '').replace(/\s+/g, ' ')].slice(0, 40).join('').trim() || '…';
-        const cite = p.caption ? [...String(p.caption)].slice(0, 40).join('') : undefined;
-        return {
-          scene: 'text.quote',
-          props: {},
-          visual: {
-            ...v,
-            component: 'text.quote',
-            layout: v.layout || 'center',
-            motion: v.motion || {in: 'fade-up'},
-            props: {text: snippet, ...(cite ? {cite} : {}), _degradedFrom: comp, _degradeReason: decl ? `素材 ${decl.id} 不可用` : '未声明素材'},
-          },
-          degraded: {from: comp, reason: decl ? `素材 ${decl.id} 不可用` : '未声明素材'},
-        };
+    }
+    const given = p.src || p.img;
+    if (!hasShots) {
+      if (!directOk(given)) {
+        const decl = pickDecl(wantVideo, p.asset);
+        const src = assetSrc(decl);
+        if (src) p.src = src;
+        else return degrade(decl ? `素材 ${decl.id} 不可用` : '未声明素材');
+      } else if (p.img && !p.src) {
+        p.src = p.img;
       }
-    } else if (p.img && !p.src) {
-      p.src = p.img;
     }
   }
   // 真实网页镜头：用拍摄阶段采集到的真实元素坐标补全标注框与运镜关键帧
