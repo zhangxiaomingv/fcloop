@@ -2,7 +2,7 @@
   "registryVersion": 1,
   "specVersion": 3,
   "themes": ["dark", "paper", "violet", "gold", "blue"],
-  "transitions": ["none", "fade", "push-left", "push-right", "push-up", "zoom", "whip", "wipe"],
+  "transitions": ["none", "fade", "push-left", "push-right", "push-up", "push-down", "zoom", "zoom-out", "whip", "whip-left", "wipe", "wipe-up", "wipe-down", "split", "iris", "blur", "spin", "flip"],
   "layouts": {
     "presets": {
       "full": {"x": 0, "y": 0, "w": 1, "h": 1, "align": "center", "anchor": "center"},

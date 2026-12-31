@@ -115,6 +115,7 @@ test('组件注册表：25 个组件 + 版式/动效/主题/转场/素材枚举�
   assert.ok(MOTION_IN.includes('fade-up') && MOTION_OUT.includes('zoom-out'));
   assert.ok(REGISTRY_THEMES.includes('dark') && REGISTRY_THEMES.includes('gold'));
   assert.ok(REGISTRY_TRANSITIONS.includes('push-left'));
+  for (const t of ['push-down', 'zoom-out', 'whip-left', 'wipe-up', 'wipe-down', 'split', 'iris', 'blur', 'spin', 'flip']) assert.ok(REGISTRY_TRANSITIONS.includes(t), t);
   assert.ok(ASSET_KINDS.includes('image') && ASSET_KINDS.includes('ai_image') && ASSET_KINDS.includes('ai_video'));
   assert.ok(ASSET_ROLES.includes('illustration') && ASSET_ROLES.includes('background'));
   assert.equal(defaultSpecV3().specVersion, 3);

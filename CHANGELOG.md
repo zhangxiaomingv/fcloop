@@ -1,6 +1,12 @@
 # 更新日志（Changelog）
 
-本项目对外品牌为 **fcloop**（fcloop 自媒体内容生产系统），内部命令与包名沿用 `fc` / `fc-*`。版本号对应 `fc-kit.json` 的 `version`（当前 2.4.4）与 `package.json`。
+本项目对外品牌为 **fcloop**（fcloop 自媒体内容生产系统），内部命令与包名沿用 `fc` / `fc-*`。版本号对应 `fc-kit.json` 的 `version`（当前 2.4.5）与 `package.json`。
+
+## [2.4.5] — 2026-12-31
+
+- **转场库扩容（7 → 17 种可用）**：`Compositor.transitionStyle()` 新增 `push-down`、`zoom-out`、`whip-left`、`wipe-up`、`wipe-down`、`split`（上下向中间收合）、`iris`（圆形开窗）、`blur`（模糊+提亮+放大）、`spin`（旋转缩放淡入）、`flip`（3D 翻页）；原有 `push-left/push-right/push-up/zoom/whip/wipe/fade` 不变。
+- `registry.json` / `manifest.json` 的 `transitions` 枚举同步为 18 项（含 `none`），v2/v3/v4 校验均可使用新转场。
+- 仅 `timing.trEnabled === true` 的工程启用转场（默认关闭，旧工程渲染不变）。
 
 ## [2.4.4] — 2026-12-31
 

@@ -49,12 +49,32 @@ export const transitionStyle = (kind: any, frame: number, trFrames: number): Rea
       return {transform: `translateX(${-(1 - e) * 100}%)`};
     case 'push-up':
       return {transform: `translateY(${(1 - e) * 100}%)`};
+    case 'push-down':
+      return {transform: `translateY(${-(1 - e) * 100}%)`};
     case 'zoom':
       return {opacity: p, transform: `scale(${1 + (1 - e) * 0.16})`};
+    case 'zoom-out':
+      return {opacity: p, transform: `scale(${1 - (1 - e) * 0.32})`};
     case 'whip':
       return {transform: `translateX(${(1 - e) * 100}%) skewX(${(1 - e) * -7}deg)`, filter: `blur(${(1 - e) * 14}px)`};
+    case 'whip-left':
+      return {transform: `translateX(${-(1 - e) * 100}%) skewX(${(1 - e) * 7}deg)`, filter: `blur(${(1 - e) * 14}px)`};
     case 'wipe':
       return {clipPath: `inset(0 0 0 ${(1 - e) * 100}%)`};
+    case 'wipe-up':
+      return {clipPath: `inset(${(1 - e) * 100}% 0 0 0)`};
+    case 'wipe-down':
+      return {clipPath: `inset(0 0 ${(1 - e) * 100}% 0)`};
+    case 'split':
+      return {clipPath: `inset(${(1 - e) * 50}% 0 ${(1 - e) * 50}% 0)`};
+    case 'iris':
+      return {clipPath: `circle(${e * 75}% at 50% 42%)`};
+    case 'blur':
+      return {opacity: p, transform: `scale(${1 + (1 - e) * 0.14})`, filter: `blur(${(1 - e) * 22}px) brightness(${1 + (1 - e) * 0.25})`};
+    case 'spin':
+      return {opacity: p, transform: `rotate(${(1 - e) * -10}deg) scale(${1 + (1 - e) * 0.4})`};
+    case 'flip':
+      return {opacity: p, transform: `perspective(1800px) rotateY(${(1 - e) * -70}deg)`, transformOrigin: '0% 50%'};
     case 'fade':
       return {opacity: p};
     default:

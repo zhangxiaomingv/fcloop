@@ -9,13 +9,24 @@
     "blue"
   ],
   "transitions": [
+    "none",
+    "fade",
     "push-left",
     "push-right",
     "push-up",
+    "push-down",
     "zoom",
+    "zoom-out",
     "whip",
+    "whip-left",
     "wipe",
-    "fade"
+    "wipe-up",
+    "wipe-down",
+    "split",
+    "iris",
+    "blur",
+    "spin",
+    "flip"
   ],
   "defaultTransitions": [
     "push-left",
